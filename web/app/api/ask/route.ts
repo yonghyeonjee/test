@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { HELPER_JOB_INTENT, HELPER_LICENSE_INTENT, HELPER_WELFARE_INTENT, HELPER_YIELD, helperTerms, matchFaq } from "@/lib/helperFaq";
-import { unifiedSearch, type SectionKey } from "@/lib/search";
+import { JOB_INTENT, unifiedSearch, type SectionKey } from "@/lib/search";
 
 /**
  * 응답 도우미의 답(2026-11-27). 물어본 한 줄을 받아
@@ -65,9 +65,13 @@ export async function GET(req: Request) {
     };
     // 물은 갈래만 답한다. 검색은 모든 갈래를 찾지만, "간호사 채용"에 지원사업이, "청년 월세 지원금"에 채용 공고가
     // 섞여 나오면 엉뚱한 답으로 읽힌다. 갈래를 알 수 없는 말은 검색이 정한 순서 그대로.
+    // 직업 이름만 적어도("경비", "간호사") 채용으로 답한다. 전에는 "경비"에 "어린이집 필요경비"·"이사비용" 같은
+    // 지원사업이 섞였다(2026-12-01 제보). 지원금·자격증을 묻는 말이 같이 있으면 그쪽이 먼저다.
+    const welfare = HELPER_WELFARE_INTENT.test(text), license = HELPER_LICENSE_INTENT.test(text);
     const order: SectionKey[] = HELPER_JOB_INTENT.test(text) ? ["jobs", "licenses", "guides"]
-      : HELPER_LICENSE_INTENT.test(text) ? ["licenses", "guides", "jobs"]
-      : HELPER_WELFARE_INTENT.test(text) ? (r.welfare.items.length ? ["welfare", "guides"] : ["business", "guides"])
+      : license ? ["licenses", "guides", "jobs"]
+      : welfare ? (r.welfare.items.length ? ["welfare", "guides"] : ["business", "guides"])
+      : JOB_INTENT.test(terms) ? ["jobs", "licenses", "guides"]
       : r.order;
     const sections = order.map((k) => all[k]).filter((s) => s.items.length > 0).slice(0, 3);
     if (!sections.length) return NextResponse.json({ kind: "none", terms, bits: r.bits, more, faq: faq?.id ?? null }, { headers: HEAD });
