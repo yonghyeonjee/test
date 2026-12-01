@@ -104,14 +104,16 @@ def check_data(sb):
             bad = mine[0]["status"] if mine else "기록 없음"
             add(f"수집 · {src}", FAIL, f"36시간 안에 성공한 수집이 없음(마지막 성공 {ago(t) if t else '없음'}, 최근 상태 {bad})")
 
-    # 채용: 새 공고가 마지막으로 들어온 때. 주말에는 새 공고가 거의 없어 72시간까지 본다.
+    # 채용: 새 공고가 마지막으로 들어온 때. 평일(화~토 아침 수집분)은 30시간, 주말을 낀 일·월은 72시간까지 본다.
+    # 2026-12-01 나라일터 수집이 하루 끊겼는데 72시간 기준이라 잡히지 않았다.
+    limit_h = 72 if datetime.now(KST).weekday() in (6, 0) else 30
     for src, label in [("gojobs", "나라일터"), ("alio", "잡알리오")]:
         row = sb.table("job_posts").select("first_seen_at").eq("source", src).order("first_seen_at", desc=True).limit(1).execute().data
         t = parse(row[0]["first_seen_at"]) if row else None
-        if t and NOW - t < timedelta(hours=72):
+        if t and NOW - t < timedelta(hours=limit_h):
             add(f"채용 · {label}", OK, f"새 공고가 들어온 지 {ago(t)}")
         else:
-            add(f"채용 · {label}", FAIL, f"72시간 동안 새 공고가 없음(마지막 {ago(t) if t else '없음'})")
+            add(f"채용 · {label}", FAIL, f"{limit_h}시간 동안 새 공고가 없음(마지막 {ago(t) if t else '없음'})")
 
     # 해외취업: 원본에 새 공고가 없는 때가 길다(2026-08 부터). 멈춘 것을 알리되 실패로 치지는 않는다.
     today = datetime.now(KST).strftime("%Y-%m-%d")

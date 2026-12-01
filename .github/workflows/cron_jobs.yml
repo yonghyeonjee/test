@@ -66,6 +66,22 @@ jobs:
         with:
           jobs: latest
           minutes: "30"
+      # 나라일터 연결이 한 번 끊기면("fetch failed") 수집기는 실패를 기록만 하고 작업은 초록으로 끝난다.
+      # 2026-12-01 그렇게 하루 치 공고가 안 들어왔다(손으로 다시 돌리니 바로 받았다). 기록이 실패면 1분 쉬고 한 번 더.
+      - name: 나라일터를 못 받았는지
+        id: check
+        if: always()
+        shell: bash
+        run: |
+          st=$(curl -s --max-time 20 "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/site_settings?key=eq.last_run_gojobs&select=value" \
+                 -H "apikey: $SUPABASE_SERVICE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" | jq -r '.[0].value.state // ""')
+          echo "나라일터 마지막 수집: ${st:-기록 없음}"
+          if [ "$st" = "failed" ]; then echo "retry=1" >> "$GITHUB_OUTPUT"; sleep 60; fi
+      - if: always() && steps.check.outputs.retry == '1'
+        uses: ./.github/actions/runner-cron
+        with:
+          jobs: latest
+          minutes: "15"
 
   # 새로 들어온 나라일터 공고의 상세(첨부파일·근무지역). 접수 중인 것 가운데 아직 안 읽은 것만.
   detail:
