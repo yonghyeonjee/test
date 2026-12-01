@@ -212,6 +212,7 @@ async function searchJobs(words: string[], sido?: string, sigungu?: string) {
   // 따옴표로 감싼 낱말("홍보")은 그 말만 — 연관어 끄기(2026-11-15).
   const groups = ws.map((w, i) => (isQuoted(kept[i]) ? [w] : Array.from(new Set(expandTerms(w).map(safe).filter((t) => t.length >= 2)))));
   const also = Array.from(new Set(groups.flatMap((g) => g.slice(1))));
+  const wantsResult = ws.some((w) => /합격|면접|발표/.test(w));
 
   const base = (expand: boolean) => {
     let sel = db.from("job_posts").select("source_id,title,org,region,hire,end_date,reg_date", { count: "exact" })
@@ -222,6 +223,9 @@ async function searchJobs(words: string[], sido?: string, sigungu?: string) {
     if (region) parts.push(region);
     if (parts.length === 1) sel = sel.or(parts[0]);
     else if (parts.length > 1) sel = sel.or(`and(${parts.map((x) => `or(${x})`).join(",")})`);
+    // 합격자 발표·면접 일정 안내는 지원할 수 있는 공고가 아니다. "경비"를 찾으면 "서류합격자 및 면접일정 알림",
+    // "최종 합격자 안내"가 "접수 중인 채용 공고"로 나왔다(2026-12-01 도우미 제보). 합격자를 찾는 말이면 남긴다.
+    if (!wantsResult) sel = sel.not("title", "ilike", "%합격자%").not("title", "ilike", "%면접%일정%").not("title", "ilike", "%채용후보자%");
     return sel;
   };
 
