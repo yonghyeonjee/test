@@ -918,6 +918,10 @@ a, button { -webkit-tap-highlight-color: transparent; }
 /* 글자 2·3단계의 휴대폰: 네 칸짜리 촘촘한 격자는 세 칸으로(칸 안의 이름과 숫자가 겹쳤다). */
 @media (max-width: 639.98px) {
   html[data-fs="2"] .fs-3col, html[data-fs="3"] .fs-3col { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* 첫 화면 갈래 칸(가로로 넘기는 줄): 화면의 46% 폭이면 글자 3단계에서 칸이 147px 이 되어 "내/조건으로/지원금/찾기"처럼
+     한 낱말씩 꺾이고 칸 높이가 333px 까지 늘었다(2026-12-01). 큰 글자에서는 칸을 넓혀 한 칸 반쯤 보이게 한다. */
+  html[data-fs="2"] .way { width: 62%; }
+  html[data-fs="3"] .way { width: 70%; }
 }
 
 /* 2026-11-26 사용법 판이 휴대폰에서 굳어 단추가 안 먹는다는 제보. 흐린 유리(backdrop-filter)를 걷고, 판이 열린 동안
