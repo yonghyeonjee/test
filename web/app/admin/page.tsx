@@ -30,7 +30,7 @@ function svc() {
 type Row = Record<string, unknown>;
 
 const JUMPS: [string, string][] = [
-  ["#a-health", "점검"], ["#a-blog", "블로그"], ["#a-visit", "통계"], ["#a-saved", "저장 조건"],
+  ["#a-health", "점검"], ["#a-blog", "블로그"], ["#a-visit", "통계"], ["#a-ask", "도우미 질문"], ["#a-saved", "저장 조건"],
   ["#a-collect", "수집"], ["#a-seo", "SEO"], ["#a-ads", "광고"], ["#a-settings", "설정"],
 ];
 
@@ -75,7 +75,7 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
   // 2026-11-15: 방문·검색 통계는 StatsBoard 가 기간을 받아 /admin/stats 로 센다. 여기서는 기간과 상관없는 것만 읽는다.
   // (전에는 오늘·7일·30일로 고정한 숫자 칸과 최근 30일 표본 1,000건 순위를 여기서 만들어, 화면의 숫자들이
   //  서로 다른 기간을 말했다.)
-  const [settings, cov, saved, accounts, sourcesR, lastRuns, health] = await Promise.all([
+  const [settings, cov, saved, accounts, sourcesR, lastRuns, health, asks] = await Promise.all([
     db.from("site_settings").select("key,value"),
     db.from("coverage").select("*"),
     db
@@ -91,7 +91,25 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
     db.rpc("admin_source_stats"),
     readLastRuns(),
     checkSchema(db as never),
+    // 응답 도우미에 들어온 질문(sql/023). 최근 7일.
+    db
+      .from("helper_question")
+      .select("at,question,terms,kind,n,answer")
+      .gte("at", new Date(Date.now() - 7 * 86_400_000).toISOString())
+      .order("at", { ascending: false })
+      .limit(2000),
   ]);
+  type Ask = { at: string; question: string; terms: string | null; kind: string; n: number | null; answer: string | null };
+  const askRows = (asks.data ?? []) as Ask[];
+  // 자주 묻는 것: 찾는 말(없으면 질문) 기준으로 묶는다.
+  const askTop = [...askRows.reduce((m, r) => {
+    const k = (r.terms || r.question).trim();
+    const g = m.get(k) ?? { k, c: 0, miss: 0, kind: r.kind };
+    g.c += 1; if (r.kind === "none" || r.kind === "error" || r.kind === "empty") g.miss += 1;
+    return m.set(k, g);
+  }, new Map<string, { k: string; c: number; miss: number; kind: string }>()).values()].sort((a, b) => b.c - a.c).slice(0, 30);
+  const askMiss = askRows.filter((r) => r.kind === "none" || r.kind === "empty").slice(0, 30);
+  const askRecent = askRows.filter((r) => r.answer && r.kind !== "faq").slice(0, 15);
 
   // 수집 대상마다 건수·최신·마지막 수집 시각. 함수가 없으면 0 으로 보인다.
   const srcRows = (Array.isArray(sourcesR.data) ? sourcesR.data : []) as { key: string; n: number; newest: string | null; fetched: string | null }[];
@@ -204,6 +222,51 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
       {/* 통계(2026-11-15). 기간 하나로 요약·순위·그래프가 모두 맞춰진다. */}
       <StatsBoard />
 
+      {/* 도우미 질문(2026-12-01). 무엇을 묻는지 보고 안내 글·정해진 답을 만든다. */}
+      <Panel id="a-ask" title="도우미 질문" note={`최근 7일 ${askRows.length >= 2000 ? "2000+" : askRows.length}건${asks.error ? ` · 읽지 못함: ${asks.error.message}` : ""}`}>
+        {askRows.length === 0 ? (
+          <p className="text-[13px] text-muted">아직 들어온 질문이 없습니다.</p>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-2">
+            <div>
+              <h3 className="text-[13px] font-bold">자주 묻는 것</h3>
+              <ol className="mt-2 space-y-1">
+                {askTop.map((g) => (
+                  <li key={g.k} className="flex justify-between gap-3 text-[13px]">
+                    <span className="min-w-0 break-keep">{g.k}{g.miss > 0 && <span className="ml-1.5 text-xs text-red-600">못 찾음 {g.miss}</span>}</span>
+                    <span className="num shrink-0 text-muted">{g.c}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <div>
+              <h3 className="text-[13px] font-bold">못 찾은 질문 <span className="font-normal text-faint">— 새 안내 글·정해진 답 후보</span></h3>
+              {askMiss.length === 0 ? <p className="mt-2 text-[13px] text-muted">없습니다.</p> : (
+                <ul className="mt-2 space-y-1">
+                  {askMiss.map((r, i) => (
+                    <li key={i} className="text-[13px]">
+                      <span className="num mr-1.5 text-xs text-faint">{new Date(r.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                      {r.question}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="md:col-span-2">
+              <h3 className="text-[13px] font-bold">최근 AI 답 <span className="font-normal text-faint">— 엉뚱한 답이 없는지 살펴보세요</span></h3>
+              <ul className="mt-2 space-y-2.5">
+                {askRecent.map((r, i) => (
+                  <li key={i} className="text-[13px] leading-relaxed">
+                    <b>{r.question}</b> <span className="text-xs text-faint">({r.n ?? 0}건)</span>
+                    <p className="mt-0.5 whitespace-pre-line text-muted">{r.answer}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </Panel>
+
       <Panel
         id="a-saved"
         title="저장한 조건"
@@ -231,8 +294,8 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
       </p>
       <p className="mt-2 text-xs leading-relaxed text-muted">
         통계에는 개인을 식별할 수 있는 정보가 들어 있지 않습니다.
-        IP·브라우저 정보·자유입력 원문은 저장하지 않으며, 나이는 10년 단위로만
-        기록합니다.
+        IP·브라우저 정보는 저장하지 않으며, 나이는 10년 단위로만
+        기록합니다. 도우미 질문은 글만 모으고 누가 물었는지는 남기지 않습니다.
       </p>
     </div>
   );

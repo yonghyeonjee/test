@@ -20,8 +20,8 @@ type Msg =
 
 type Ask =
   | { kind: "faq"; faq: string }
-  | { kind: "search"; terms: string; bits: string[]; sections: Sec[]; more: string }
-  | { kind: "none"; terms: string; bits: string[]; more: string; faq: string | null }
+  | { kind: "search"; terms: string; bits: string[]; sections: Sec[]; more: string; answer?: string | null }
+  | { kind: "none"; terms: string; bits: string[]; more: string; faq: string | null; answer?: string | null }
   | { kind: "error"; terms: string; more: string }
   | { kind: "empty" };
 
@@ -30,19 +30,30 @@ const faqMsg = (id: string): Msg | null => {
   return f ? { role: "bot", lines: f.a, links: f.links } : null;
 };
 
+/** Claude 가 쓴 답(있으면). 문단마다 한 줄로. */
+const aiLines = (s?: string | null) => (s ?? "").split(/\n+/).map((x) => x.trim()).filter(Boolean);
+
 function toMsg(a: Ask): Msg {
   if (a.kind === "faq") return faqMsg(a.faq) ?? { role: "bot", lines: ["답을 찾지 못했습니다."], chips: true };
   if (a.kind === "search") {
     const n = a.sections.reduce((s, x) => s + x.total, 0);
     const cond = a.bits.length ? ` (${a.bits.join(" · ")})` : "";
+    const ai = aiLines(a.answer);
     return {
       role: "bot",
-      lines: [`‘${a.terms}’${cond}로 찾았습니다. 모두 ${n.toLocaleString("ko-KR")}건 가운데 앞의 것만 보여 드립니다.`,
-              "자격과 금액, 접수 방법은 공고 원문에서 확인하세요."],
+      lines: ai.length
+        ? [...ai, `‘${a.terms}’${cond}로 찾은 ${n.toLocaleString("ko-KR")}건 가운데 앞의 것입니다.`]
+        : [`‘${a.terms}’${cond}로 찾았습니다. 모두 ${n.toLocaleString("ko-KR")}건 가운데 앞의 것만 보여 드립니다.`,
+           "자격과 금액, 접수 방법은 공고 원문에서 확인하세요."],
       sections: a.sections, links: [{ href: a.more, label: "검색 결과 전체 보기" }],
     };
   }
   if (a.kind === "none") {
+    const ai = aiLines(a.answer);
+    if (ai.length) {
+      return { role: "bot", lines: ai,
+               links: [{ href: a.more, label: "통합 검색에서 다시 찾기" }, { href: "/jobs", label: "채용 공고 전체" }, { href: "/policies", label: "전체 정책" }] };
+    }
     const f = a.faq ? faqMsg(a.faq) : null;
     if (f && f.role === "bot") return { ...f, lines: [`‘${a.terms}’에 맞는 공고는 찾지 못했습니다.`, ...f.lines] };
     return {
@@ -91,7 +102,7 @@ export default function Helper() {
     if (!q || busy) return;
     setText("");
     setBusy(true);
-    setMsgs((xs) => [...xs, { role: "user", text: q }, { role: "bot", lines: ["찾는 중입니다…"], wait: true }]);
+    setMsgs((xs) => [...xs, { role: "user", text: q }, { role: "bot", lines: ["찾아서 읽는 중입니다… 몇 초 걸립니다."], wait: true }]);
     try {
       const r = await fetch(`/api/ask?q=${encodeURIComponent(q)}`);
       push(toMsg(r.ok ? ((await r.json()) as Ask) : { kind: "error", terms: q, more: `/search?q=${encodeURIComponent(q)}` }));
@@ -133,8 +144,10 @@ export default function Helper() {
 
   return (
     <section role="dialog" aria-label="K나라지원 도우미"
-             className="fixed inset-x-2 bottom-2 z-50 flex max-h-[min(40rem,calc(100dvh-1rem))] flex-col overflow-hidden rounded-[22px] border border-line bg-surface shadow-float
-                        sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[38rem] sm:w-[24rem]">
+             /* 높이는 화면 높이를 쪽 배율(--zoom, body 를 1.2~1.54배로 키운다)로 나눠 잡는다. 나누지 않으면 키운 만큼
+                화면보다 커져 휴대폰에서 창 위쪽(제목·닫기)이 잘렸다(2026-12-01 제보). */
+             className="fixed inset-x-2 bottom-2 z-50 flex h-[calc((100dvh_-_4.5rem)_/_var(--zoom,1))] flex-col overflow-hidden rounded-[22px] border border-line bg-surface shadow-float
+                        sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[min(36rem,calc((100dvh_-_3rem)_/_var(--zoom,1)))] sm:w-[24rem]">
       <header className="flex items-center justify-between gap-2 bg-brandSoft px-4 py-3">
         <b className="text-[15px] font-extrabold text-ink">K나라지원 도우미</b>
         <span className="flex items-center gap-1">
@@ -208,7 +221,7 @@ export default function Helper() {
             <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M21 3L10 14M21 3l-7 18-4-8-8-4z" /></svg>
           </button>
         </div>
-        <p className="mt-1.5 text-center text-[11.5px] text-faint">정해진 답과 사이트 검색으로 답하는 자동 도우미입니다</p>
+        <p className="mt-1.5 text-center text-[11.5px] text-faint">사이트 검색 결과를 AI(Claude)가 읽고 답합니다 · 개인정보는 적지 마세요</p>
       </form>
     </section>
   );
