@@ -163,7 +163,8 @@ export async function generateCover(role: Role, job: Job, sum: JobSummary | null
         messages,
       });
       if (res.stop_reason !== "pause_turn") break;
-      messages.push({ role: "assistant", content: res.content as unknown as Msg["content"] });
+      // 응답 블록(BetaContentBlock)을 요청 블록 자리에 그대로 되돌려 보낸다 — 문서가 권하는 방식이라 형만 맞춘다.
+      messages.push({ role: "assistant", content: res.content } as unknown as Msg);
     }
     if (!res) throw new Error("응답 없음");
     if (res.stop_reason === "refusal") throw new Error(`거절됨(${res.stop_details?.category ?? "분류 없음"})`);
