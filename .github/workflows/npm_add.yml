@@ -1,0 +1,43 @@
+name: npm-add
+
+# 이 저장소를 고치는 컴퓨터에는 Node 가 없어 package-lock.json 을 갱신할 수 없다(2026-12-01).
+# main 이 아닌 가지에 커밋 메시지 "[npm-add <패키지>]" 가 들어간 커밋을 올리면, 여기서 그 패키지를
+# web/package.json·package-lock.json 에 넣어 같은 가지에 커밋한다. 이 커밋은 CI 를 다시 돌리지 않으므로
+# (GITHUB_TOKEN 으로 올린 커밋), 이어서 아무 커밋이나 한 번 더 올리면 CI 가 새 lock 으로 돈다.
+on:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  add:
+    if: contains(github.event.head_commit.message, '[npm-add ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: 패키지 넣기
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        working-directory: web
+        run: |
+          pkg="$(printf '%s' "$MSG" | sed -n 's/.*\[npm-add \([@a-zA-Z0-9._/-]*\)\].*/\1/p' | head -1)"
+          [ -n "$pkg" ] || { echo "::error::패키지 이름을 못 읽었다"; exit 1; }
+          echo "넣을 패키지: $pkg"
+          npm install "$pkg" --package-lock-only --no-audit --no-fund
+          git diff --stat
+      - name: 커밋
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/package.json web/package-lock.json
+          git diff --cached --quiet && { echo "바뀐 것 없음"; exit 0; }
+          git commit -m "web: package.json·package-lock.json 에 패키지 추가(npm-add)"
+          git push
