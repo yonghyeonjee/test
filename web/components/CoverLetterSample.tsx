@@ -56,7 +56,7 @@ export default function CoverLetterSample({ jobId, roleName, orgName }: { jobId:
   const start = () => { t0.current = Date.now(); setSt({ s: "loading", waited: 0 }); void ask(); };
 
   return (
-    <section className="mt-10" aria-labelledby="cover-h">
+    <section className="mt-6" aria-labelledby="cover-h">
       <h2 id="cover-h" className="sec-title text-[1.0625rem] font-extrabold">{who} 자기소개서 예시</h2>
       {st.s === "idle" && (
         <div className="mt-4">
