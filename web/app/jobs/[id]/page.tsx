@@ -8,6 +8,7 @@ import RelatedLinks from "@/components/RelatedLinks";
 import RecentTracker from "@/components/RecentTracker";
 import SaveItemButton from "@/components/SaveItemButton";
 import SaveOrgButton from "@/components/SaveOrgButton";
+import CoverLetterSample from "@/components/CoverLetterSample";
 import ShareButton from "@/components/ShareButton";
 import OrgMark from "@/components/OrgMark";
 import Glyph, { fileGlyph } from "@/components/Glyph";
@@ -498,6 +499,9 @@ export default async function JobDetail({ params }: P) {
           ))}
         </p>
       )}
+      {/* 직무별 자기소개서 예시(2026-12-01). 버튼을 눌러야 받아 오므로 쪽 HTML(검색엔진이 읽는 본문)에는 들어가지 않는다.
+          지원할 수 없는 공고(합격자 발표·면접 안내)에는 내지 않는다. */}
+      {role && stage !== "final" && stage !== "interview" && <CoverLetterSample roleKey={role.key} roleName={role.name} />}
       {/* 본문 중간 광고. 공고 요약·첨부·직무 설명을 읽은 다음, 읽는 길 가운데에 하나만 둔다.
           예전엔 맨 아래 광고(detail_bottom) 바로 위에 있어, 켜면 둘이 붙었다(2026-10-08 옮김). */}
       <MidAd name="detail_mid" seed={job.id} context="job" className="mt-12" />

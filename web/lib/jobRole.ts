@@ -312,6 +312,11 @@ export const STAGE_TEXT: Record<Stage, { label: string; body: string }> = {
   final: { label: "최종 합격자 발표", body: "채용이 끝났음을 알리는 공고입니다. 지원할 수 없습니다. 같은 기관이 비슷한 자리를 다시 여는지 기관 채용 이력을 보세요." },
 };
 
+/** 직무 열쇠로 찾기(자기소개서 예시 API 가 쓴다 — 바깥에서 온 열쇠는 이 목록에 있는 것만 받는다). */
+export function roleByKey(key: string): Role | null {
+  return RULES.find((r) => r.role.key === key)?.role ?? null;
+}
+
 export function detectRole(title: string, org: string | null): Role | null {
   const hay = `${title} ${org ?? ""}`;
   for (const r of RULES) if (r.test.test(hay)) return r.role;
