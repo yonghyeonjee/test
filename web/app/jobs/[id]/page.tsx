@@ -413,10 +413,12 @@ export default async function JobDetail({ params }: P) {
                   f.ext === "pdf" ? "bg-alertSoft text-alert" : f.ext === "hwp" || f.ext === "hwpx" ? "bg-brandSoft text-brand" : "bg-surface2 text-muted"}`}>
                   <Glyph name={fileGlyph(f.ext)} className="h-4 w-4" strokeWidth={2.2} />{f.ext || "파일"}
                 </span>
-                <span className="min-w-0 flex-1 break-all text-[14px] leading-snug text-ink">
+                {/* 휴대폰에서는 이름이 단추 사이에 끼어 한두 글자씩 세로로 꺾였다(2026-12-01). 이름에 최소 너비를 주어
+                    단추가 다음 줄로 내려가게 하고, 그 줄에서는 오른쪽에 붙인다. */}
+                <span className="min-w-[11rem] flex-1 break-keep text-[14px] leading-snug text-ink [overflow-wrap:anywhere] sm:min-w-0">
                   <span className="num mr-1 text-muted">{i + 1}.</span>{f.name}
                 </span>
-                <span className="flex shrink-0 gap-1.5">
+                <span className="ml-auto flex shrink-0 gap-1.5">
                   {f.view && <a href={f.view} target="_blank" rel="noopener noreferrer nofollow" className="btn btn-ghost px-3 py-1.5 text-[13px]">바로보기</a>}
                   <a href={f.dl} target="_blank" rel="noopener noreferrer nofollow" className="btn btn-primary px-3 py-1.5 text-[13px]">내려받기</a>
                 </span>
