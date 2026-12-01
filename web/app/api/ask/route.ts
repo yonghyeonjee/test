@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import { HELPER_JOB_INTENT, HELPER_LICENSE_INTENT, HELPER_WELFARE_INTENT, HELPER_YIELD, helperTerms, matchFaq } from "@/lib/helperFaq";
+import { aiAnswer, logQuestion, type AiItem } from "@/lib/helperAi";
+import { allow, ipOf } from "@/lib/rateLimit";
 import { JOB_INTENT, unifiedSearch, type SectionKey } from "@/lib/search";
 
 /**
  * 응답 도우미의 답(2026-11-27). 물어본 한 줄을 받아
  *   1) 정해진 질문에 가까우면 그 질문의 번호를 돌려주고(답 글은 화면이 갖고 있다),
  *   2) 아니면 군말을 떼고 통합 검색(lib/search)으로 찾아 갈래별로 몇 건씩 돌려준다.
- * 글을 지어내지 않는다. 돌려주는 것은 사이트에 실제로 있는 공고의 제목과 주소뿐이다.
+ *   3) 2)에는 Claude 가 찾은 목록만 근거로 쓴 짧은 답(answer)을 붙인다(2026-12-01, lib/helperAi).
+ *      설정이 없거나 실패하면 answer 없이 검색 결과만 — 화면은 전처럼 정해진 문장을 쓴다.
+ * 들어온 질문은 모두 helper_question 에 모은다(안내 글·정해진 답을 만들 재료).
  */
 export const dynamic = "force-dynamic";
 
@@ -14,6 +18,7 @@ type Item = { href: string; title: string; sub: string };
 type Sec = { key: SectionKey; label: string; total: number; href: string; items: Item[] };
 
 const PER = 4;
+const AI_PER_MIN = 8;   // 한 사람(IP)이 1분에 받을 수 있는 Claude 답. 넘으면 검색 결과만.
 const md = (d: string | null | undefined) => (d ? `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))} 마감` : null);
 const join = (xs: (string | null | undefined | false)[]) => xs.filter(Boolean).join(" · ");
 const HEAD = { "Cache-Control": "private, max-age=60", "X-Robots-Tag": "noindex" };
@@ -24,8 +29,14 @@ export async function GET(req: Request) {
 
   const faq = matchFaq(text);
   const terms = helperTerms(text);
-  if (faq && !(HELPER_YIELD.has(faq.id) && terms)) return NextResponse.json({ kind: "faq", faq: faq.id }, { headers: HEAD });
-  if (!terms) return NextResponse.json({ kind: "empty" }, { headers: HEAD });
+  if (faq && !(HELPER_YIELD.has(faq.id) && terms)) {
+    logQuestion({ question: text, terms, kind: "faq", answer: faq.id });
+    return NextResponse.json({ kind: "faq", faq: faq.id }, { headers: HEAD });
+  }
+  if (!terms) {
+    logQuestion({ question: text, kind: "empty" });
+    return NextResponse.json({ kind: "empty" }, { headers: HEAD });
+  }
 
   const more = `/search?q=${encodeURIComponent(terms)}`;
   try {
@@ -74,10 +85,18 @@ export async function GET(req: Request) {
       : JOB_INTENT.test(terms) ? ["jobs", "licenses", "guides"]
       : r.order;
     const sections = order.map((k) => all[k]).filter((s) => s.items.length > 0).slice(0, 3);
-    if (!sections.length) return NextResponse.json({ kind: "none", terms, bits: r.bits, more, faq: faq?.id ?? null }, { headers: HEAD });
-    return NextResponse.json({ kind: "search", terms, bits: r.bits, sections, more }, { headers: HEAD });
+    const n = sections.reduce((a, s) => a + s.total, 0);
+
+    const items: AiItem[] = sections.flatMap((s) => s.items.map((x) => ({ section: s.label, title: x.title, sub: x.sub })));
+    const ai = allow(`ask-ai:${ipOf(req)}`, AI_PER_MIN) ? await aiAnswer(text, terms, r.bits, items, n) : null;
+    const kind = sections.length ? "search" : "none";
+    logQuestion({ question: text, terms, kind, n, answer: ai?.text, model: ai?.model });
+
+    if (!sections.length) return NextResponse.json({ kind, terms, bits: r.bits, more, faq: faq?.id ?? null, answer: ai?.text ?? null }, { headers: HEAD });
+    return NextResponse.json({ kind, terms, bits: r.bits, sections, more, answer: ai?.text ?? null }, { headers: HEAD });
   } catch (e) {
     console.warn("[ask]", e instanceof Error ? e.message : e);
+    logQuestion({ question: text, terms, kind: "error" });
     return NextResponse.json({ kind: "error", terms, more }, { headers: HEAD });
   }
 }
