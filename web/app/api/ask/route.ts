@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { HELPER_JOB_INTENT, HELPER_LICENSE_INTENT, HELPER_WELFARE_INTENT, HELPER_YIELD, helperTerms, matchFaq } from "@/lib/helperFaq";
-import { aiAnswer, logQuestion, type AiItem } from "@/lib/helperAi";
+import { aiAnswer, convOf, logQuestion, type AiItem } from "@/lib/helperAi";
 import { allow, ipOf } from "@/lib/rateLimit";
 import { JOB_INTENT, unifiedSearch, type SectionKey } from "@/lib/search";
 
@@ -24,17 +24,19 @@ const join = (xs: (string | null | undefined | false)[]) => xs.filter(Boolean).j
 const HEAD = { "Cache-Control": "private, max-age=60", "X-Robots-Tag": "noindex" };
 
 export async function GET(req: Request) {
-  const text = (new URL(req.url).searchParams.get("q") ?? "").trim().slice(0, 80);
+  const url = new URL(req.url);
+  const text = (url.searchParams.get("q") ?? "").trim().slice(0, 80);
+  const conv = convOf(url.searchParams.get("c"));
   if (text.length < 2) return NextResponse.json({ kind: "empty" }, { headers: HEAD });
 
   const faq = matchFaq(text);
   const terms = helperTerms(text);
   if (faq && !(HELPER_YIELD.has(faq.id) && terms)) {
-    logQuestion({ question: text, terms, kind: "faq", answer: faq.id });
+    logQuestion({ question: text, terms, kind: "faq", answer: faq.id, conv });
     return NextResponse.json({ kind: "faq", faq: faq.id }, { headers: HEAD });
   }
   if (!terms) {
-    logQuestion({ question: text, kind: "empty" });
+    logQuestion({ question: text, kind: "empty", conv });
     return NextResponse.json({ kind: "empty" }, { headers: HEAD });
   }
 
@@ -90,13 +92,13 @@ export async function GET(req: Request) {
     const items: AiItem[] = sections.flatMap((s) => s.items.map((x) => ({ section: s.label, title: x.title, sub: x.sub })));
     const ai = allow(`ask-ai:${ipOf(req)}`, AI_PER_MIN) ? await aiAnswer(text, terms, r.bits, items, n) : null;
     const kind = sections.length ? "search" : "none";
-    logQuestion({ question: text, terms, kind, n, answer: ai?.text, model: ai?.model });
+    logQuestion({ question: text, terms, kind, n, answer: ai?.text, model: ai?.model, conv });
 
     if (!sections.length) return NextResponse.json({ kind, terms, bits: r.bits, more, faq: faq?.id ?? null, answer: ai?.text ?? null }, { headers: HEAD });
     return NextResponse.json({ kind, terms, bits: r.bits, sections, more, answer: ai?.text ?? null }, { headers: HEAD });
   } catch (e) {
     console.warn("[ask]", e instanceof Error ? e.message : e);
-    logQuestion({ question: text, terms, kind: "error" });
+    logQuestion({ question: text, terms, kind: "error", conv });
     return NextResponse.json({ kind: "error", terms, more }, { headers: HEAD });
   }
 }

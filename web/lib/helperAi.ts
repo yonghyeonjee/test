@@ -79,10 +79,13 @@ export async function aiAnswer(question: string, terms: string, bits: string[], 
 }
 
 /** 질문을 모은다. 실패해도 답에는 상관없다. */
-export function logQuestion(row: { question: string; terms?: string | null; kind: string; n?: number | null; answer?: string | null; model?: string | null }) {
+export function logQuestion(row: { question: string | null; terms?: string | null; kind: string; n?: number | null; answer?: string | null; model?: string | null; conv?: string | null }) {
   if (!svcConfigured()) return;
   void svcDb().from("helper_question").insert({
-    question: row.question.slice(0, 200), terms: row.terms?.slice(0, 120) ?? null, kind: row.kind,
-    n: row.n ?? null, answer: row.answer?.slice(0, 1200) ?? null, model: row.model ?? null,
+    question: row.question?.slice(0, 200) ?? null, terms: row.terms?.slice(0, 120) ?? null, kind: row.kind,
+    n: row.n ?? null, answer: row.answer?.slice(0, 1200) ?? null, model: row.model ?? null, conv: row.conv ?? null,
   }).then(() => {}, () => {});
 }
+
+/** 대화 번호. 화면이 창을 열 때 만드는 무작위 값(sql/024). 모양만 본다. */
+export const convOf = (v: string | null | undefined) => (v && /^[a-z0-9]{8,16}$/.test(v) ? v : null);

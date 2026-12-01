@@ -76,6 +76,19 @@ export default function Helper() {
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  // 대화 번호(sql/024). 이 탭에서 처음 열 때 만들고 브라우저에 남기지 않는다 — 이용 횟수만 세고 사람은 가리키지 않는다.
+  const conv = useRef("");
+  const cid = () => (conv.current ||= Math.random().toString(36).slice(2, 12).padEnd(10, "0"));
+  const note = (body: Record<string, string>) => {
+    try {
+      void fetch("/api/ask/event", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ c: cid(), ...body }), keepalive: true }).catch(() => {});
+    } catch { /* 기록 실패는 무시 */ }
+  };
+
+  useEffect(() => {
+    if (open) note({ t: "open" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -93,6 +106,7 @@ export default function Helper() {
 
   const pick = (id: string, q: string) => {
     setMsgs((xs) => [...xs, { role: "user", text: q }]);
+    note({ t: "chip", id });
     const m = faqMsg(id);
     if (m) push(m);
   };
@@ -104,7 +118,7 @@ export default function Helper() {
     setBusy(true);
     setMsgs((xs) => [...xs, { role: "user", text: q }, { role: "bot", lines: ["찾아서 읽는 중입니다… 몇 초 걸립니다."], wait: true }]);
     try {
-      const r = await fetch(`/api/ask?q=${encodeURIComponent(q)}`);
+      const r = await fetch(`/api/ask?q=${encodeURIComponent(q)}&c=${cid()}`);
       push(toMsg(r.ok ? ((await r.json()) as Ask) : { kind: "error", terms: q, more: `/search?q=${encodeURIComponent(q)}` }));
     } catch {
       push(toMsg({ kind: "error", terms: q, more: `/search?q=${encodeURIComponent(q)}` }));

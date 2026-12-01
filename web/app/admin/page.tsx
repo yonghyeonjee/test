@@ -75,7 +75,7 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
   // 2026-11-15: 방문·검색 통계는 StatsBoard 가 기간을 받아 /admin/stats 로 센다. 여기서는 기간과 상관없는 것만 읽는다.
   // (전에는 오늘·7일·30일로 고정한 숫자 칸과 최근 30일 표본 1,000건 순위를 여기서 만들어, 화면의 숫자들이
   //  서로 다른 기간을 말했다.)
-  const [settings, cov, saved, accounts, sourcesR, lastRuns, health, asks] = await Promise.all([
+  const [settings, cov, saved, accounts, sourcesR, lastRuns, health, asks, visitsR] = await Promise.all([
     db.from("site_settings").select("key,value"),
     db.from("coverage").select("*"),
     db
@@ -94,13 +94,30 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
     // 응답 도우미에 들어온 질문(sql/023). 최근 7일.
     db
       .from("helper_question")
-      .select("at,question,terms,kind,n,answer")
+      .select("at,question,terms,kind,n,answer,conv")
       .gte("at", new Date(Date.now() - 7 * 86_400_000).toISOString())
       .order("at", { ascending: false })
-      .limit(2000),
+      .limit(5000),
+    db.from("visit_log").select("id", { count: "exact", head: true })
+      .gte("at", new Date(Date.now() - 7 * 86_400_000).toISOString()),
   ]);
-  type Ask = { at: string; question: string; terms: string | null; kind: string; n: number | null; answer: string | null };
-  const askRows = (asks.data ?? []) as Ask[];
+  type Ask = { at: string; question: string | null; terms: string | null; kind: string; n: number | null; answer: string | null; conv: string | null };
+  const askAll = (asks.data ?? []) as Ask[];
+  // 이용자 수(sql/024). 대화 번호는 탭마다 새로 만드는 값이라 "몇 번의 대화"다(같은 사람이 다른 날 오면 따로 센다).
+  const QK = new Set(["faq", "search", "none", "empty", "error", "chip"]);
+  const kstDay = (at: string) => new Date(new Date(at).getTime() + 9 * 3_600_000).toISOString().slice(5, 10).replace("-", ".");
+  const useDays = new Map<string, { open: Set<string>; asked: Set<string>; q: number; ai: number }>();
+  for (let i = 6; i >= 0; i--) useDays.set(kstDay(new Date(Date.now() - i * 86_400_000).toISOString()), { open: new Set(), asked: new Set(), q: 0, ai: 0 });
+  for (const r of askAll) {
+    const d = useDays.get(kstDay(r.at));
+    if (!d) continue;
+    if (r.kind === "open" && r.conv) d.open.add(r.conv);
+    if (QK.has(r.kind)) { d.q += 1; if (r.conv) { d.asked.add(r.conv); d.open.add(r.conv); } if (r.answer && r.kind !== "faq" && r.kind !== "chip") d.ai += 1; }
+  }
+  const useRows = [...useDays.entries()].map(([day, d]) => ({ day, open: d.open.size, asked: d.asked.size, q: d.q, ai: d.ai }));
+  const useSum = useRows.reduce((a, r) => ({ open: a.open + r.open, asked: a.asked + r.asked, q: a.q + r.q, ai: a.ai + r.ai }), { open: 0, asked: 0, q: 0, ai: 0 });
+  const visits7 = visitsR.count ?? 0;
+  const askRows = askAll.filter((r) => QK.has(r.kind) && r.kind !== "chip" && r.question) as (Ask & { question: string })[];
   // 자주 묻는 것: 찾는 말(없으면 질문) 기준으로 묶는다.
   const askTop = [...askRows.reduce((m, r) => {
     const k = (r.terms || r.question).trim();
@@ -223,7 +240,24 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
       <StatsBoard />
 
       {/* 도우미 질문(2026-12-01). 무엇을 묻는지 보고 안내 글·정해진 답을 만든다. */}
-      <Panel id="a-ask" title="도우미 질문" note={`최근 7일 ${askRows.length >= 2000 ? "2000+" : askRows.length}건${asks.error ? ` · 읽지 못함: ${asks.error.message}` : ""}`}>
+      <Panel id="a-ask" title="도우미 질문" note={`최근 7일 질문 ${askRows.length >= 5000 ? "5000+" : askRows.length}건${asks.error ? ` · 읽지 못함: ${asks.error.message}` : ""}`}>
+        {/* 이용자 수(2026-12-01). 대화 = 한 탭에서 도우미를 연 것. 12.1 저녁부터 센다. */}
+        <div className="mb-5 overflow-x-auto">
+          <p className="text-[13px] text-muted">
+            7일 동안 방문 {visits7.toLocaleString()}번 중 도우미를 연 대화 <b className="text-ink">{useSum.open}</b>
+            {visits7 > 0 && ` (${((useSum.open / visits7) * 100).toFixed(1)}%)`}, 실제로 물어본 대화 <b className="text-ink">{useSum.asked}</b>,
+            질문 {useSum.q}번, AI 답 {useSum.ai}번
+          </p>
+          <table className="num mt-2 w-full min-w-[20rem] text-[12.5px]">
+            <thead><tr className="text-left text-faint"><th className="py-1 font-normal">날짜</th><th className="font-normal">연 대화</th><th className="font-normal">물어본 대화</th><th className="font-normal">질문</th><th className="font-normal">AI 답</th></tr></thead>
+            <tbody>
+              {useRows.map((r) => (
+                <tr key={r.day} className="border-t border-line"><td className="py-1">{r.day}</td><td>{r.open}</td><td>{r.asked}</td><td>{r.q}</td><td>{r.ai}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-1.5 text-xs text-faint">대화 수는 사람 수가 아니라 탭 수입니다. 누가 물었는지는 남기지 않아 같은 사람이 다시 오면 따로 셉니다. 12월 1일 저녁부터 셉니다.</p>
+        </div>
         {askRows.length === 0 ? (
           <p className="text-[13px] text-muted">아직 들어온 질문이 없습니다.</p>
         ) : (
