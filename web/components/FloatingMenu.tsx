@@ -35,6 +35,10 @@ export default function FloatingMenu() {
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
+  // 펼쳐지면 갈래 줄이 왼쪽으로 길어져 옆의 도우미 단추(components/Helper)에 닿는다. 그동안 도우미 단추는 숨는다.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("fmenu", { detail: open }));
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);

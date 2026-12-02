@@ -93,6 +93,14 @@ export default function Helper({ inline = false }: { inline?: boolean }) {
     } catch { /* 기록 실패는 무시 */ }
   };
 
+  // 바로가기 메뉴(FloatingMenu)가 펼쳐진 동안은 단추를 숨긴다 — 펼친 갈래 줄과 겹친다.
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    const on = (e: Event) => setMenuOpen(Boolean((e as CustomEvent).detail));
+    window.addEventListener("fmenu", on);
+    return () => window.removeEventListener("fmenu", on);
+  }, []);
+
   useEffect(() => {
     // 쪽에 놓인 꼴은 쪽을 연 것만으로 "열었다"고 세지 않는다(질문하면 그때 /api/ask 가 센다).
     if (open && !inline) note({ t: "open" });
@@ -161,7 +169,9 @@ export default function Helper({ inline = false }: { inline?: boolean }) {
     return (
       <button type="button" onClick={() => setOpen(true)} aria-label="AI 정책 도우미에게 물어보기"
               title="AI 정책 도우미에게 물어보기"
-              className="fixed bottom-4 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-pill bg-brand text-white shadow-float ring-[3px] ring-white transition-transform hover:-translate-y-0.5 hover:bg-brandDeep sm:bottom-[1.375rem] sm:right-[5.5rem]">
+              tabIndex={menuOpen ? -1 : undefined} aria-hidden={menuOpen || undefined}
+              className={`fixed bottom-4 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-pill bg-brand text-white shadow-float ring-[3px] ring-white transition-[transform,opacity] duration-200 hover:-translate-y-0.5 hover:bg-brandDeep sm:bottom-[1.375rem] sm:right-[5.5rem] ${
+                menuOpen ? "pointer-events-none scale-75 opacity-0" : ""}`}>
         {/* 2026-11-28 글자("물어보기")를 빼고 아이콘만. 이름은 aria-label·title 로 남긴다.
             같은 날 "자리를 너무 차지한다"는 말에 48→40px, 휴대폰은 맨 구석으로 내렸다.
             2026-12-02 "구석이라 잘 안 보인다" — 크기는 거의 그대로(44px) 두고, 파란 화면 위에서도 떨어져 보이게
