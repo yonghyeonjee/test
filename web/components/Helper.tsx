@@ -106,10 +106,15 @@ export default function Helper({ inline = false }: { inline?: boolean }) {
     return () => window.removeEventListener("keydown", k);
   }, [open]);
   // 새 답의 첫 줄이 보이게. 끝으로 내리면 긴 답(공고 목록)은 앞머리가 위로 넘어가 버린다.
+  // 창 안만 굴린다 — scrollIntoView 는 쪽 전체까지 굴려, 쪽에 놓인 꼴(/ai-helper)에서는 답 첫머리가
+  // 붙어 따라오는 머리말 밑으로 숨었다(2026-12-02). 쪽에 놓인 꼴은 창 전체가 화면에 들어오게 따로 맞춘다.
   useEffect(() => {
-    const last = end.current?.previousElementSibling?.lastElementChild;
-    if (last && msgs.length) last.scrollIntoView({ block: "start" });
-  }, [msgs, open]);
+    const last = end.current?.previousElementSibling?.lastElementChild as HTMLElement | null | undefined;
+    const box = end.current?.parentElement;
+    if (!last || !box || !msgs.length) return;
+    box.scrollTop = last.offsetTop - 12;   // box 가 relative 라 offsetTop 은 창 안 위치(쪽 배율과 상관없다)
+    if (inline) box.closest("section")?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [msgs, open, inline]);
 
   const push = (m: Msg) => setMsgs((xs) => [...xs.filter((x) => !(x.role === "bot" && x.wait)), m]);
 
@@ -176,7 +181,7 @@ export default function Helper({ inline = false }: { inline?: boolean }) {
              /* 높이는 화면 높이를 쪽 배율(--zoom, body 를 1.2~1.54배로 키운다)로 나눠 잡는다. 나누지 않으면 키운 만큼
                 화면보다 커져 휴대폰에서 창 위쪽(제목·닫기)이 잘렸다(2026-12-01 제보). */
              className={inline
-               ? "flex h-[min(38rem,calc((100dvh_-_7rem)_/_var(--zoom,1)))] min-h-[26rem] flex-col overflow-hidden rounded-[22px] border border-line bg-surface shadow-lift"
+               ? "flex h-[min(38rem,calc((100dvh_-_8.5rem)_/_var(--zoom,1)))] min-h-[24rem] scroll-mt-[6.5rem] flex-col overflow-hidden rounded-[22px] border border-line bg-surface shadow-lift"
                : `fixed inset-x-2 bottom-2 z-50 flex h-[calc((100dvh_-_4.5rem)_/_var(--zoom,1))] flex-col overflow-hidden rounded-[22px] border border-line bg-surface shadow-float
                   sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[min(36rem,calc((100dvh_-_3rem)_/_var(--zoom,1)))] sm:w-[24rem]`}>
       <header className="flex items-center justify-between gap-2 bg-brandSoft px-4 py-3">
@@ -196,7 +201,7 @@ export default function Helper({ inline = false }: { inline?: boolean }) {
         </span>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4" aria-live="polite">
+      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4" aria-live="polite">
         {msgs.length === 0 ? (
           <div>
             <p className="text-[17px] leading-snug text-ink">무엇이든 물어보세요</p>
