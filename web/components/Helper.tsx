@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { HELPER_CHIPS, HELPER_FAQ, type HelperLink } from "@/lib/helperFaq";
 
@@ -69,8 +70,15 @@ function toMsg(a: Ask): Msg {
   return { role: "bot", lines: ["찾는 직무·기관·지역이나 지원금 이름을 적어 주세요. 예: 간호사 채용, 수원 29세 월세, 정보처리기사"], chips: true };
 }
 
-export default function Helper() {
-  const [open, setOpen] = useState(false);
+/**
+ * inline: AI 정책 도우미 쪽(/ai-helper, 2026-12-02)에 본문으로 놓는 꼴. 늘 열려 있고 닫기 단추가 없다.
+ * 떠 있는 꼴은 그 쪽에서는 그리지 않는다(같은 것이 둘).
+ */
+export default function Helper({ inline = false }: { inline?: boolean }) {
+  const path = usePathname();
+  const [opened, setOpened] = useState(false);
+  const open = inline || opened;
+  const setOpen = (v: boolean) => { if (!inline) setOpened(v); };
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -86,7 +94,8 @@ export default function Helper() {
   };
 
   useEffect(() => {
-    if (open) note({ t: "open" });
+    // 쪽에 놓인 꼴은 쪽을 연 것만으로 "열었다"고 세지 않는다(질문하면 그때 /api/ask 가 센다).
+    if (open && !inline) note({ t: "open" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -141,36 +150,49 @@ export default function Helper() {
     </ul>
   );
 
+  if (!inline && (path === "/ai-helper" || path?.startsWith("/admin"))) return null;
+
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} aria-label="도우미에게 물어보기"
-              title="도우미에게 물어보기"
-              className="fixed bottom-4 right-4 z-40 flex h-10 w-10 items-center justify-center rounded-pill bg-brand/90 text-white shadow-lift transition-transform hover:-translate-y-0.5 hover:bg-brand sm:bottom-6 sm:right-[4.25rem]">
+      <button type="button" onClick={() => setOpen(true)} aria-label="AI 정책 도우미에게 물어보기"
+              title="AI 정책 도우미에게 물어보기"
+              className="fixed bottom-4 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-pill bg-brand text-white shadow-float ring-[3px] ring-white transition-transform hover:-translate-y-0.5 hover:bg-brandDeep sm:bottom-6 sm:right-[4.25rem]">
         {/* 2026-11-28 글자("물어보기")를 빼고 아이콘만. 이름은 aria-label·title 로 남긴다.
-            같은 날 "자리를 너무 차지한다"는 말에 48→40px, 휴대폰은 본문 위(바닥에서 80px)가 아니라 맨 구석으로 내렸다.
-            넓은 화면은 바로가기 메뉴 단추(48px, right-5) 왼쪽에 가운데를 맞춰 둔다. */}
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            같은 날 "자리를 너무 차지한다"는 말에 48→40px, 휴대폰은 맨 구석으로 내렸다.
+            2026-12-02 "구석이라 잘 안 보인다" — 크기는 거의 그대로(44px) 두고, 파란 화면 위에서도 떨어져 보이게
+            흰 테두리·짙은 그림자를 두르고, 쪽을 열 때 물결을 세 번 퍼뜨리고, 작은 "AI" 딱지를 붙였다.
+            넓은 화면은 바로가기 메뉴 단추(48px, right-5) 왼쪽에 둔다. */}
+        <span aria-hidden className="pointer-events-none absolute inset-0 animate-ping rounded-pill bg-brand/50 [animation-iteration-count:3]" />
+        <svg viewBox="0 0 24 24" className="relative h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z" /><path d="M9 11h.01M12 11h.01M15 11h.01" />
         </svg>
+        <span aria-hidden className="absolute -right-1 -top-1 rounded-pill bg-[#F59F00] px-[5px] py-px text-[9.5px] font-extrabold leading-[14px] text-white ring-2 ring-white">AI</span>
       </button>
     );
   }
 
   return (
-    <section role="dialog" aria-label="K나라지원 도우미"
+    <section role={inline ? "region" : "dialog"} aria-label="AI 정책 도우미"
              /* 높이는 화면 높이를 쪽 배율(--zoom, body 를 1.2~1.54배로 키운다)로 나눠 잡는다. 나누지 않으면 키운 만큼
                 화면보다 커져 휴대폰에서 창 위쪽(제목·닫기)이 잘렸다(2026-12-01 제보). */
-             className="fixed inset-x-2 bottom-2 z-50 flex h-[calc((100dvh_-_4.5rem)_/_var(--zoom,1))] flex-col overflow-hidden rounded-[22px] border border-line bg-surface shadow-float
-                        sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[min(36rem,calc((100dvh_-_3rem)_/_var(--zoom,1)))] sm:w-[24rem]">
+             className={inline
+               ? "flex h-[min(38rem,calc((100dvh_-_7rem)_/_var(--zoom,1)))] min-h-[26rem] flex-col overflow-hidden rounded-[22px] border border-line bg-surface shadow-lift"
+               : `fixed inset-x-2 bottom-2 z-50 flex h-[calc((100dvh_-_4.5rem)_/_var(--zoom,1))] flex-col overflow-hidden rounded-[22px] border border-line bg-surface shadow-float
+                  sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-[min(36rem,calc((100dvh_-_3rem)_/_var(--zoom,1)))] sm:w-[24rem]`}>
       <header className="flex items-center justify-between gap-2 bg-brandSoft px-4 py-3">
-        <b className="text-[15px] font-extrabold text-ink">K나라지원 도우미</b>
+        <b className="text-[15px] font-extrabold text-ink">AI 정책 도우미</b>
         <span className="flex items-center gap-1">
           {msgs.length > 0 && (
             <button type="button" onClick={() => setMsgs([])} className="rounded-pill px-2.5 py-1 text-[13px] font-semibold text-muted hover:text-ink">처음으로</button>
           )}
-          <button type="button" onClick={() => setOpen(false)} aria-label="도우미 닫기" className="flex h-8 w-8 items-center justify-center rounded-pill text-ink2 hover:bg-surface">
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
+          {!inline && (
+            <Link href="/ai-helper" onClick={() => setOpen(false)} className="rounded-pill px-2.5 py-1 text-[13px] font-semibold text-muted hover:text-ink">사용법</Link>
+          )}
+          {!inline && (
+            <button type="button" onClick={() => setOpen(false)} aria-label="도우미 닫기" className="flex h-8 w-8 items-center justify-center rounded-pill text-ink2 hover:bg-surface">
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          )}
         </span>
       </header>
 

@@ -27,6 +27,7 @@ export const NAV: NavItem[] = [
     ],
   },
   { href: "/map", label: "정책지도" },
+  { href: "/ai-helper", label: "AI 정책 도우미" },
   { href: "/business", label: "기업·창업" },
   {
     href: "/jobs", label: "채용",
