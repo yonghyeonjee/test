@@ -161,12 +161,14 @@ export default function Helper({ inline = false }: { inline?: boolean }) {
     return (
       <button type="button" onClick={() => setOpen(true)} aria-label="AI 정책 도우미에게 물어보기"
               title="AI 정책 도우미에게 물어보기"
-              className="fixed bottom-4 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-pill bg-brand text-white shadow-float ring-[3px] ring-white transition-transform hover:-translate-y-0.5 hover:bg-brandDeep sm:bottom-6 sm:right-[4.25rem]">
+              className="fixed bottom-4 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-pill bg-brand text-white shadow-float ring-[3px] ring-white transition-transform hover:-translate-y-0.5 hover:bg-brandDeep sm:bottom-[1.375rem] sm:right-[5.5rem]">
         {/* 2026-11-28 글자("물어보기")를 빼고 아이콘만. 이름은 aria-label·title 로 남긴다.
             같은 날 "자리를 너무 차지한다"는 말에 48→40px, 휴대폰은 맨 구석으로 내렸다.
             2026-12-02 "구석이라 잘 안 보인다" — 크기는 거의 그대로(44px) 두고, 파란 화면 위에서도 떨어져 보이게
             흰 테두리·짙은 그림자를 두르고, 쪽을 열 때 물결을 세 번 퍼뜨리고, 작은 "AI" 딱지를 붙였다.
-            넓은 화면은 바로가기 메뉴 단추(48px, right-5) 왼쪽에 둔다. */}
+            넓은 화면은 바로가기 메뉴 단추(48px, right-5·bottom-5) 왼쪽에 둔다. 같은 날 "두 단추가 붙어 있다" —
+            테두리·AI 딱지까지 띄워 20px 남짓 사이를 두고(right 88px) 가운데 높이를 맞췄다(bottom 22px).
+            바로가기 메뉴는 + 단추 위로만 펼쳐지므로 펼쳐도 이 단추를 덮지 않는다. */}
         <span aria-hidden className="pointer-events-none absolute inset-0 animate-ping rounded-pill bg-brand/50 [animation-iteration-count:3]" />
         <svg viewBox="0 0 24 24" className="relative h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z" /><path d="M9 11h.01M12 11h.01M15 11h.01" />
@@ -262,7 +264,7 @@ export default function Helper({ inline = false }: { inline?: boolean }) {
             <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M21 3L10 14M21 3l-7 18-4-8-8-4z" /></svg>
           </button>
         </div>
-        <p className="mt-1.5 text-center text-[11.5px] text-faint">사이트 검색 결과를 AI(Claude)가 읽고 답합니다 · 개인정보는 적지 마세요</p>
+        <p className="mt-1.5 text-center text-[11.5px] text-faint">사이트 검색 결과를 AI가 읽고 답합니다 · 개인정보는 적지 마세요</p>
       </form>
     </section>
   );
