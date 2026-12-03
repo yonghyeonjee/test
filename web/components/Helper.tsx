@@ -21,8 +21,8 @@ type Msg =
 
 type Ask =
   | { kind: "faq"; faq: string }
-  | { kind: "search"; terms: string; bits: string[]; sections: Sec[]; more: string; answer?: string | null }
-  | { kind: "none"; terms: string; bits: string[]; more: string; faq: string | null; answer?: string | null }
+  | { kind: "search"; terms: string; bits: string[]; sections: Sec[]; more: string; answer?: string | null; qna?: HelperLink | null }
+  | { kind: "none"; terms: string; bits: string[]; more: string; faq: string | null; answer?: string | null; qna?: HelperLink | null }
   | { kind: "error"; terms: string; more: string }
   | { kind: "empty" };
 
@@ -46,14 +46,14 @@ function toMsg(a: Ask): Msg {
         ? [...ai, `‘${a.terms}’${cond}로 찾은 ${n.toLocaleString("ko-KR")}건 가운데 앞의 것입니다.`]
         : [`‘${a.terms}’${cond}로 찾았습니다. 모두 ${n.toLocaleString("ko-KR")}건 가운데 앞의 것만 보여 드립니다.`,
            "자격과 금액, 접수 방법은 공고 원문에서 확인하세요."],
-      sections: a.sections, links: [{ href: a.more, label: "검색 결과 전체 보기" }],
+      sections: a.sections, links: [...(a.qna ? [a.qna] : []), { href: a.more, label: "검색 결과 전체 보기" }],
     };
   }
   if (a.kind === "none") {
     const ai = aiLines(a.answer);
     if (ai.length) {
       return { role: "bot", lines: ai,
-               links: [{ href: a.more, label: "통합 검색에서 다시 찾기" }, { href: "/jobs", label: "채용 공고 전체" }, { href: "/policies", label: "전체 정책" }] };
+               links: [...(a.qna ? [a.qna] : []), { href: a.more, label: "통합 검색에서 다시 찾기" }, { href: "/jobs", label: "채용 공고 전체" }, { href: "/policies", label: "전체 정책" }] };
     }
     const f = a.faq ? faqMsg(a.faq) : null;
     if (f && f.role === "bot") return { ...f, lines: [`‘${a.terms}’에 맞는 공고는 찾지 못했습니다.`, ...f.lines] };
