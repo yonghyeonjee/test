@@ -65,9 +65,10 @@ export const NAV: NavItem[] = [
     ],
   },
   {
-    href: "/blog", label: "읽을거리", match: ["/story", "/free", "/about"],
+    href: "/blog", label: "읽을거리", match: ["/story", "/free", "/about", "/qna"],
     sub: [
       { href: "/blog", label: "지원금 안내" },
+      { href: "/qna", label: "질문과 답" },
       { href: "/story", label: "블로그" },
       { href: "/blog/income", label: "소득 기준 계산기" },
       { href: "/free", label: "무료 서비스" },

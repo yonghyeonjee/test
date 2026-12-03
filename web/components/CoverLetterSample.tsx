@@ -96,7 +96,7 @@ export default function CoverLetterSample({ jobId, roleName, orgName }: { jobId:
             );
           })}
           <p className="mt-6 text-[12.5px] leading-relaxed text-muted">
-            AI(Claude)가 기관 누리집 등에서 찾은 내용으로 쓴 예시입니다. 기관 정보는 "참고한 곳"에서 직접 확인하세요.
+            AI가 기관 누리집 등에서 찾은 내용으로 쓴 예시입니다. 기관 정보는 "참고한 곳"에서 직접 확인하세요.
             [대괄호]는 자기 경험으로 바꿔 쓸 자리입니다. 그대로 내면 다른 지원자와 겹치거나 표절 검사에 걸릴 수 있고,
             문항과 글자 수는 공고마다 다르니 원문을 따르세요.
           </p>

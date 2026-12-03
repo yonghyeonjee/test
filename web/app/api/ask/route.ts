@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { HELPER_JOB_INTENT, HELPER_LICENSE_INTENT, HELPER_WELFARE_INTENT, HELPER_YIELD, helperTerms, matchFaq } from "@/lib/helperFaq";
 import { aiAnswer, convOf, logQuestion, type AiItem } from "@/lib/helperAi";
+import { findPublished, qnaHref } from "@/lib/qnaAi";
 import { allow, ipOf } from "@/lib/rateLimit";
 import { JOB_INTENT, unifiedSearch, type SectionKey } from "@/lib/search";
 
@@ -90,12 +91,16 @@ export async function GET(req: Request) {
     const n = sections.reduce((a, s) => a + s.total, 0);
 
     const items: AiItem[] = sections.flatMap((s) => s.items.map((x) => ({ section: s.label, title: x.title, sub: x.sub })));
-    const ai = allow(`ask-ai:${ipOf(req)}`, AI_PER_MIN) ? await aiAnswer(text, terms, r.bits, items, n) : null;
+    // 질문과 답(sql/025)에 공개된 글이 있으면 그 답을 다시 쓴다 — Claude 를 부르지 않고, 글 주소를 함께 준다.
+    const saved = await findPublished(terms).catch(() => null);
+    const qna = saved ? { href: qnaHref(saved.slug), label: "정리된 답 전체 보기" } : null;
+    const ai = saved?.answer ? { text: saved.answer.slice(0, 1200), model: "qna" }
+      : allow(`ask-ai:${ipOf(req)}`, AI_PER_MIN) ? await aiAnswer(text, terms, r.bits, items, n) : null;
     const kind = sections.length ? "search" : "none";
     logQuestion({ question: text, terms, kind, n, answer: ai?.text, model: ai?.model, conv });
 
-    if (!sections.length) return NextResponse.json({ kind, terms, bits: r.bits, more, faq: faq?.id ?? null, answer: ai?.text ?? null }, { headers: HEAD });
-    return NextResponse.json({ kind, terms, bits: r.bits, sections, more, answer: ai?.text ?? null }, { headers: HEAD });
+    if (!sections.length) return NextResponse.json({ kind, terms, bits: r.bits, more, faq: faq?.id ?? null, answer: ai?.text ?? null, qna }, { headers: HEAD });
+    return NextResponse.json({ kind, terms, bits: r.bits, sections, more, answer: ai?.text ?? null, qna }, { headers: HEAD });
   } catch (e) {
     console.warn("[ask]", e instanceof Error ? e.message : e);
     logQuestion({ question: text, terms, kind: "error", conv });

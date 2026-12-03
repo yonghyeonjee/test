@@ -12,6 +12,8 @@ import { COLLECT_KEYS } from "@/lib/collectorMeta";
 import { readLastRuns } from "@/lib/jobsIngest";
 import { checkSchema, EXPECTED_FUNCTIONS, EXPECTED_RELATIONS } from "@/lib/schemaHealth";
 import { parseAds, parseAdsOn, parseSeo } from "@/lib/settings";
+import { slugOf } from "@/lib/qnaAi";
+import QnaPanel, { type QnaCand, type QnaItem } from "./QnaPanel";
 
 export const dynamic = "force-dynamic";
 // 수집 서버 액션이 공공 API 를 여러 쪽 읽는다. 기본 10초로는 모자란다.
@@ -30,7 +32,7 @@ function svc() {
 type Row = Record<string, unknown>;
 
 const JUMPS: [string, string][] = [
-  ["#a-health", "점검"], ["#a-blog", "블로그"], ["#a-visit", "통계"], ["#a-ask", "도우미 질문"], ["#a-saved", "저장 조건"],
+  ["#a-health", "점검"], ["#a-blog", "블로그"], ["#a-visit", "통계"], ["#a-ask", "도우미 질문"], ["#a-qna", "질문과 답"], ["#a-saved", "저장 조건"],
   ["#a-collect", "수집"], ["#a-seo", "SEO"], ["#a-ads", "광고"], ["#a-settings", "설정"],
 ];
 
@@ -127,6 +129,14 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
   }, new Map<string, { k: string; c: number; miss: number; kind: string }>()).values()].sort((a, b) => b.c - a.c).slice(0, 30);
   const askMiss = askRows.filter((r) => r.kind === "none" || r.kind === "empty").slice(0, 30);
   const askRecent = askRows.filter((r) => r.answer && r.kind !== "faq").slice(0, 15);
+  // 질문과 답(sql/025). 글이 이미 있는 찾는 말은 후보에서 뺀다. 후보 질문은 그 묶음에서 가장 최근에 들어온 문장.
+  const qnaR = await db.from("qna").select("slug,question,answer,status,asked,updated_at").order("updated_at", { ascending: false }).limit(100);
+  const qnaItems = (qnaR.data ?? []) as QnaItem[];
+  const qnaHas = new Set(qnaItems.map((q) => q.slug));
+  const qnaCands: QnaCand[] = askTop
+    .filter((g) => g.c >= 1 && g.k.length >= 2 && !qnaHas.has(slugOf(g.k)))
+    .slice(0, 15)
+    .map((g) => ({ terms: g.k, c: g.c, question: askRows.find((r) => (r.terms || r.question).trim() === g.k)?.question ?? g.k }));
 
   // 수집 대상마다 건수·최신·마지막 수집 시각. 함수가 없으면 0 으로 보인다.
   const srcRows = (Array.isArray(sourcesR.data) ? sourcesR.data : []) as { key: string; n: number; newest: string | null; fetched: string | null }[];
@@ -299,6 +309,10 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
             </div>
           </div>
         )}
+      </Panel>
+
+      <Panel id="a-qna" title="질문과 답" note={`글 ${qnaItems.length}개 · 공개 ${qnaItems.filter((q) => q.status === "published").length}개`}>
+        <QnaPanel cands={qnaCands} items={qnaItems} />
       </Panel>
 
       <Panel
