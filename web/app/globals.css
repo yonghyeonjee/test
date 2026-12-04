@@ -867,17 +867,29 @@ body { background:
 /* ───────────────────────── 2026-11-26 4차: 덜 밝게 · 휴대폰 손맛 · 사용법 ─────────────────────────
  * "너무 밝다" → 쪽 바탕을 한 단계 낮추고(#ECEFF5), 첫 화면 띠를 파란 띠 + 흰 글자로. 어두운 화면도 같은 띠(조금 더 깊게).
  */
-.hero-sky { background: linear-gradient(155deg, #2F6BF2 0%, #2157DB 52%, #1A45B5 100%); border-radius: 0 0 28px 28px; }
+/* 2026-12-05 "좀 더 세련되게": 쨍한 파랑 → 깊은 남색(미드나잇) 바탕에 은은한 남보라 빛. 점무늬도 옅게. */
+.hero-sky { background: linear-gradient(160deg, #161B36 0%, #1C2350 50%, #27307A 100%); border-radius: 0 0 28px 28px; }
 .hero-sky::after { display: none; }
 .hero-sky h1 em { background: linear-gradient(100deg, #FFE08A 0%, #B8F5D8 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.hero-blob-a { background: radial-gradient(circle, rgba(122,190,255,.55), rgba(122,190,255,0) 70%); }
-.hero-blob-b { background: radial-gradient(circle, rgba(99,230,190,.30), rgba(99,230,190,0) 70%); }
-.hero-blob-c { background: radial-gradient(circle, rgba(20,40,140,.55), rgba(20,40,140,0) 70%); }
-.hero-dots { background-image: radial-gradient(rgba(255,255,255,.22) 1.2px, transparent 1.2px); }
+.hero-blob-a { background: radial-gradient(circle, rgba(129,140,248,.42), rgba(129,140,248,0) 70%); }
+.hero-blob-b { background: radial-gradient(circle, rgba(167,139,250,.20), rgba(167,139,250,0) 70%); }
+.hero-blob-c { background: radial-gradient(circle, rgba(10,14,40,.55), rgba(10,14,40,0) 70%); }
+/* 점무늬 → 가는 격자. 위 가운데가 가장 또렷하고 가장자리로 사라진다. */
+.hero-dots { background-image:
+    linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px);
+  background-size: 44px 44px; background-position: center top;
+  -webkit-mask-image: radial-gradient(ellipse 70% 80% at 50% 0%, #000 20%, transparent 80%);
+          mask-image: radial-gradient(ellipse 70% 80% at 50% 0%, #000 20%, transparent 80%); }
+/* 위 가운데 한 줄기 빛(오로라). */
+.hero-sky::before { content: ""; position: absolute; z-index: -1; pointer-events: none; left: 50%; top: -260px;
+  width: min(1100px, 120vw); height: 520px; transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgba(129,140,248,.35), rgba(99,102,241,.12) 55%, transparent);
+  filter: blur(20px); }
 .hero-search form { box-shadow: 0 20px 44px -20px rgba(8,20,80,.7), 0 0 0 6px rgba(255,255,255,.14); border-color: transparent; }
 .live-dot { background: #7CF0C8; box-shadow: 0 0 0 0 rgba(124,240,200,.6); }
 @media (prefers-color-scheme: dark) {
-  .hero-sky { background: linear-gradient(155deg, #1E3F9E 0%, #172F7A 52%, #111F52 100%); }
+  .hero-sky { background: linear-gradient(160deg, #10142A 0%, #151B3E 50%, #1E2662 100%); }
   .hero-sky h1 em { background: linear-gradient(100deg, #FFE08A 0%, #B8F5D8 100%); -webkit-background-clip: text; background-clip: text; }
   .hero-search form { box-shadow: 0 20px 44px -20px rgba(0,0,0,.8), 0 0 0 6px rgba(255,255,255,.08); }
 }
