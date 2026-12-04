@@ -874,13 +874,8 @@ body { background:
 .hero-blob-a { background: radial-gradient(circle, rgba(129,140,248,.42), rgba(129,140,248,0) 70%); }
 .hero-blob-b { background: radial-gradient(circle, rgba(167,139,250,.20), rgba(167,139,250,0) 70%); }
 .hero-blob-c { background: radial-gradient(circle, rgba(10,14,40,.55), rgba(10,14,40,0) 70%); }
-/* 점무늬 → 가는 격자. 위 가운데가 가장 또렷하고 가장자리로 사라진다. */
-.hero-dots { background-image:
-    linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px);
-  background-size: 44px 44px; background-position: center top;
-  -webkit-mask-image: radial-gradient(ellipse 70% 80% at 50% 0%, #000 20%, transparent 80%);
-          mask-image: radial-gradient(ellipse 70% 80% at 50% 0%, #000 20%, transparent 80%); }
+/* 무늬 없음(2026-12-05 "격자 싫어"). 빛 번짐만 남긴다. */
+.hero-dots { display: none; }
 /* 위 가운데 한 줄기 빛(오로라). */
 .hero-sky::before { content: ""; position: absolute; z-index: -1; pointer-events: none; left: 50%; top: -260px;
   width: min(1100px, 120vw); height: 520px; transform: translateX(-50%);
