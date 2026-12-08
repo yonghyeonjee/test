@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { queryOf, withQuery } from "@/lib/carryQuery";
 import { yfsPhase } from "@/lib/hotShared";
 import BigText from "./BigText";
 import { HeaderFx } from "./Motion";
@@ -26,9 +27,20 @@ const hasOwnSearch = (p: string | null) => p === "/search" || p === "/business/s
  *
  * 예전에는 짙은 보라 띠가 둥근 상자로 떠 있어 관공서 화면처럼 무거웠다.
  */
+/** 주소의 검색어를 읽어 올린다. useSearchParams 는 Suspense 안에서만 — 정적 화면 빌드가 깨지지 않게 따로 둔다. */
+function QueryWatch({ onQ }: { onQ: (q: string) => void }) {
+  const path = usePathname();
+  const sp = useSearchParams();
+  const q = queryOf(path, sp?.get("q") ?? null);
+  useEffect(() => { onQ(q); }, [q, onQ]);
+  return null;
+}
+
 export function SiteHeader({ index = {} }: { index?: Record<string, { sido: string; full: string }> }) {
   const path = usePathname();
   const [sheet, setSheet] = useState(false);
+  // 지금 화면의 검색어. 주 메뉴 링크와 머리말 검색창이 이어받는다(lib/carryQuery).
+  const [q, setQ] = useState("");
   useEffect(() => { setSheet(false); }, [path]);
   useEffect(() => {
     if (!sheet) return;
@@ -52,6 +64,7 @@ export function SiteHeader({ index = {} }: { index?: Record<string, { sido: stri
   return (
     <>
       <header data-site-header>
+        <Suspense fallback={null}><QueryWatch onQ={setQ} /></Suspense>
         <HeaderFx />
         <div className={WRAP}>
           <div className="flex h-14 items-center justify-between gap-3 sm:h-[60px]">
@@ -65,7 +78,7 @@ export function SiteHeader({ index = {} }: { index?: Record<string, { sido: stri
               )}
             </Link>
             <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:gap-2">
-              {!hasOwnSearch(path) && <TopSearch index={index} />}
+              {!hasOwnSearch(path) && <TopSearch index={index} initial={q} />}
               {/* 저장한 공고·사업. 공고 쪽 "저장"을 누른 사람이 다시 찾는 입구 — 머리말에 늘 보인다. */}
               <Link href="/saved" aria-label="저장한 공고·사업" aria-current={path === "/saved" ? "page" : undefined}
                     className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-ground sm:flex sm:h-10 sm:w-10 ${
@@ -88,7 +101,7 @@ export function SiteHeader({ index = {} }: { index?: Record<string, { sido: stri
                className="menu-band -mx-5 flex overflow-x-auto px-2 text-[14.5px] [scrollbar-width:none]
                           sm:mx-0 sm:-ml-3 sm:px-0 sm:text-[15px] [&::-webkit-scrollbar]:hidden">
             {NAV.map((n) => (
-              <Link key={n.href} href={n.href}
+              <Link key={n.href} href={withQuery(n.href, q)}
                     aria-current={open ? (open.href === n.href ? "page" : undefined) : hit(path, n) ? "page" : undefined}
                     className="shrink-0 whitespace-nowrap px-2.5 py-2 font-semibold transition-colors sm:px-3 sm:py-2.5">
                 {n.label}
@@ -97,7 +110,7 @@ export function SiteHeader({ index = {} }: { index?: Record<string, { sido: stri
           </nav>
         </div>
       </header>
-      {sheet && <MenuSheet onClose={() => setSheet(false)} />}
+      {sheet && <MenuSheet q={q} onClose={() => setSheet(false)} />}
 
       {/* 첫 화면에서는 하위 메뉴 줄을 두지 않는다 — 검색창이 바로 머리말 밑에 와야 한다. */}
       {open?.sub && !home && (
@@ -188,7 +201,7 @@ export function SiteFooter() {
 }
 
 /** 전체 메뉴. 갈래와 그 하위 메뉴를 한 화면에 펼친다(네이버 '전체 서비스' 자리). */
-function MenuSheet({ onClose }: { onClose: () => void }) {
+function MenuSheet({ q, onClose }: { q: string; onClose: () => void }) {
   return (
     <div role="dialog" aria-modal="true" aria-label="전체 메뉴"
          className="fixed inset-0 z-50 overflow-y-auto bg-ground sm:hidden">
@@ -222,7 +235,7 @@ function MenuSheet({ onClose }: { onClose: () => void }) {
         </div>
         {NAV.map((n) => (
           <section key={n.href} className="rounded-card bg-surface px-4 py-3">
-            <Link href={n.href} onClick={onClose} className="flex items-center justify-between py-1 text-[15.5px] font-extrabold">
+            <Link href={withQuery(n.href, q)} onClick={onClose} className="flex items-center justify-between py-1 text-[15.5px] font-extrabold">
               {n.label}
               <PortalIcon name="chevron" className="h-4 w-4 text-faint" />
             </Link>

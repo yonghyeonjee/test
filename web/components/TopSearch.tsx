@@ -17,12 +17,14 @@ const clean = (s: string) => s.replace(/\s+/g, "").toLowerCase();
  * 이라 서버를 부르지 않는다. 화살표로 고르고 Enter. 좁은 화면에서는 돋보기만
  * 두고, 누르면 펼쳐진다.
  */
-export default function TopSearch({ index }: { index: Idx }) {
+export default function TopSearch({ index, initial = "" }: { index: Idx; initial?: string }) {
   const router = useRouter();
   const path = usePathname();
   // 기업 쪽 화면에서 적으면 사업자 검색으로. 거기서도 통합 검색으로 건너갈 수 있다.
   const base = path?.startsWith("/business") ? "/business/search" : "/search";
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initial);
+  // 지금 화면의 검색어를 창에 남긴다(2026-12-09). 화면이 바뀌면 그 화면의 검색어로, 없으면 비운다.
+  useEffect(() => { setQ(initial); setList(false); }, [initial]);
   const [open, setOpen] = useState(false);
   const [list, setList] = useState(false);
   const [cur, setCur] = useState(-1);
