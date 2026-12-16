@@ -14,6 +14,8 @@ import { checkSchema, EXPECTED_FUNCTIONS, EXPECTED_RELATIONS } from "@/lib/schem
 import { parseAds, parseAdsOn, parseSeo } from "@/lib/settings";
 import { slugOf } from "@/lib/qnaAi";
 import QnaPanel, { type QnaCand, type QnaItem } from "./QnaPanel";
+import GaPanel from "./GaPanel";
+import { readPublic as gaPublic } from "@/lib/ga";
 
 export const dynamic = "force-dynamic";
 // 수집 서버 액션이 공공 API 를 여러 쪽 읽는다. 기본 10초로는 모자란다.
@@ -32,7 +34,7 @@ function svc() {
 type Row = Record<string, unknown>;
 
 const JUMPS: [string, string][] = [
-  ["#a-health", "점검"], ["#a-blog", "블로그"], ["#a-visit", "통계"], ["#a-ask", "도우미 질문"], ["#a-qna", "질문과 답"], ["#a-saved", "저장 조건"],
+  ["#a-health", "점검"], ["#a-blog", "블로그"], ["#a-visit", "통계"], ["#a-ga", "GA"], ["#a-ask", "도우미 질문"], ["#a-qna", "질문과 답"], ["#a-saved", "저장 조건"],
   ["#a-collect", "수집"], ["#a-seo", "SEO"], ["#a-ads", "광고"], ["#a-settings", "설정"],
 ];
 
@@ -130,6 +132,7 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
   const askMiss = askRows.filter((r) => r.kind === "none" || r.kind === "empty").slice(0, 30);
   const askRecent = askRows.filter((r) => r.answer && r.kind !== "faq").slice(0, 15);
   // 질문과 답(sql/025). 글이 이미 있는 찾는 말은 후보에서 뺀다. 후보 질문은 그 묶음에서 가장 최근에 들어온 문장.
+  const gaConn = await gaPublic();
   const qnaR = await db.from("qna").select("slug,question,answer,status,asked,updated_at").order("updated_at", { ascending: false }).limit(100);
   const qnaItems = (qnaR.data ?? []) as QnaItem[];
   const qnaHas = new Set(qnaItems.map((q) => q.slug));
@@ -248,6 +251,11 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
 
       {/* 통계(2026-11-15). 기간 하나로 요약·순위·그래프가 모두 맞춰진다. */}
       <StatsBoard />
+
+      {/* GA4(2026-12-17). 키는 이 칸에서 넣고 admin_secret 에만 둔다. */}
+      <Panel id="a-ga" title="GA (Google Analytics)" note={gaConn ? `속성 ${gaConn.property}` : "연결 전"}>
+        <GaPanel conn={gaConn} />
+      </Panel>
 
       {/* 도우미 질문(2026-12-01). 무엇을 묻는지 보고 안내 글·정해진 답을 만든다. */}
       <Panel id="a-ask" title="도우미 질문" note={`최근 7일 질문 ${askRows.length >= 5000 ? "5000+" : askRows.length}건${asks.error ? ` · 읽지 못함: ${asks.error.message}` : ""}`}>
