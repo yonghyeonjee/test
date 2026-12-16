@@ -12,11 +12,27 @@ declare global {
   }
 }
 
-/** dataLayer 로 사건 하나 밀어 넣기. GTM 이 없으면 아무 일도 안 한다. */
+/** GA4 측정 ID(GTM 컨테이너 안의 Google 태그와 같은 값). */
+const GA = process.env.NEXT_PUBLIC_GA_ID || "G-4T7PRTTEEK";
+
+/**
+ * 사건 하나 보내기. GTM 이 없으면 아무 일도 안 한다.
+ *
+ * 2026-12-17: GTM 컨테이너에는 GA4 Google 태그만 있고 맞춤 이벤트를 넘기는 태그가 없어서
+ * search_submit·apply_click 등이 GA 에 0건이었다. dataLayer 에 { event } 로 넣는 것과 함께
+ * gtag 명령('event', 이름, 값)도 같은 dataLayer 에 넣는다 — GTM 이 띄운 gtag.js 가 이 명령을 읽어
+ * GA4 로 바로 보낸다(GTM 설정을 고치지 않아도 됨). page_view_spa 는 GA 의 자동 페이지뷰와 겹쳐 GA 로는 안 보낸다.
+ */
 export function track(event: string, data: Record<string, unknown> = {}) {
   if (typeof window === "undefined" || !ID) return;
   window.dataLayer = window.dataLayer || [];
   window.dataLayer.push({ event, ...data });
+  if (event !== "page_view_spa" && GA) {
+    // gtag() 와 같은 모양: arguments 객체를 그대로 넣어야 gtag.js 가 명령으로 읽는다.
+    (function gtag(..._a: unknown[]) { window.dataLayer!.push(arguments as unknown as Record<string, unknown>); })(
+      "event", event, { ...data, send_to: GA },
+    );
+  }
 }
 
 /**
