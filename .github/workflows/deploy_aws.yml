@@ -130,6 +130,7 @@ jobs:
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           umask 077
           : > env.prod
@@ -137,7 +138,7 @@ jobs:
                    NEXT_PUBLIC_TURNSTILE_SITE_KEY SUPABASE_SERVICE_KEY ADMIN_USER ADMIN_PASSWORD ADMIN_SECRET CRON_SECRET \
                    GH_DISPATCH_TOKEN DATA_GO_KR_KEY ALIOPLUS_API_KEY ALIOPLUS_KEY_APBA ALIOPLUS_KEY_BUSINESS \
                    ALIOPLUS_KEY_EVENT ALIOPLUS_KEY_FACILITY TURNSTILE_SECRET_KEY \
-                   SESSION_SECRET AWS_REGION AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY MAIL_FROM BREVO_API_KEY RESEND_API_KEY; do
+                   SESSION_SECRET AWS_REGION AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY MAIL_FROM BREVO_API_KEY RESEND_API_KEY ANTHROPIC_API_KEY; do
             v="${!k}"
             [ -n "$v" ] && printf '%s=%s\n' "$k" "$v" >> env.prod
           done

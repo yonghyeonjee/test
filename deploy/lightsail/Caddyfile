@@ -111,8 +111,9 @@
 	}
 	@badbot {
 		not path /robots.txt
-		header_regexp User-Agent (?i)(GPTBot|ClaudeBot|anthropic-ai|CCBot|Bytespider|PetalBot|Amazonbot|meta-externalagent|meta-webindexer|Reflectionbot|FacebookBot|cohere-ai|Diffbot|ImagesiftBot|Omgilibot|Timpibot|YouBot|AhrefsBot|SemrushBot|MJ12bot|DotBot|DataForSeoBot|BLEXBot|serpstatbot|Barkrowler|ZoominfoBot|zgrab|masscan|Nuclei|sqlmap|Nikto)
+		header_regexp User-Agent (?i)(meta-webindexer|Reflectionbot|ImagesiftBot|AhrefsBot|SemrushBot|MJ12bot|DotBot|DataForSeoBot|BLEXBot|serpstatbot|Barkrowler|ZoominfoBot|zgrab|masscan|Nuclei|sqlmap|Nikto)
 	}
+	# 2026-12-16 AI 수집기(GPTBot·ClaudeBot·CCBot·Bytespider 등)는 이 목록에서 뺐다(사용자 결정, GEO). robots.txt AI_BOTS 와 같다.
 	respond @badbot 403
 	@noua not header User-Agent *
 	respond @noua 403
@@ -121,17 +122,25 @@
 	#    이 경로는 쪽마다 서버 디스크에 캐시가 쌓인다(2026-10-09 3.3GB). AdSense 봇(Mediapartners·AdsBot)은 원래 공통 규칙(*)을
 	#    따르지 않는 것이 정상이라 뺀다. "bot" 은 뒤에 / ) ; 가 올 때만 본다 — CUBOT 같은 휴대폰 이름이 걸리지 않게.
 	@robotsdeny {
-		path_regexp hidden ^/(?:search|find|api/|account|admin|saved)|^/jobs/(?:.*/)?q/
+		path_regexp hidden ^/(?:search|find|api/|account|admin|saved)
 		header_regexp botua User-Agent (?i)(bot[/);]|crawler|spider|slurp|indexer|fetcher)
 		not header_regexp adsua User-Agent (?i)(Mediapartners-Google|AdsBot-Google)
 	}
 	respond @robotsdeny 403
-	#  5) 공유 그림(/og)은 robots.txt 가 AI 답변 봇에게만 막아 둔 경로다(web/app/robots.txt/route.ts ANSWER_BOTS).
+	#    2026-12-16 검색어 조합(/jobs/…/q/…)은 Googlebot 만 통과. 쪽의 noindex 를 읽고 색인에서 빼게(robots.txt GOOGLE 무리).
+	#    이 쪽들은 캐시하지 않고 그려(web/app/jobsq) 디스크가 차지 않는다.
+	@robotsdenyq {
+		path_regexp hiddenq ^/jobs/(?:.*/)?q/
+		header_regexp botua User-Agent (?i)(bot[/);]|crawler|spider|slurp|indexer|fetcher)
+		not header_regexp okua User-Agent (?i)(Googlebot|Mediapartners-Google|AdsBot-Google)
+	}
+	respond @robotsdenyq 403
+	#  5) 공유 그림(/og)은 robots.txt 가 AI 답변 봇에게만 막아 둔 경로다(web/app/robots.txt/route.ts AI_BOTS).
 	#     2026-10-16 PerplexityBot 이 그래도 12시간에 수백 번 그려 가 Next 메모리가 493MB 까지 올랐다(10-09 와 같은 일).
 	#     그림 그리기는 글꼴 내려받기·렌더링이라 쪽 하나보다 훨씬 무겁다. 쪽은 계속 열어 두고 그림만 403.
 	@ogbot {
 		path /og /og/*
-		header_regexp aibot User-Agent (?i)(PerplexityBot|OAI-SearchBot|ChatGPT-User|Google-Extended|Claude-SearchBot|Claude-User|Claude-Web)
+		header_regexp aibot User-Agent (?i)(PerplexityBot|OAI-SearchBot|ChatGPT-User|Google-Extended|Claude-SearchBot|Claude-User|Claude-Web|GPTBot|ClaudeBot|anthropic-ai|CCBot|Applebot-Extended|meta-externalagent|FacebookBot|cohere-ai|YouBot|Amazonbot|Bytespider|PetalBot|Diffbot|Timpibot|Omgilibot)
 	}
 	respond @ogbot 403
 	#  6) 2026-11-15 브라우저 이름표(Mozilla/…)인데 Accept-Language 가 없는 쪽 요청. 403.
@@ -162,7 +171,7 @@
 	@restbot {
 		not path /robots.txt
 		header_regexp restua User-Agent (?i)(bot[/);-]|crawler|spider|scrapy|slurp|indexer|headless)
-		not header_regexp obok User-Agent (?i)(google|bing|yeti|naver|daum|kakao|duckduck|applebot|yandex|oai-searchbot|chatgpt|perplexity|claude-searchbot|claude-user|facebookexternalhit|twitterbot|linkedinbot|slack|discord|telegram|whatsapp|line/|pinterest|uptime|zum|ias_crawler|integralads|doubleverify|grapeshot|peer39|proximic|adstxt|admantx)
+		not header_regexp obok User-Agent (?i)(google|bing|yeti|naver|daum|kakao|duckduck|applebot|yandex|oai-searchbot|chatgpt|perplexity|claude-searchbot|claude-user|gptbot|claudebot|anthropic-ai|ccbot|meta-externalagent|facebookbot|cohere-ai|youbot|amazonbot|bytespider|petalbot|diffbot|timpibot|omgilibot|facebookexternalhit|twitterbot|linkedinbot|slack|discord|telegram|whatsapp|line/|pinterest|uptime|zum|ias_crawler|integralads|doubleverify|grapeshot|peer39|proximic|adstxt|admantx)
 	}
 	respond @restbot 403
 	#  8) 2026-11-15 브라우저로 꾸며 상세 쪽만 훑는 수집기. 사람은 통과하는 "자바스크립트 한 번" 문.

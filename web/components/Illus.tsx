@@ -50,6 +50,27 @@ export function IllusMoney({ className = "" }: P) {
   );
 }
 
+/** AI 정책 도우미: 묻는 말풍선 + 답하는 말풍선(공고 카드) + 반짝임 */
+export function IllusHelper({ className = "" }: P) {
+  return (
+    <Frame className={className}>
+      <Blob />
+      <g {...S}>
+        <path d="M30 30h70a8 8 0 018 8v22a8 8 0 01-8 8H52l-12 10v-10h-10a8 8 0 01-8-8V38a8 8 0 018-8z" fill="#fff" />
+        <path d="M40 44h50M40 54h32" />
+      </g>
+      <g {...S}>
+        <path d="M100 62h70a8 8 0 018 8v38a8 8 0 01-8 8h-10v10l-12-10h-48a8 8 0 01-8-8V70a8 8 0 018-8z" fill="#fff" />
+        <rect x="104" y="72" width="62" height="14" rx="4" fill={SOFT} />
+        <rect x="104" y="92" width="62" height="14" rx="4" fill={B2} stroke="none" />
+      </g>
+      <path d="M150 22l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill={GOLD} />
+      <circle cx="176" cy="44" r="3" fill={PALE} />
+      <text x="44" y="110" fontSize="20" fontWeight="800" fill={B}>AI</text>
+    </Frame>
+  );
+}
+
 /** 자격증: 증서 + 리본 도장 */
 export function IllusLicense({ className = "" }: P) {
   return (

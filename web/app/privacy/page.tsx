@@ -99,6 +99,12 @@ export default function Privacy() {
         이유입니다. 따라서 이 기록은{" "}
         <b className="font-bold">개인정보에 해당하지 않는 통계 자료</b>입니다.
       </p>
+      <p className="mt-4 text-sm leading-relaxed">
+        <b className="font-bold">응답 도우미.</b> 화면 오른쪽 아래 도우미에 적으신 질문은 답을 만들기 위해
+        사이트 검색 결과와 함께 AI 서비스(Anthropic 의 Claude, 미국)로 보내지고, 자주 묻는 것을 안내 글로 만들기 위해
+        질문 글과 답이 저희 데이터베이스에 남습니다. 누가 물었는지(IP·기기·쿠키)는 함께 남기지 않습니다.
+        이름·연락처·주민등록번호 같은 개인정보는 도우미에 적지 마세요.
+      </p>
 
       <H>3. 쿠키와 방문 분석</H>
       <p className="mt-3 text-sm leading-relaxed">

@@ -18,7 +18,7 @@ import { JOB_KEYS, JOBS_BASE, jobPath, jobPathAsGiven, parseJobPath } from "@/li
  *  3. 말이 안 되는 주소(/jobs/status/closed, /jobs/page/0) → 404
  */
 export const config = {
-  matcher: ["/jobs", "/jobs/:path*"],
+  matcher: ["/jobs", "/jobs/:path*", "/jobsq", "/jobsq/:path*"],
 };
 
 /** 쪽 이름이 아니라 그 자체로 뜻이 있는 경로. 손대지 않는다. */
@@ -26,6 +26,8 @@ const PASS = new Set(["region", "org", "majors", "overseas", "search", "guide"])
 
 export function middleware(req: NextRequest) {
   const url = req.nextUrl;
+  // 안쪽 경로(app/jobsq)는 아래에서 넘겨줄 때만 쓴다. 바깥에서 바로 오면 없는 주소다.
+  if (url.pathname === "/jobsq" || url.pathname.startsWith("/jobsq/")) return notFound(req);
   const rest = url.pathname.slice(JOBS_BASE.length).replace(/^\//, "");
   const segs = rest ? rest.split("/") : [];
 
@@ -53,6 +55,14 @@ export function middleware(req: NextRequest) {
   const canonical = jobPath(route);
   if (jobPathAsGiven(segs) !== canonical) {
     return redirect308(req, canonical);
+  }
+  // 검색어가 붙은 목록은 캐시하지 않는 안쪽 경로에서 그린다(app/jobsq 설명 참고).
+  // 쪽 안의 noindex 와 별도로 머리글에도 적는다 — 구글이 본문을 그리기 전에 읽는다.
+  if (route.q) {
+    const to = req.nextUrl.clone(); to.pathname = `/jobsq/${rest}`;
+    const res = NextResponse.rewrite(to);
+    res.headers.set("X-Robots-Tag", "noindex, follow");
+    return res;
   }
   return undefined;
 }

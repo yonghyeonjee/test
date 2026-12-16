@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { expandTerms } from "@/lib/thesaurus";
 
 export type FinderItem = { code: string; name: string; series: string; field: string };
 
@@ -35,6 +36,19 @@ export default function LicenseFinder({
     }
     return out;
   }, [items, key]);
+  // 이름이 그대로 맞는 종목이 없으면 비슷한 말로 한 번 더(2026-12-09). 통합 검색이 "자격증 3건"이라 해 놓고
+  // 여기서 "없습니다"가 뜨던 것(예: 간호사 → 보건). 통합 검색과 같은 연관어 목록을 쓴다.
+  const near = useMemo(() => {
+    if (!key || hits.length) return { list: [] as FinderItem[], also: [] as string[] };
+    const words = q.trim().split(/\s+/).filter((w) => w.length >= 2);
+    const also = Array.from(new Set(words.flatMap((w) => expandTerms(w).slice(1)).map((t) => t.replace(/\s+/g, "").toLowerCase()).filter((t) => t.length >= 2)));
+    const list = items.filter((l) => {
+      const n = l.name.replace(/\s+/g, "").toLowerCase();
+      return also.some((t) => n.includes(t)) || words.some((w) => n.includes(w.toLowerCase()));
+    });
+    return { list, also };
+  }, [items, key, q, hits.length]);
+  const shown = hits.length ? hits : near.list;
 
   return (
     <div className="card mt-6 p-4 sm:p-5">
@@ -52,16 +66,17 @@ export default function LicenseFinder({
       />
       {key && (
         <div className="mt-3" aria-live="polite">
-          {hits.length === 0 ? (
+          {shown.length === 0 ? (
             <p className="text-[13.5px] leading-relaxed text-muted">{emptyNote}</p>
           ) : (
             <>
               <p className="text-xs text-muted">
-                <span className="num font-bold text-ink2">{hits.length}</span>개 종목
-                {hits.length > MAX && ` 중 ${MAX}개만 보입니다. 더 정확히 적어 보세요.`}
+                {!hits.length && <>‘{q.trim()}’ 이름의 종목은 없어 비슷한 말로 찾았습니다 · </>}
+                <span className="num font-bold text-ink2">{shown.length}</span>개 종목
+                {shown.length > MAX && ` 중 ${MAX}개만 보입니다. 더 정확히 적어 보세요.`}
               </p>
               <ul className="mt-2 divide-y divide-line">
-                {hits.slice(0, MAX).map((l) => (
+                {shown.slice(0, MAX).map((l) => (
                   <li key={l.code}>
                     <Link
                       href={`/license/${encodeURIComponent(l.code)}`}
