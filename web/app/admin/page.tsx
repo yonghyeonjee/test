@@ -7,10 +7,12 @@ import SettingsPanel from "./SettingsPanel";
 import BlogPanel from "./BlogPanel";
 import StatsBoard from "./StatsBoard";
 import { AdsPanel, SeoPanel } from "./SeoAdsPanel";
+import AffiliatePanel from "./AffiliatePanel";
 import CollectPanel, { type SourceStat } from "./CollectPanel";
 import { COLLECT_KEYS } from "@/lib/collectorMeta";
 import { readLastRuns } from "@/lib/jobsIngest";
 import { checkSchema, EXPECTED_FUNCTIONS, EXPECTED_RELATIONS } from "@/lib/schemaHealth";
+import { parseAffiliate } from "@/lib/affiliate";
 import { parseAds, parseAdsOn, parseSeo } from "@/lib/settings";
 import { slugOf } from "@/lib/qnaAi";
 import QnaPanel, { type QnaCand, type QnaItem } from "./QnaPanel";
@@ -333,7 +335,7 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
 
       <div id="a-collect" className="scroll-mt-14"><CollectPanel stats={jobStats} lastRuns={lastRuns} /></div>
       <div id="a-seo" className="scroll-mt-14"><SeoPanel initial={parseSeo(st.get("seo"))} /></div>
-      <div id="a-ads" className="scroll-mt-14"><AdsPanel initial={parseAds(st.get("ads"))} initialOn={parseAdsOn(st.get("ads_on"))} /></div>
+      <div id="a-ads" className="scroll-mt-14"><AdsPanel initial={parseAds(st.get("ads"))} initialOn={parseAdsOn(st.get("ads_on"))} /><AffiliatePanel initial={parseAffiliate(st.get("affiliate"))} /></div>
 
       <div id="a-settings" className="scroll-mt-14">
         <SettingsPanel
