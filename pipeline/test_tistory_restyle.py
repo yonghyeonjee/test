@@ -85,6 +85,10 @@ for name, token, files in (("짧은 꼴", "[##_Image|" + REF + "_##]", ["abc/dJM
     f = Fake(p)
     ok(r.restyle(f, "9", dict(p)) == [] and NEW in f.post["content"] and f.sent["attachments"] == r.image_refs(NEW) and f.sent["thumbnail"] == r.image_refs(NEW)[0], name + ": 다시 올려 온전해진다")
 ok(r.broken_images(POST) == 0, "온전한 글은 다시 올리지 않는다")
+_done = {**POST, "content": r.tp.styled(RAW)}
+ok(r.needs_work(POST) and not r.needs_work(_done), "맨 글만 대상, 다 된 글은 빠진다")
+ok(r.needs_work({**_done, "thumbnail": None}) and r.needs_work({**_done, "files": []}), "대표 사진·첨부가 빠진 글은 다시 대상")
+ok(not r.needs_work({**POST, "content": '<p style="color:red">손글</p>' + IMG, "thumbnail": None, "files": []}), "손으로 쓴 글은 사진이 달라도 두고 본다")
 
 print("실패 %d" % bad if bad else "모두 통과")
 sys.exit(1 if bad else 0)
