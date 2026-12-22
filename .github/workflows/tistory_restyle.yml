@@ -1,0 +1,47 @@
+name: tistory-restyle
+
+# 이미 공개된 티스토리 글(자동 발행분)에 읽기 편한 모양을 입힌다(pipeline/tistory_restyle.py).
+# 글자·주소·발행일·사진은 그대로다. 예약·비공개 글과 손으로 쓴 글은 건드리지 않는다.
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "이 글 번호들만(쉼표). 비우면 옛 모양 글 전부"
+        required: false
+        type: string
+      apply:
+        description: "실제로 고친다(끄면 목록만)"
+        default: false
+        type: boolean
+
+concurrency:
+  group: tistory-publish          # 발행과 겹치지 않게 같은 줄에 세운다
+  cancel-in-progress: false
+
+jobs:
+  restyle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python pipeline/test_tistory_restyle.py
+      - name: 모양 입히기
+        env:
+          TISTORY_COOKIE: ${{ secrets.TISTORY_COOKIE }}
+          IDS: ${{ inputs.ids }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          args=(--ids "$IDS")
+          [ "$APPLY" = "true" ] && args+=(--apply)
+          python -u pipeline/tistory_restyle.py "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restyle-backup
+          path: out/restyle-backup/
+          if-no-files-found: ignore
+          retention-days: 30
