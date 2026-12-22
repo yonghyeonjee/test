@@ -139,12 +139,11 @@ def restyle(t: tp.Tistory, post_id: str, before: dict) -> list[str]:
         json.dump({k: before.get(k) for k in ("id", *KEEP, "tags", "thumbnail", "files", "content")}, f, ensure_ascii=False)
     refs = image_refs(fixed)
     thumb = next((x for x in refs if image_key(x) == image_key(before.get("thumbnail") or "")), refs[0] if refs else "")
+    # 공개 글의 published 는 0 = 발행일 그대로. 지난 시각을 보내면 몇 초 동안 예약 글이 된다
     t.publish(title=before["title"], content=new, category=int(before["category"]), tags=list(before.get("tags") or []),
               visibility="public", attachments=refs, update_id=post_id,
-              slogan=before.get("slogan") or "", published=int(before.get("orgPublished") or before["published"]), thumbnail=thumb)
-    after = read_post(t, post_id)
-    bad = differences({**before, "content": fixed, "thumbnail": thumb}, after)
-    return bad
+              slogan=before.get("slogan") or "", published=int(before["published"]), thumbnail=thumb)
+    return differences({**before, "content": fixed, "thumbnail": thumb}, read_post(t, post_id))
 
 
 def all_posts(t: tp.Tistory, pages: int = 40) -> list[dict]:

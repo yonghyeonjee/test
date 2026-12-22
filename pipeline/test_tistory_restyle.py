@@ -51,7 +51,7 @@ class Fake:
 
     def publish(self, **kw):
         self.sent = kw
-        self.post.update({k: kw[k] for k in ("title", "content", "slogan", "tags", "thumbnail")}, category=str(kw["category"]), orgPublished=str(kw["published"]))
+        self.post.update({k: kw[k] for k in ("title", "content", "slogan", "tags", "thumbnail")}, category=str(kw["category"]))
         self.post["files"] = [r.image_key(x) for x in kw["attachments"]]
         self.post.update(self.spoil)
 
@@ -64,7 +64,7 @@ class Fake:
 os.chdir(tempfile.mkdtemp())
 f = Fake(POST)
 ok(r.restyle(f, "9", dict(POST)) == [], "모양만 바뀌면 통과")
-ok(f.sent["published"] == 1700000000 and f.sent["slogan"] == "글-제목" and f.sent["update_id"] == "9" and f.sent["visibility"] == "public"
+ok(f.sent["published"] == 0 and f.sent["slogan"] == "글-제목" and f.sent["update_id"] == "9" and f.sent["visibility"] == "public"
    and f.sent["attachments"] == [REF] and f.sent["category"] == 77, "발행일·주소·사진을 그대로 보낸다")
 ok("font-size:17px" in f.post["content"] and IMG in f.post["content"], "모양이 입혀지고 사진 치환자는 그대로")
 with open(os.path.join(r.OUT, "9.json"), encoding="utf-8") as fh:
