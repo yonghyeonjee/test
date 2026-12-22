@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { parseAffiliate, type Affiliate } from "./affiliate";
 import { db, dbConfigured } from "./db";
 
 /**
@@ -101,23 +102,24 @@ export function parseAds(v: unknown): Ads {
   return out;
 }
 
-async function load(): Promise<{ seo: Seo; ads: Ads; adsOn: boolean }> {
-  const empty = { seo: DEFAULT_SEO, ads: parseAds({}), adsOn: ADS_ON_DEFAULT };
+async function load(): Promise<{ seo: Seo; ads: Ads; adsOn: boolean; affiliate: Affiliate }> {
+  const empty = { seo: DEFAULT_SEO, ads: parseAds({}), adsOn: ADS_ON_DEFAULT, affiliate: parseAffiliate(null) };
   if (!dbConfigured) return empty;
   try {
     const { data } = await db
       .from("settings_public")
       .select("key,value")
-      .in("key", ["seo", "ads", "ads_on"]);
+      .in("key", ["seo", "ads", "ads_on", "affiliate"]);
     const m = new Map((data ?? []).map((d) => [d.key as string, d.value]));
     return {
       seo: parseSeo(m.get("seo")),
       ads: parseAds(m.get("ads")),
       adsOn: parseAdsOn(m.get("ads_on")),
+      affiliate: parseAffiliate(m.get("affiliate")),
     };
   } catch {
     return empty;
   }
 }
 
-export const getSiteConfig = unstable_cache(load, ["site-config"], { revalidate: 300 });
+export const getSiteConfig = unstable_cache(load, ["site-config-2"], { revalidate: 300 });

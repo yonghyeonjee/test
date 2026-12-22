@@ -13,7 +13,7 @@ import { gaClear, gaReport, gaSave, type GaReport } from "./gaActions";
 const EVENT_KO: Record<string, string> = {
   page_view: "페이지 보기", page_view_spa: "화면 이동", session_start: "세션 시작", first_visit: "첫 방문", user_engagement: "참여",
   scroll: "스크롤", click: "외부 링크 클릭", search_submit: "검색", search_result: "검색 결과", apply_click: "원문으로 이동(신청)",
-  save_condition: "조건 저장", copy_link: "링크 복사", share: "공유", account_create: "계정 만들기", account_login: "로그인",
+  save_condition: "조건 저장", copy_link: "링크 복사", affiliate_click: "교재 링크 클릭", share: "공유", account_create: "계정 만들기", account_login: "로그인",
   form_start: "양식 시작", form_submit: "양식 제출", file_download: "파일 받기", video_start: "동영상 시작",
 };
 

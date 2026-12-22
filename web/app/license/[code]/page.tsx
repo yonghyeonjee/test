@@ -10,6 +10,7 @@ import PageBanner from "@/components/PageBanner";
 import RelatedLinks from "@/components/RelatedLinks";
 import ExamInsight from "@/components/ExamInsight";
 import LicenseRank from "@/components/LicenseRank";
+import LicenseStudy from "@/components/LicenseStudy";
 import { getLicenseRank } from "@/lib/licenseRank";
 import ExamRoundsFor from "@/components/ExamRoundsFor";
 import LicenseJobs from "@/components/LicenseJobs";
@@ -160,6 +161,7 @@ export default async function LicensePage({ params }: { params: { code: string }
       {!siteOnly && <ExamRoundsFor series={l.series} name={l.name} list={rounds} />}
       <ExamInsight name={l.name} code={l.code} site={site} title={siteOnly ? "시험 일정과 난이도" : undefined} />
       <LicenseRank name={l.name} data={rank} />
+      <LicenseStudy name={l.name} />
       <LicenseJobs name={l.name} data={jobs} />
 
       <section className="mt-10 rounded-card border border-line bg-surface2 p-5">
