@@ -496,6 +496,9 @@ class Tistory:
         self.host = host
         self.timeout = timeout
         self.s = requests.Session()
+        # 연결조차 못 한 때만 다시 건다(서버에 닿은 요청은 되풀이하지 않아 글이 두 번 올라가지 않는다)
+        self.s.mount("https://", requests.adapters.HTTPAdapter(max_retries=requests.adapters.Retry(
+            total=None, connect=4, read=0, redirect=0, status=0, other=0, backoff_factor=3)))
         self.s.headers.update({
             "cookie": cookie,
             "origin": f"https://{host}",
@@ -505,7 +508,7 @@ class Tistory:
         })
 
     def _req(self, method: str, path: str, **kw) -> requests.Response:
-        r = self.s.request(method, f"https://{self.host}{path}", allow_redirects=False, timeout=self.timeout, **kw)
+        r = self.s.request(method, f"https://{self.host}{path}", allow_redirects=False, timeout=(15, self.timeout), **kw)
         check_response(r)
         return r
 

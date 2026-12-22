@@ -227,6 +227,9 @@ _s5 = t.styled(_t5)
 ok(_s5.startswith('<div style="overflow-x:auto;">') and _s5.count(t.WIDE["td"]) == 5 and t.STYLES["td"] not in _s5 and t.styled(_s5) == _s5, "칸이 많은 표는 좁게, 두 번 입혀도 같다")
 ok("overflow-x" not in _st, "칸이 적은 표는 그대로")
 
+_rt = t.Tistory("x.tistory.com", "a=b").s.get_adapter("https://x.tistory.com").max_retries
+ok(_rt.connect == 4 and _rt.read == 0 and _rt.status == 0, "연결 실패만 다시 건다(보낸 글은 되풀이하지 않는다)")
+
 # 공개 범위 정수
 ok(t.VISIBILITY == {"private": 0, "protected": 15, "public": 20}, "visibility 값")
 
