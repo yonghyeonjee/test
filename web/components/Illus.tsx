@@ -4,12 +4,12 @@
  * 사진은 출처·용량 문제가 있어 전부 SVG 로 그린다(public/img 에 사진을 넣으면
  * Photo 가 그쪽을 먼저 쓴다). 그림마다 같은 규칙으로 그려 한 사이트처럼 보이게:
  *  - 뒤에 옅은 보라 덩어리(#ECEAFF) 하나, 그 위에 흰 면 + 2.2px 보라 선
- *  - 보조 면은 #7B6CF6 / #C4B5FD, 강조 점은 금색(#F0C98A) 하나만
+ *  - 보조 면은 #5B8DF7 / #C4B5FD, 강조 점은 금색(#F0C98A) 하나만
  *  - viewBox 200×140, 장식이라 aria-hidden
  */
 
 type P = { className?: string };
-const B = "#5A4BE0", B2 = "#7B6CF6", SOFT = "#ECEAFF", PALE = "#C4B5FD", GOLD = "#F0C98A", INK = "#1E1B4B";
+const B = "#2563EB", B2 = "#5B8DF7", SOFT = "#ECEAFF", PALE = "#C4B5FD", GOLD = "#F0C98A", INK = "#1E1B4B";
 const S = { fill: "none", stroke: B, strokeWidth: 2.2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 
 function Frame({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -46,6 +46,27 @@ export function IllusMoney({ className = "" }: P) {
         <text x="22" y="14.5" fontSize="13" fontWeight="800" fill={B}>%↓</text>
       </g>
       <circle cx="152" cy="24" r="4" fill={GOLD} />
+    </Frame>
+  );
+}
+
+/** AI 정책 도우미: 묻는 말풍선 + 답하는 말풍선(공고 카드) + 반짝임 */
+export function IllusHelper({ className = "" }: P) {
+  return (
+    <Frame className={className}>
+      <Blob />
+      <g {...S}>
+        <path d="M30 30h70a8 8 0 018 8v22a8 8 0 01-8 8H52l-12 10v-10h-10a8 8 0 01-8-8V38a8 8 0 018-8z" fill="#fff" />
+        <path d="M40 44h50M40 54h32" />
+      </g>
+      <g {...S}>
+        <path d="M100 62h70a8 8 0 018 8v38a8 8 0 01-8 8h-10v10l-12-10h-48a8 8 0 01-8-8V70a8 8 0 018-8z" fill="#fff" />
+        <rect x="104" y="72" width="62" height="14" rx="4" fill={SOFT} />
+        <rect x="104" y="92" width="62" height="14" rx="4" fill={B2} stroke="none" />
+      </g>
+      <path d="M150 22l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill={GOLD} />
+      <circle cx="176" cy="44" r="3" fill={PALE} />
+      <text x="44" y="110" fontSize="20" fontWeight="800" fill={B}>AI</text>
     </Frame>
   );
 }
@@ -279,7 +300,7 @@ export function BrandMark({ className = "h-7 w-7" }: P) {
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
       <defs>
         <linearGradient id="bm" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#5A4BE0" /><stop offset="1" stopColor="#7B6CF6" />
+          <stop offset="0" stopColor="#2563EB" /><stop offset="1" stopColor="#5B8DF7" />
         </linearGradient>
       </defs>
       <rect width="32" height="32" rx="9" fill="url(#bm)" />

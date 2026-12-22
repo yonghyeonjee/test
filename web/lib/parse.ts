@@ -9,7 +9,7 @@
  */
 
 import { BIZ_FIELD, BIZ_TARGET, EMPLOYMENT, HOUSEHOLD, INDUSTRY } from "./consts";
-import { tokenize } from "./keywords";
+import { isQuoted, tokenize } from "./keywords";
 
 export type Parsed = {
   sido?: string;
@@ -100,9 +100,12 @@ export function parseQuery(
   raw: string,
   sggIndex: Map<string, { sido: string; full: string }>
 ): Parsed {
-  const text = (raw || "").trim();
+  const full = (raw || "").trim();
   const out: Parsed = { household: [], keywords: [], leftover: [] };
-  if (!text) return out;
+  if (!full) return out;
+  // 따옴표로 감싼 낱말("청년")은 조건으로 읽지 않고 그 말 그대로 찾는다(연관어 끄기, lib/keywords).
+  const lits = full.split(/\s+/).filter(isQuoted);
+  const text = full.split(/\s+/).filter((t) => !isQuoted(t)).join(" ");
   // 조건으로 알아들은 조각은 지워 나간다. 끝에 남는 것이 검색어다.
   // 알아들은 조각이 든 낱말(띄어쓰기 단위)을 통째로 뺀다. "기초수급" 에서
   // "기초" 만 빼면 "수급" 이 검색어로 남아 엉뚱한 것을 거른다.
@@ -122,8 +125,20 @@ export function parseQuery(
   // 2) 시군구 먼저. "광주시"(경기)와 "광주"(광역시)가 겹치므로
   //    구체적인 쪽을 먼저 본다.
   const keys = Array.from(sggIndex.keys()).sort((a, b) => b.length - a.length);
+  // 낱말 한가운데서 맞은 것은 지역이 아니다(2026-11-26). "서울 32세 무주택"의 '무주택'을 무주군으로 읽어 서울이 사라졌다.
+  // 낱말이 그 이름으로 시작하고 뒤에 조사·행정 단위만 붙었거나("시흥", "시흥시", "시흥에서"),
+  // 앞에 시·도 이름만 붙은 꼴("경기수원")일 때만 지역으로 본다.
+  const toks = text.split(/\s+/);
+  const TAIL = /^(?:시|군|구|시청|군청|구청|청|에|에서|에는|의|은|는|이|가|도|쪽|지역|사는|거주|주민)?$/;
+  const HEAD = new RegExp("^(?:" + SIDO_WORDS.map(([re]) => re.source).join("|") + ")(?:특별자치도|특별자치시|광역시|특별시|도|시)?$");
+  const asPlace = (k: string) => toks.some((t) => {
+    const i = t.indexOf(k);
+    if (i < 0) return false;
+    const head = t.slice(0, i), tail = t.slice(i + k.length);
+    return (head === "" || HEAD.test(head)) && TAIL.test(tail);
+  });
   for (const k of keys) {
-    if (k.length >= 2 && text.includes(k)) {
+    if (k.length >= 2 && asPlace(k)) {
       const hit = sggIndex.get(k)!;
       out.sigungu = hit.full;
       out.sido = hit.sido;
@@ -178,7 +193,7 @@ export function parseQuery(
   }
 
   // 7) 남은 낱말은 본문 검색어. "사는", "지원금" 같은 군말은 tokenize 가 거른다.
-  out.keywords = tokenize(rest);
+  out.keywords = [...tokenize(lits.join(" ")), ...tokenize(rest)].slice(0, 4);
 
   const known =
     (out.sido ? 1 : 0) + (out.age !== undefined ? 1 : 0) +

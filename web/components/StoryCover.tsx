@@ -5,13 +5,13 @@ import Glyph from "./Glyph";
  * 따라 색과 표식을 달리한 띠를 쓴다. 목록이 잡지처럼 보이게 하는 것이 목적이다.
  */
 const KIND: Record<string, { from: string; to: string; glyph: string; label: string }> = {
-  topic:  { from: "#5A4BE0", to: "#7B6CF6", glyph: "spark",    label: "주제별 지원" },
+  topic:  { from: "#2563EB", to: "#5B8DF7", glyph: "spark",    label: "주제별 지원" },
   org:    { from: "#0F766E", to: "#2DD4BF", glyph: "pin",      label: "기관 톺아보기" },
   role:   { from: "#B45309", to: "#F59E0B", glyph: "user",     label: "직무별 채용 시기" },
   region: { from: "#BE123C", to: "#FB7185", glyph: "chart",    label: "지역별 지원" },
   license:{ from: "#1D4ED8", to: "#60A5FA", glyph: "calendar", label: "자격증 합격률·일정" },
   sigungu:{ from: "#047857", to: "#34D399", glyph: "lowincome",label: "우리 동네 지원" },
-  daily:  { from: "#0C4A6E", to: "#38BDF8", glyph: "history",  label: "오늘의 채용 브리핑" },
+  daily:  { from: "#0C4A6E", to: "#38BDF8", glyph: "history",  label: "주간 채용 브리핑" },
   story:  { from: "#1E1B4B", to: "#3B2FB5", glyph: "book",     label: "사례" },
   case:   { from: "#1E1B4B", to: "#3B2FB5", glyph: "book",     label: "실제 사례" },
 };

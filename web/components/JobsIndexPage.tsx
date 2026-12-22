@@ -86,7 +86,7 @@ export default async function JobsIndexPage({ prefix = [], seg = [] }: { prefix?
   const canon = route.open ? { ...route, open: false } : route;
   const shown = (() => {
     if (route.open || !board.ok) return [];
-    const list = filterJobs(board.jobs, { q: route.q, region: route.region, hire: route.hire, open: route.open });
+    const list = filterJobs(board.jobs, { q: route.q, region: route.region, hire: route.hire, open: route.open, type: route.type, grade: route.grade, field: route.field, kind: route.kind ?? "job" });
     const cur = Math.min(route.page, Math.max(1, Math.ceil(list.length / PER_PAGE)));
     return list.slice((cur - 1) * PER_PAGE, (cur - 1) * PER_PAGE + 20);
   })();
@@ -100,14 +100,14 @@ export default async function JobsIndexPage({ prefix = [], seg = [] }: { prefix?
         art={<IllusJobs />}
       >
         {board.ok && (
-          <div className="mt-7 grid grid-cols-3 gap-3">
+          <div className="mt-7 grid grid-cols-3 gap-2 sm:gap-3">
             {[
               { n: open, label: "접수 중" },
               { n: overview ? overview.total + (alio?.total ?? 0) : board.jobs.length, label: "모아 둔 공고" },
               { n: orgs, label: "채용 기관" },
             ].map((b) => (
-              <div key={b.label} className="rounded-[14px] bg-white/85 px-3 py-3 text-center ring-1 ring-inset ring-line">
-                <b className="num block text-[1.35rem] font-extrabold text-ink">
+              <div key={b.label} className="rounded-[14px] bg-surface/85 px-2 py-3 text-center ring-1 ring-inset ring-line [container-type:inline-size] sm:px-3">
+                <b className="num block whitespace-nowrap text-[clamp(.7rem,17cqw,1.35rem)] font-extrabold text-ink">
                   {b.n.toLocaleString()}
                 </b>
                 <span className="mt-0.5 block text-[12px] text-muted">{b.label}</span>
@@ -129,7 +129,7 @@ export default async function JobsIndexPage({ prefix = [], seg = [] }: { prefix?
         />
       )}
       <JobList board={board} route={route} />
-      {route.page === 1 && !route.q && !route.region && !route.hire && <JobsPulse jobs={board.jobs} />}
+      {route.page === 1 && !route.q && !route.region && !route.hire && !route.type && !route.grade && !route.field && <JobsPulse jobs={board.jobs} />}
       <MidAd name="detail_mid" context="job" seed="jobs" className="mt-10" />
 
       <p className="mt-3 text-xs leading-relaxed text-muted">

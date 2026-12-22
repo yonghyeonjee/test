@@ -70,13 +70,9 @@ on:
         description: "티스토리 단독 글: pipeline/ 의 글 생성기(out/post.json + shots/)를 돌려 올린다. 예: world_speed.py(전세계 인터넷 속도 TOP10)"
         default: ""
         type: choice
-        options: ["", "world_speed.py", "ai_series.py"]
+        options: ["", "world_speed.py", "ai_series.py", "notice_post.py"]
       script_arg:
-        description: "script 에 넘길 글 slug(ai_series.py 일 때, 예: vibe-coding-top10)"
-        required: false
-        type: string
-      daily_max:
-        description: "이번 실행만 하루 공개 한도를 바꾼다(기본 1). 사용자가 그날 한 편 더 내라고 할 때만"
+        description: "script 에 넘길 글 slug(ai_series.py 예: vibe-coding-top10, notice_post.py 예: bunjang)"
         required: false
         type: string
       batch:
@@ -91,6 +87,11 @@ on:
         description: "예약 발행 시각 'YYYY-MM-DD HH:MM'(KST). 비우면 바로 공개"
         required: false
         type: string
+      daily_max:
+        description: "그날 공개 글 수 한도(예약 글 포함). 손으로 한 편 더 낼 때만 2"
+        default: "1"
+        type: choice
+        options: ["1", "2"]
   schedule:
     - cron: "0 3 1 * *"    # 매달 1일 UTC 03:00 = KST 12:00 — 앞 달 글을 모음 글 한 편으로(매일 내지 않는다)
 

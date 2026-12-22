@@ -1,16 +1,21 @@
+import AdminTabs from "./AdminTabs";
 import { createClient } from "@supabase/supabase-js";
 import { configured, isLoggedIn } from "@/lib/auth";
 import LoginForm from "./LoginForm";
 import SavedPanel, { type Account, type SavedCond } from "./SavedPanel";
 import SettingsPanel from "./SettingsPanel";
-import StatsExplorer from "./StatsExplorer";
-import type { StatRow } from "@/lib/adminStats";
+import BlogPanel from "./BlogPanel";
+import StatsBoard from "./StatsBoard";
 import { AdsPanel, SeoPanel } from "./SeoAdsPanel";
 import CollectPanel, { type SourceStat } from "./CollectPanel";
-import { COLLECT_KEYS, type CollectKey } from "@/lib/collectorMeta";
+import { COLLECT_KEYS } from "@/lib/collectorMeta";
 import { readLastRuns } from "@/lib/jobsIngest";
 import { checkSchema, EXPECTED_FUNCTIONS, EXPECTED_RELATIONS } from "@/lib/schemaHealth";
 import { parseAds, parseAdsOn, parseSeo } from "@/lib/settings";
+import { slugOf } from "@/lib/qnaAi";
+import QnaPanel, { type QnaCand, type QnaItem } from "./QnaPanel";
+import GaPanel from "./GaPanel";
+import { readPublic as gaPublic } from "@/lib/ga";
 
 export const dynamic = "force-dynamic";
 // 수집 서버 액션이 공공 API 를 여러 쪽 읽는다. 기본 10초로는 모자란다.
@@ -29,7 +34,7 @@ function svc() {
 type Row = Record<string, unknown>;
 
 const JUMPS: [string, string][] = [
-  ["#a-health", "점검"], ["#a-visit", "유입"], ["#a-saved", "저장 조건"], ["#a-search", "검색"],
+  ["#a-health", "점검"], ["#a-blog", "블로그"], ["#a-visit", "통계"], ["#a-ga", "GA"], ["#a-ask", "도우미 질문"], ["#a-qna", "질문과 답"], ["#a-saved", "저장 조건"],
   ["#a-collect", "수집"], ["#a-seo", "SEO"], ["#a-ads", "광고"], ["#a-settings", "설정"],
 ];
 
@@ -44,34 +49,6 @@ function Panel({ title, note, children, id }: {
       </div>
       <div className="mt-3">{children}</div>
     </section>
-  );
-}
-
-/** 기록에 남은 주소는 %EC%84%9C 꼴이라 읽을 수 없다. 한글로 풀고, 못 풀면 그대로. */
-function pretty(v: string) {
-  try { return /%[0-9A-Fa-f]{2}/.test(v) ? decodeURIComponent(v) : v; } catch { return v; }
-}
-
-function Rank({ rows, keyName }: { rows: Row[]; keyName: string }) {
-  if (!rows.length)
-    return <p className="text-sm text-muted">아직 기록이 없습니다.</p>;
-  const max = Math.max(...rows.map((r) => Number(r.n)), 1);
-  return (
-    <ul className="space-y-0.5">
-      {rows.map((r, i) => (
-        <li key={i} className="flex items-center px-1 py-1.5 text-sm">
-          <span className="num w-5 shrink-0 text-xs text-faint">{i + 1}</span>
-          <span className="min-w-0 flex-1 break-all sm:flex-none sm:truncate">{pretty(String(r[keyName] ?? "(없음)"))}</span>
-          <span className="ml-3 hidden h-1.5 flex-1 rounded-pill bg-line sm:block">
-            <span className="block h-full rounded-pill bg-brand2/50"
-                  style={{ width: `${(Number(r.n) / max) * 100}%` }} />
-          </span>
-          <span className="num ml-3 w-10 shrink-0 text-right text-xs text-muted">
-            {Number(r.n).toLocaleString()}
-          </span>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -99,35 +76,10 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
   if (!db)
     return <p className="card p-6 text-sm">SUPABASE_SERVICE_KEY 가 없습니다.</p>;
 
-  const since = new Date(Date.now() - 30 * 86400_000).toISOString();
-  const since7Iso = new Date(Date.now() - 7 * 86400_000).toISOString();
-  // 서울 기준 오늘 0시. 서버가 어디 있든 하루 경계가 같아야 한다.
-  const nowKst = new Date(Date.now() + 9 * 3600_000);
-  const todayStart = new Date(
-    Date.UTC(nowKst.getUTCFullYear(), nowKst.getUTCMonth(), nowKst.getUTCDate()) - 9 * 3600_000,
-  ).toISOString();
-
-  /**
-   * 한 줄도 받아 오지 않고 세기만 한다.
-   *
-   * 예전에는 30일치를 통째로 받아 배열 길이로 셌다. PostgREST 가 한 번에
-   * 주는 줄 수는 1,000줄이 상한이라 실제로 1,568건인 날에도 화면에는
-   * 딱 1,000 이 찍혔다. 상한이 값인 척하고 있었다.
-   */
-  const num = async (q: PromiseLike<{ count: number | null }>) => {
-    try {
-      return (await q).count ?? 0;
-    } catch {
-      return 0;
-    }
-  };
-  const head = (table: string) => db.from(table).select("*", { count: "exact", head: true });
-
-  // 줄을 받아 오는 것은 순위와 그래프용 표본이다. 최근 것부터 받는다 —
-  // 정렬 없이 1,000줄을 자르면 어느 1,000줄인지 아무도 모른다.
-  const SAMPLE = 1000;
-  const [logs, settings, cov, saved, accounts, visits] = await Promise.all([
-    db.from("search_log").select("*").gte("at", since).order("at", { ascending: false }).limit(SAMPLE),
+  // 2026-11-15: 방문·검색 통계는 StatsBoard 가 기간을 받아 /admin/stats 로 센다. 여기서는 기간과 상관없는 것만 읽는다.
+  // (전에는 오늘·7일·30일로 고정한 숫자 칸과 최근 30일 표본 1,000건 순위를 여기서 만들어, 화면의 숫자들이
+  //  서로 다른 기간을 말했다.)
+  const [settings, cov, saved, accounts, sourcesR, lastRuns, health, asks, visitsR] = await Promise.all([
     db.from("site_settings").select("key,value"),
     db.from("coverage").select("*"),
     db
@@ -139,34 +91,56 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
       .from("save_account")
       .select("device_key,display_name,phone_tail,email,notify_consent")
       .limit(1000),
-    db.from("visit_log").select("*").gte("at", since).order("at", { ascending: false }).limit(SAMPLE),
-  ]);
-
-  // 건수 7개와 수집 대상 8개의 집계는 DB 함수 하나씩으로 묶어 한 번에 받는다(sql/010).
-  // 전에는 질의 31개를 다섯 차례로 나눠 보내 왕복만 1초가 넘었고, "마지막 수집 시각"은
-  // 24만 건을 통째로 훑어 질의 하나에 300ms 가 걸렸다(fetched_at 색인도 같이 만들었다).
-  const [countsR, sourcesR, lastRuns, health, seriesR] = await Promise.all([
-    db.rpc("admin_counts", { p_since: since, p_today: todayStart, p_since7: since7Iso }),
+    // 수집 대상 8개의 집계는 DB 함수 하나로 묶어 받는다(sql/010).
     db.rpc("admin_source_stats"),
     readLastRuns(),
     checkSchema(db as never),
-    // 통계 탐색기의 첫 화면(30일·일·채널)은 서버에서 미리 센다(sql/019). 나머지 조합은 화면이 /admin/stats 로 받는다.
-    db.rpc("admin_stat_series", { p_src: "visit", p_from: since, p_to: new Date().toISOString(), p_unit: "day", p_dim: "channel", p_top: 12 }),
+    // 응답 도우미에 들어온 질문(sql/023). 최근 7일.
+    db
+      .from("helper_question")
+      .select("at,question,terms,kind,n,answer,conv")
+      .gte("at", new Date(Date.now() - 7 * 86_400_000).toISOString())
+      .order("at", { ascending: false })
+      .limit(5000),
+    db.from("visit_log").select("id", { count: "exact", head: true })
+      .gte("at", new Date(Date.now() - 7 * 86_400_000).toISOString()),
   ]);
-  const series = (Array.isArray(seriesR.data) ? seriesR.data : null) as StatRow[] | null;
-  const seriesError = seriesR.error ? seriesR.error.message : null;
-  const cnt = (countsR.data ?? {}) as Record<string, number | null>;
-  const n0 = (k: string) => Number(cnt[k] ?? 0);
-  let [nSearch30, nSearchToday, nZero30, nSaved, nVisit30, nVisitToday, nVisit7] =
-    [n0("search30"), n0("search_today"), n0("zero30"), n0("saved"), n0("visit30"), n0("visit_today"), n0("visit7")];
-  if (countsR.error) {
-    // 함수가 없으면(마이그레이션 전) 예전처럼 하나씩 센다. 느리지만 틀리지는 않는다.
-    [nSearch30, nSearchToday, nZero30, nSaved, nVisit30, nVisitToday, nVisit7] = await Promise.all([
-      num(head("search_log").gte("at", since)), num(head("search_log").gte("at", todayStart)),
-      num(head("search_log").gte("at", since).eq("n_results", 0)), num(head("saved_condition")),
-      num(head("visit_log").gte("at", since)), num(head("visit_log").gte("at", todayStart)), num(head("visit_log").gte("at", since7Iso)),
-    ]);
+  type Ask = { at: string; question: string | null; terms: string | null; kind: string; n: number | null; answer: string | null; conv: string | null };
+  const askAll = (asks.data ?? []) as Ask[];
+  // 이용자 수(sql/024). 대화 번호는 탭마다 새로 만드는 값이라 "몇 번의 대화"다(같은 사람이 다른 날 오면 따로 센다).
+  const QK = new Set(["faq", "search", "none", "empty", "error", "chip"]);
+  const kstDay = (at: string) => new Date(new Date(at).getTime() + 9 * 3_600_000).toISOString().slice(5, 10).replace("-", ".");
+  const useDays = new Map<string, { open: Set<string>; asked: Set<string>; q: number; ai: number }>();
+  for (let i = 6; i >= 0; i--) useDays.set(kstDay(new Date(Date.now() - i * 86_400_000).toISOString()), { open: new Set(), asked: new Set(), q: 0, ai: 0 });
+  for (const r of askAll) {
+    const d = useDays.get(kstDay(r.at));
+    if (!d) continue;
+    if (r.kind === "open" && r.conv) d.open.add(r.conv);
+    if (QK.has(r.kind)) { d.q += 1; if (r.conv) { d.asked.add(r.conv); d.open.add(r.conv); } if (r.answer && r.kind !== "faq" && r.kind !== "chip") d.ai += 1; }
   }
+  const useRows = [...useDays.entries()].map(([day, d]) => ({ day, open: d.open.size, asked: d.asked.size, q: d.q, ai: d.ai }));
+  const useSum = useRows.reduce((a, r) => ({ open: a.open + r.open, asked: a.asked + r.asked, q: a.q + r.q, ai: a.ai + r.ai }), { open: 0, asked: 0, q: 0, ai: 0 });
+  const visits7 = visitsR.count ?? 0;
+  const askRows = askAll.filter((r) => QK.has(r.kind) && r.kind !== "chip" && r.question) as (Ask & { question: string })[];
+  // 자주 묻는 것: 찾는 말(없으면 질문) 기준으로 묶는다.
+  const askTop = [...askRows.reduce((m, r) => {
+    const k = (r.terms || r.question).trim();
+    const g = m.get(k) ?? { k, c: 0, miss: 0, kind: r.kind };
+    g.c += 1; if (r.kind === "none" || r.kind === "error" || r.kind === "empty") g.miss += 1;
+    return m.set(k, g);
+  }, new Map<string, { k: string; c: number; miss: number; kind: string }>()).values()].sort((a, b) => b.c - a.c).slice(0, 30);
+  const askMiss = askRows.filter((r) => r.kind === "none" || r.kind === "empty").slice(0, 30);
+  const askRecent = askRows.filter((r) => r.answer && r.kind !== "faq").slice(0, 15);
+  // 질문과 답(sql/025). 글이 이미 있는 찾는 말은 후보에서 뺀다. 후보 질문은 그 묶음에서 가장 최근에 들어온 문장.
+  const gaConn = await gaPublic();
+  const qnaR = await db.from("qna").select("slug,question,answer,status,asked,updated_at").order("updated_at", { ascending: false }).limit(100);
+  const qnaItems = (qnaR.data ?? []) as QnaItem[];
+  const qnaHas = new Set(qnaItems.map((q) => q.slug));
+  const qnaCands: QnaCand[] = askTop
+    .filter((g) => g.c >= 1 && g.k.length >= 2 && !qnaHas.has(slugOf(g.k)))
+    .slice(0, 15)
+    .map((g) => ({ terms: g.k, c: g.c, question: askRows.find((r) => (r.terms || r.question).trim() === g.k)?.question ?? g.k }));
+
   // 수집 대상마다 건수·최신·마지막 수집 시각. 함수가 없으면 0 으로 보인다.
   const srcRows = (Array.isArray(sourcesR.data) ? sourcesR.data : []) as { key: string; n: number; newest: string | null; fetched: string | null }[];
   const jobStats: SourceStat[] = COLLECT_KEYS.map((key) => {
@@ -175,92 +149,16 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
   });
   const broken = health.rows.filter((r) => r.problem);
 
-  const visitRows = (visits.data ?? []) as Row[];
-
-  /** 값별로 세어 많은 순으로. 빈 값은 세지 않는다. */
-  const tally = (rows: Row[], key: string, top = 10) => {
-    const m = new Map<string, number>();
-    for (const r of rows) {
-      const v = r[key];
-      if (v === null || v === undefined || v === "") continue;
-      m.set(String(v), (m.get(String(v)) ?? 0) + 1);
-    }
-    return [...m.entries()]
-      .map(([label, n]) => ({ label, n }))
-      .sort((a, b) => b.n - a.n)
-      .slice(0, top);
-  };
-
-  const terms = tally(visitRows, "term", 20);
-  /**
-   * 채널별로 무엇을 찾아 들어왔나. 검색어를 넘겨주는 곳(다음·카카오)은 검색어를, 지우고 보내는 곳
-   * (구글·네이버·직접)은 처음 열린 페이지를 — 어느 쪽이든 "그 채널 사람들이 무엇을 보러 왔나" 가 보인다.
-   */
-  const byChannel = (() => {
-    const m = new Map<string, Row[]>();
-    for (const r of visitRows) {
-      const c = r.channel ? String(r.channel) : "(없음)";
-      (m.get(c) ?? m.set(c, []).get(c)!).push(r);
-    }
-    return [...m.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 6)
-      .map(([channel, rows]) => ({ channel, n: rows.length, terms: tally(rows, "term", 8), landings: tally(rows, "landing", 6) }));
-  })();
-
-  /** 서울 기준 날짜. 서버가 어디 있든 하루 경계가 같아야 한다. */
-  const kst = (v: unknown) =>
-    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date(String(v)));
-  const todayK = kst(new Date());
-  const visitsToday = visitRows.filter((r) => kst(r.at) === todayK).length;
-  const since7 = Date.now() - 7 * 86400_000;
-  const visits7 = visitRows.filter((r) => new Date(String(r.at)).getTime() >= since7).length;
-  const campaigns = tally(
-    visitRows.filter((r) => r.utm_campaign),
-    "utm_campaign"
-  );
-
   const savedRows = (saved.data ?? []) as SavedCond[];
   const accountRows = (accounts.data ?? []) as Account[];
-
-  const rows = (logs.data ?? []) as Row[];
-  const count = <K extends string>(k: K) => {
-    const m = new Map<string, number>();
-    for (const r of rows) {
-      const v = r[k];
-      const list = Array.isArray(v) ? v : [v];
-      for (const x of list) {
-        if (x === null || x === undefined) continue;
-        m.set(String(x), (m.get(String(x)) ?? 0) + 1);
-      }
-    }
-    return [...m.entries()]
-      .map(([label, n]) => ({ label, n }))
-      .sort((a, b) => b.n - a.n)
-      .slice(0, 10);
-  };
-
-  const zero = rows.filter((r) => Number(r.n_results) === 0);
-  const zeroBy = new Map<string, number>();
-  for (const r of zero) {
-    const k = [r.sido, r.sigungu, r.age_band, r.employment]
-      .filter(Boolean).join(" ") || "(조건 없음)";
-    zeroBy.set(k, (zeroBy.get(k) ?? 0) + 1);
-  }
-  const zeroRows = [...zeroBy.entries()]
-    .map(([label, n]) => ({ label, n }))
-    .sort((a, b) => b.n - a.n)
-    .slice(0, 10);
+  const usable = ((cov.data ?? []) as Row[]).reduce((s: number, c: Row) => s + Number(c.usable ?? 0), 0);
 
   const st = new Map((settings.data ?? []).map((d) => [d.key as string, d.value]));
 
   return (
     <div>
-      {/* 바로가기. 한 쪽에 전부 있어 휴대폰에서는 한참 내려야 한다. 위에 붙여 둔다. */}
-      <nav aria-label="관리자 바로가기"
-           className="sticky top-0 z-20 -mx-5 mb-2 flex gap-1 overflow-x-auto border-b border-line bg-white/95 px-5 py-2 text-[13px] backdrop-blur sm:mx-0 sm:rounded-card sm:border sm:px-3">
-        {JUMPS.map(([h, t]) => (
-          <a key={h} href={h} className="shrink-0 rounded-pill px-3 py-1 font-semibold text-ink2 hover:bg-brandSoft hover:text-brand">{t}</a>
-        ))}
-      </nav>
+      {/* 탭(2026-11-26). 고른 구역 하나만 보인다. 처음은 통계. */}
+      <AdminTabs tabs={JUMPS} initial="#a-visit" />
       <div className="flex items-baseline justify-between">
         <h1 className="text-xl font-extrabold">관리자</h1>
         <form action={async () => { "use server";
@@ -277,7 +175,7 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
         <div className="flex items-baseline justify-between gap-3">
           <b className="text-sm">데이터베이스 점검</b>
           <span className="num text-xs text-muted">
-            함수 {EXPECTED_FUNCTIONS.length} · 표 {EXPECTED_RELATIONS.length}
+            함수 {EXPECTED_FUNCTIONS.length} · 표 {EXPECTED_RELATIONS.length} · 노출 사업 {usable.toLocaleString()}건 · 저장한 조건 {savedRows.length >= 200 ? "200+" : savedRows.length}건
           </span>
         </div>
         {health.error ? (
@@ -309,38 +207,120 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
         )}
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-        {[
-          { k: "오늘 검색", v: nSearchToday },
-          { k: "30일 검색", v: nSearch30 },
-          { k: "결과 0건", v: nZero30 },
-          { k: "저장한 조건", v: nSaved },
-          { k: "오늘 유입", v: nVisitToday },
-          { k: "7일 유입", v: nVisit7 },
-          { k: "30일 유입", v: nVisit30 },
-          {
-            k: "노출 사업",
-            v: (cov.data ?? []).reduce(
-              (s: number, c: Row) => s + Number(c.usable ?? 0), 0),
-          },
-        ].map((c) => (
-          <div key={c.k} className="card p-4">
-            <p className="text-xs text-muted">{c.k}</p>
-            <p className="num mt-1 text-2xl font-extrabold">
-              {c.v.toLocaleString()}
-            </p>
+      {/* 운영 상태 점검(2026-11-27). 매일 한 번 도는 health-check 작업이 site_settings.health_report 에 적은 것.
+          사이트 응답·수집·발행·실패한 예약 작업. 실패나 주의가 있으면 그 항목만 펼친다. */}
+      {(() => {
+        const hr = st.get("health_report") as
+          | { at?: string; fails?: number; warns?: number; items?: { name: string; level: "ok" | "warn" | "fail"; detail: string }[] }
+          | undefined;
+        const its = hr?.items ?? [];
+        const bad = its.filter((i) => i.level !== "ok");
+        const at = hr?.at ? new Date(hr.at) : null;
+        const stale = !at || Date.now() - at.getTime() > 50 * 3_600_000;   // 이틀 넘게 점검이 안 돌았다
+        const red = stale || (hr?.fails ?? 0) > 0;
+        return (
+          <div className={`mt-3 rounded-card border p-4 ${red ? "border-red-300 bg-red-50" : bad.length ? "border-amber-300 bg-amber-50" : "border-line bg-ground/40"}`}>
+            <div className="flex items-baseline justify-between gap-3">
+              <b className="text-sm">운영 상태 점검</b>
+              <span className="num text-xs text-muted">
+                {at ? `${at.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 점검 · ${its.length}개 항목` : "아직 점검 기록이 없습니다"}
+              </span>
+            </div>
+            {!at ? (
+              <p className="mt-1.5 text-[13px] text-muted">GitHub Actions 의 health-check 작업이 한 번 돌면 여기 보입니다(매일 낮 12시 무렵).</p>
+            ) : stale ? (
+              <p className="mt-2 text-[13px] font-semibold text-red-700">이틀 넘게 점검이 돌지 않았습니다. GitHub Actions 의 health-check 작업을 확인하세요.</p>
+            ) : bad.length === 0 ? (
+              <p className="mt-1.5 text-[13px] text-muted">사이트 응답·수집·발행·예약 작업이 모두 정상입니다.</p>
+            ) : (
+              <ul className="mt-2 space-y-1">
+                {bad.map((i) => (
+                  <li key={i.name} className={`text-[13px] ${i.level === "fail" ? "text-red-700" : "text-amber-800"}`}>
+                    <b>{i.level === "fail" ? "실패" : "주의"} · {i.name}</b>
+                    <span className="ml-1.5 opacity-80">{i.detail}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-        ))}
-      </div>
+        );
+      })()}
 
-      <p className="mt-2 text-xs leading-relaxed text-faint">
-        위 숫자는 데이터베이스에서 직접 센 것입니다. 검색 수는 크롤러를 뺀 사람 기준입니다.
-        {(rows.length >= SAMPLE || visitRows.length >= SAMPLE) &&
-          ` 아래 순위와 그래프는 최근 ${SAMPLE.toLocaleString()}건을 표본으로 합니다.`}
-      </p>
+      {/* 블로그 글 작성·수정·삭제(2026-11-15). */}
+      <div id="a-blog" className="scroll-mt-14"><BlogPanel /></div>
 
-      <Panel id="a-visit" title="통계 탐색" note="유입·검색 × 기간 × 단위 × 나누기 · DB 전체를 셈(표본 아님)">
-        <StatsExplorer initial={series} initialError={seriesError} />
+      {/* 통계(2026-11-15). 기간 하나로 요약·순위·그래프가 모두 맞춰진다. */}
+      <StatsBoard />
+
+      {/* GA4(2026-12-17). 키는 이 칸에서 넣고 admin_secret 에만 둔다. */}
+      <Panel id="a-ga" title="GA (Google Analytics)" note={gaConn ? `속성 ${gaConn.property}` : "연결 전"}>
+        <GaPanel conn={gaConn} />
+      </Panel>
+
+      {/* 도우미 질문(2026-12-01). 무엇을 묻는지 보고 안내 글·정해진 답을 만든다. */}
+      <Panel id="a-ask" title="도우미 질문" note={`최근 7일 질문 ${askRows.length >= 5000 ? "5000+" : askRows.length}건${asks.error ? ` · 읽지 못함: ${asks.error.message}` : ""}`}>
+        {/* 이용자 수(2026-12-01). 대화 = 한 탭에서 도우미를 연 것. 12.1 저녁부터 센다. */}
+        <div className="mb-5 overflow-x-auto">
+          <p className="text-[13px] text-muted">
+            7일 동안 방문 {visits7.toLocaleString()}번 중 도우미를 연 대화 <b className="text-ink">{useSum.open}</b>
+            {visits7 > 0 && ` (${((useSum.open / visits7) * 100).toFixed(1)}%)`}, 실제로 물어본 대화 <b className="text-ink">{useSum.asked}</b>,
+            질문 {useSum.q}번, AI 답 {useSum.ai}번
+          </p>
+          <table className="num mt-2 w-full min-w-[20rem] text-[12.5px]">
+            <thead><tr className="text-left text-faint"><th className="py-1 font-normal">날짜</th><th className="font-normal">연 대화</th><th className="font-normal">물어본 대화</th><th className="font-normal">질문</th><th className="font-normal">AI 답</th></tr></thead>
+            <tbody>
+              {useRows.map((r) => (
+                <tr key={r.day} className="border-t border-line"><td className="py-1">{r.day}</td><td>{r.open}</td><td>{r.asked}</td><td>{r.q}</td><td>{r.ai}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-1.5 text-xs text-faint">대화 수는 사람 수가 아니라 탭 수입니다. 누가 물었는지는 남기지 않아 같은 사람이 다시 오면 따로 셉니다. 12월 1일 저녁부터 셉니다.</p>
+        </div>
+        {askRows.length === 0 ? (
+          <p className="text-[13px] text-muted">아직 들어온 질문이 없습니다.</p>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-2">
+            <div>
+              <h3 className="text-[13px] font-bold">자주 묻는 것</h3>
+              <ol className="mt-2 space-y-1">
+                {askTop.map((g) => (
+                  <li key={g.k} className="flex justify-between gap-3 text-[13px]">
+                    <span className="min-w-0 break-keep">{g.k}{g.miss > 0 && <span className="ml-1.5 text-xs text-red-600">못 찾음 {g.miss}</span>}</span>
+                    <span className="num shrink-0 text-muted">{g.c}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <div>
+              <h3 className="text-[13px] font-bold">못 찾은 질문 <span className="font-normal text-faint">— 새 안내 글·정해진 답 후보</span></h3>
+              {askMiss.length === 0 ? <p className="mt-2 text-[13px] text-muted">없습니다.</p> : (
+                <ul className="mt-2 space-y-1">
+                  {askMiss.map((r, i) => (
+                    <li key={i} className="text-[13px]">
+                      <span className="num mr-1.5 text-xs text-faint">{new Date(r.at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                      {r.question}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="md:col-span-2">
+              <h3 className="text-[13px] font-bold">최근 AI 답 <span className="font-normal text-faint">— 엉뚱한 답이 없는지 살펴보세요</span></h3>
+              <ul className="mt-2 space-y-2.5">
+                {askRecent.map((r, i) => (
+                  <li key={i} className="text-[13px] leading-relaxed">
+                    <b>{r.question}</b> <span className="text-xs text-faint">({r.n ?? 0}건)</span>
+                    <p className="mt-0.5 whitespace-pre-line text-muted">{r.answer}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </Panel>
+
+      <Panel id="a-qna" title="질문과 답" note={`글 ${qnaItems.length}개 · 공개 ${qnaItems.filter((q) => q.status === "published").length}개`}>
+        <QnaPanel cands={qnaCands} items={qnaItems} />
       </Panel>
 
       <Panel
@@ -350,101 +330,6 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
       >
         <SavedPanel rows={savedRows} accounts={accountRows} />
       </Panel>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <Panel title="유입 채널" note="최근 30일">
-            <Rank rows={tally(visitRows, "channel")} keyName="label" />
-          </Panel>
-          <Panel title="처음 열린 페이지">
-            <Rank rows={tally(visitRows, "landing")} keyName="label" />
-          </Panel>
-        </div>
-        <div>
-          <Panel
-            title="유입 검색어"
-            note={terms.length ? "최근 30일" : "대부분 안 넘어옵니다"}
-          >
-            {terms.length ? (
-              <Rank rows={terms} keyName="label" />
-            ) : (
-              <p className="text-sm leading-relaxed text-muted">
-                구글·네이버는 리퍼러에서 검색어를 지우고 보냅니다. 그래서 여기는
-                대개 비어 있습니다 — 기록이 안 되는 게 아니라 브라우저가 안 넘겨
-                줍니다. 실제 검색어는{" "}
-                <a
-                  href="https://search.google.com/search-console"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline underline-offset-4 hover:text-brand"
-                >
-                  구글 서치콘솔
-                </a>
-                과{" "}
-                <a
-                  href="https://searchadvisor.naver.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline underline-offset-4 hover:text-brand"
-                >
-                  네이버 서치어드바이저
-                </a>
-                에서 보셔야 합니다. 직접 링크에 <code>utm_term</code> 을 붙이면
-                그 값은 여기 그대로 쌓입니다.
-              </p>
-            )}
-          </Panel>
-          <Panel title="캠페인" note="utm_campaign">
-            <Rank rows={campaigns} keyName="label" />
-          </Panel>
-        </div>
-      </div>
-
-      <Panel title="채널별로 무엇을 찾아왔나" note="최근 30일 · 검색어를 넘겨주는 채널은 검색어, 아니면 처음 열린 페이지">
-        <div className="grid gap-5 sm:grid-cols-2">
-          {byChannel.map((c) => (
-            <div key={c.channel}>
-              <div className="flex items-baseline justify-between">
-                <b className="text-[13.5px] font-bold">{c.channel}</b>
-                <span className="num text-xs text-faint">{c.n.toLocaleString()}명{c.terms.length ? " · 검색어" : " · 처음 열린 페이지"}</span>
-              </div>
-              <div className="mt-1.5">
-                <Rank rows={c.terms.length ? c.terms : c.landings} keyName="label" />
-              </div>
-            </div>
-          ))}
-        </div>
-        <p className="mt-4 text-xs leading-relaxed text-faint">
-          다음·카카오만 검색어를 리퍼러에 실어 보냅니다. 구글·네이버의 실제 검색어는 서치콘솔·서치어드바이저에서
-          보고, 여기서는 그 채널 사람들이 처음 연 페이지로 무엇을 찾아왔는지 가늠합니다.
-        </p>
-      </Panel>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <Panel id="a-search" title="많이 찾는 지역" note="최근 30일">
-            <Rank rows={count("sido")} keyName="label" />
-          </Panel>
-          <Panel title="많이 찾는 나이대">
-            <Rank rows={count("age_band")} keyName="label" />
-          </Panel>
-          <Panel title="많이 찾는 상황">
-            <Rank rows={count("household")} keyName="label" />
-          </Panel>
-        </div>
-        <div>
-          <Panel title="결과가 0건이던 조건"
-                 note="여기가 데이터 구멍입니다">
-            <Rank rows={zeroRows} keyName="label" />
-          </Panel>
-          <Panel title="조회 방식" note="화면에서 어떻게 찾았는지">
-            <Rank rows={count("entry")} keyName="label" />
-          </Panel>
-          <Panel title="많이 찾는 취업상태">
-            <Rank rows={count("employment")} keyName="label" />
-          </Panel>
-        </div>
-      </div>
 
       <div id="a-collect" className="scroll-mt-14"><CollectPanel stats={jobStats} lastRuns={lastRuns} /></div>
       <div id="a-seo" className="scroll-mt-14"><SeoPanel initial={parseSeo(st.get("seo"))} /></div>
@@ -464,9 +349,9 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
         요청받으면 지웁니다.
       </p>
       <p className="mt-2 text-xs leading-relaxed text-muted">
-        그 아래 검색 통계에는 개인을 식별할 수 있는 정보가 들어 있지 않습니다.
-        IP·브라우저 정보·자유입력 원문은 저장하지 않으며, 나이는 10년 단위로만
-        기록합니다.
+        통계에는 개인을 식별할 수 있는 정보가 들어 있지 않습니다.
+        IP·브라우저 정보는 저장하지 않으며, 나이는 10년 단위로만
+        기록합니다. 도우미 질문은 글만 모으고 누가 물었는지는 남기지 않습니다.
       </p>
     </div>
   );

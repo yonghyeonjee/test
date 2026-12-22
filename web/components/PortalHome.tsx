@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import PortalSearch from "./PortalSearch";
 import PortalIcon from "./PortalIcon";
 import { SHORTCUTS } from "@/lib/nav";
-import { applyStatus, daysLeft } from "@/lib/consts";
+import { ageLabel, applyStatus, daysLeft, deadlineCaveat } from "@/lib/consts";
 import { dueLabel, type Slide } from "@/lib/hotShared";
 import type { Program } from "@/lib/db";
 
@@ -46,7 +46,7 @@ export function PortalTop({
 export function PortalShortcuts({ findHref = "/#find" }: { findHref?: string }) {
   return (
     <nav aria-label="바로가기"
-         className="mx-auto mt-4 grid max-w-[46rem] grid-cols-5 gap-y-3 rounded-card bg-white px-1 py-3.5 ring-1 ring-inset ring-line
+         className="mx-auto mt-4 grid max-w-[46rem] grid-cols-5 gap-y-3 rounded-card bg-surface px-1 py-3.5 ring-1 ring-inset ring-line
                     sm:mt-7 sm:grid-cols-10 sm:bg-transparent sm:px-0 sm:py-0 sm:ring-0">
       {SHORTCUTS.map((s) => (
         <Link key={s.label} href={s.href === "/#find" ? findHref : s.href}
@@ -80,7 +80,7 @@ export function Box({ title, sub, more, moreLabel = "더보기", className = "",
   return (
     <section className={`card p-4 ${className}`}>
       <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h2 className="text-[15px] font-extrabold tracking-[-.02em]">{title}</h2>
+        <h2 className="text-[17px] font-extrabold tracking-[-.02em] sm:text-[15.5px]">{title}</h2>
         {sub && <span className="min-w-0 flex-1 truncate text-[12px] text-faint">{sub}</span>}
         {more && (
           <Link href={more} className="-my-1.5 shrink-0 py-1.5 text-[12.5px] font-semibold text-muted hover:text-ink">
@@ -126,7 +126,7 @@ const KIND: Record<Slide["kind"], { label: string; cls: string }> = {
 /** 남은 날 배지. 사흘 안은 빨강, 이레 안은 주황. */
 export function DueBadge({ days }: { days: number }) {
   const cls = days <= 3 ? "bg-alertSoft text-alert" : days <= 7 ? "bg-accentSoft text-accent" : "bg-ground text-muted";
-  return <span className={`num shrink-0 rounded-pill px-2 py-0.5 text-[12px] font-bold ${cls}`}>{dueLabel(days)}</span>;
+  return <span className={`num shrink-0 rounded-pill px-2.5 py-1 text-[13px] font-extrabold ${cls}`}>{dueLabel(days)}</span>;
 }
 
 /** 놓치기 쉬운 마감 모음(지원금·시험·채용·기업). 휴대폰은 위쪽 돌림 띠가 같은 것을 보여 준다. */
@@ -185,17 +185,41 @@ export function AboutBox({ total, closing, className = "" }: { total: number; cl
   );
 }
 
-/** 공고 한 줄: 제목 · 기관/지역 · 남은 날. 포털의 촘촘한 목록. */
+/**
+ * 공고 한 줄: 제목 · 기관/지역 · 라벨 · 남은 날.
+ * 2026-11-26 "라벨을 더, 우선 남은 기간"이라는 말에: 마감일이 있으면 며칠이 남았든 D-○ 를 적는다(전에는 30일 안만 적고
+ * 나머지는 "접수 중"뿐이라 '마감 임박' 목록인데 언제 끝나는지 알 수 없었다). 그 밑에 지원 형태·나이·소득 기준·마감일을 작은 라벨로.
+ */
 export function ProgramLine({ p, fresh = false }: { p: Program; fresh?: boolean }) {
   const st = applyStatus(p);
   const left = daysLeft(p);
   const place = p.sigungu || p.sido || "전국";
+  const age = ageLabel(p);
+  const end = p.apply_end && !p.is_always_on ? `${Number(p.apply_end.slice(5, 7))}.${Number(p.apply_end.slice(8, 10))} 마감` : null;
+  const kind = p.support_type && p.support_type.length <= 10 ? p.support_type : null;
+  // 마감일을 그대로 믿기 어려운 공고(사업 기간일 수 있음·선착순·예산 소진). 라벨로 알리고, 사업 기간으로 보이면 D-○ 로 재촉하지 않는다.
+  const caveat = deadlineCaveat(p);
+  const tags = [
+    caveat ? { t: caveat.label, c: "bg-accentSoft text-accent" } : null,
+    fresh ? { t: "새로", c: "bg-cat-greenSoft text-cat-green" } : null,
+    kind ? { t: kind, c: "bg-brandSoft text-brand" } : null,
+    age ? { t: age, c: "bg-cat-violetSoft text-cat-violet" } : null,
+    p.income_pct ? { t: `중위소득 ${p.income_pct}% 이하`, c: "bg-cat-amberSoft text-cat-amber" } : null,
+    end && st !== "closed" && st !== "upcoming" ? { t: end, c: "bg-ground text-muted" } : null,
+  ].filter((x): x is { t: string; c: string } => !!x).slice(0, 4);
   return (
     <li>
-      <Link href={`/p/${encodeURIComponent(p.source_id)}`} className="group flex items-center gap-3 py-2.5">
+      <Link href={`/p/${encodeURIComponent(p.source_id)}`} className="row-press group flex items-center gap-3 py-3">
         <span className="min-w-0 flex-1">
-          <b className="block truncate text-[14.5px] font-semibold text-ink group-hover:text-brand">{p.title}</b>
-          <span className="mt-0.5 block truncate text-[12.5px] text-muted">{[p.org_name, place].filter(Boolean).join(" · ")}</span>
+          {/* 두 줄까지 — 한 줄로는 제목이 "청년근로자 지역…"에서 잘렸다. 1024px 폭(두 칸 + 오른쪽 기둥)에서도 같아서
+              한 줄 자르기는 넓은 화면(xl)에서만 한다. 2026-11-27. */}
+          <b className="line-clamp-2 text-[16.5px] font-bold leading-snug tracking-[-.02em] text-ink break-keep group-hover:text-brand sm:text-[15.5px] xl:line-clamp-1">{p.title}</b>
+          <span className="mt-0.5 block truncate text-[13.5px] text-muted sm:text-[13px]">{[p.org_name, place].filter(Boolean).join(" · ")}</span>
+          {tags.length > 0 && (
+            <span className="mt-1.5 flex flex-wrap gap-1">
+              {tags.map((x) => <span key={x.t} className={`rounded-[6px] px-1.5 py-0.5 text-[12.5px] font-bold ${x.c}`}>{x.t}</span>)}
+            </span>
+          )}
         </span>
         {st === "always" ? (
           <span className="shrink-0 rounded-pill bg-cat-blueSoft px-2 py-0.5 text-[12px] font-bold text-cat-blue">상시</span>
@@ -203,10 +227,10 @@ export function ProgramLine({ p, fresh = false }: { p: Program; fresh?: boolean 
           <span className="shrink-0 rounded-pill bg-ground px-2 py-0.5 text-[12px] font-bold text-muted">예정</span>
         ) : st === "closed" ? (
           <span className="shrink-0 rounded-pill bg-ground px-2 py-0.5 text-[12px] font-bold text-faint">마감</span>
-        ) : left !== null && left <= 30 ? (
+        ) : caveat?.kind === "period" ? (
+          <span className="shrink-0 rounded-pill bg-cat-greenSoft px-2.5 py-1 text-[13px] font-extrabold text-cat-green">접수 중</span>
+        ) : left !== null && left >= 0 ? (
           <DueBadge days={left} />
-        ) : fresh ? (
-          <span className="shrink-0 rounded-pill bg-cat-greenSoft px-2 py-0.5 text-[12px] font-bold text-cat-green">새로</span>
         ) : (
           <span className="shrink-0 rounded-pill bg-cat-greenSoft px-2 py-0.5 text-[12px] font-bold text-cat-green">접수 중</span>
         )}

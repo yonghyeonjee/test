@@ -1,7 +1,10 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import GovText from "@/components/GovText";
+import { sameGovText } from "@/lib/govText";
+import { deadlineCaveat } from "@/lib/consts";
 import JsonLd from "@/components/JsonLd";
 import ApplyLink from "@/components/ApplyLink";
 import ProgramEntry from "@/components/ProgramEntry";
@@ -10,10 +13,11 @@ import AdSlot from "@/components/AdSlot";
 import Faq from "@/components/Faq";
 import MidAd from "@/components/MidAd";
 import { StatusBadge, StatusNotice } from "@/components/LiveStatus";
-import { korDate, programBeforeApply, programChecks, programFaq, programIntro, topicKeyword, programTagline } from "@/lib/faq";
+import ProgramCompare from "@/components/ProgramCompare";
+import { getProgramCompare } from "@/lib/programCompare";
+import { korDate, programChecks, programFaq, programIntro, topicKeyword, programTagline } from "@/lib/faq";
 import { manwon, standardFor, tableYear } from "@/lib/medianIncome";
 import { ORG_ID, pageGraph } from "@/lib/schema";
-import PromoBanner from "@/components/PromoBanner";
 import RelatedLinks from "@/components/RelatedLinks";
 import ShareButton from "@/components/ShareButton";
 import SaveItemButton from "@/components/SaveItemButton";
@@ -60,6 +64,9 @@ export async function generateStaticParams() {
   }
 }
 
+/** 설명문과 본문이 같은 숫자를 한 번만 읽게. */
+const factsOf = cache((id: string) => getProgramFacts(id));
+
 /** 검색 결과에 그대로 노출되는 문장. 지역·대상을 앞쪽에 둔다. */
 /** "대구 서구 통합돌봄 사업 — 대구 서구에서 지원하는 저소득·장애인 서비스 사업" */
 function seoTitle(p: Detail) {
@@ -76,10 +83,18 @@ export async function generateMetadata({
 
   const where = p.sigungu || p.sido || "전국";
   const body = (p.summary || p.target_text || "").replace(/\s+/g, " ").trim();
+  // 2026-11-09 설명문 앞쪽에 이 사이트만 센 숫자(같은 지역 접수 중 사업 수, 같은 이름 사업을 하는 시·도 수)를 둔다.
+  // 예전에는 복지로 요약문 90자 + "…을 한눈에 정리했습니다." 였다 — 원문과 같은 문장에 모든 쪽이 같은 꼬리라,
+  // 검색 결과 설명문부터 원문의 복사본으로 보였다(서치 콘솔 표본: 지원사업 20쪽 중 14쪽 "크롤링됨 - 색인 안 됨").
+  const f = await factsOf(p.source_id);
+  const facts = [
+    f && f.same_area_n > 0 ? `${where}에서 지금 접수 중인 다른 사업 ${f.same_area_n.toLocaleString("ko-KR")}건` : null,
+    f && f.sidos_with_title > 1 ? `같은 이름 사업을 하는 시·도 ${f.sidos_with_title}곳` : null,
+  ].filter(Boolean).join(", ");
   // 설명문에도 사업 이름이 들어가야 한다. 요약문은 대개 이름 없이 시작한다.
-  const desc = `${p.title}. ${programTagline(p)}. ` + (
-    body ? `${body.slice(0, 90)}${body.length > 90 ? "…" : ""} ` : ""
-  ) + (isTagCriteria(p) ? "지원대상·지원내용·신청방법" : "지원대상·선정기준·신청방법") + "을 한눈에 정리했습니다.";
+  const desc = `${p.title}. ${programTagline(p)}. ` + (facts ? `${facts}. ` : "") + (
+    body ? `${body.slice(0, 70)}${body.length > 70 ? "…" : ""}` : ""
+  );
 
   return withOg({
     title: seoTitle(p),
@@ -118,7 +133,9 @@ export default async function ProgramPage({ params }: { params: { id: string } }
   // 낡은 금액을 보여 주는 것이 제일 나쁘다.
   const incomeYear = tableYear();
 
-  const [related, porg, facts] = await Promise.all([getRelated(p), findPublicOrg(p.org_name), getProgramFacts(p.source_id)]);
+  const [related, porg, facts, compare] = await Promise.all([
+    getRelated(p), findPublicOrg(p.org_name), factsOf(p.source_id), getProgramCompare(p).catch(() => null),
+  ]);
   const where = p.sigungu || p.sido || "전국";
   const age = ageLabel(p);
 
@@ -217,7 +234,18 @@ export default async function ProgramPage({ params }: { params: { id: string } }
 
       {/* 접수 상태는 보는 날 기준으로 다시 센다(components/LiveStatus). 쪽은 사흘에 한 번만 새로 그린다. */}
       <StatusNotice apply_start={p.apply_start} apply_end={p.apply_end} is_always_on={p.is_always_on}
-                    startLabel={p.apply_start ? korDate(p.apply_start) : ""} />
+                    startLabel={p.apply_start ? korDate(p.apply_start) : ""}
+                    quiet={deadlineCaveat(p, [p.target_text, p.criteria_text, p.benefit_text, p.apply_method].join(" "))?.kind === "period"} />
+      {/* 2026-11-26 마감일을 그대로 믿기 어려운 공고(사업 기간일 수 있음·선착순·예산 소진)는 여기서 분명히 알린다. */}
+      {(() => {
+        const c = deadlineCaveat(p, [p.target_text, p.criteria_text, p.benefit_text, p.apply_method].join(" "));
+        return c ? (
+          <p className="mt-3 rounded-card border border-accent/30 bg-accentSoft px-4 py-3 text-[14px] leading-relaxed text-ink2">
+            <b className="mr-1.5 rounded-pill bg-accent px-2 py-0.5 text-[12.5px] font-extrabold text-white">{c.label}</b>
+            {c.note}
+          </p>
+        ) : null;
+      })()}
 
       {programChecks(p).length > 0 && (
         <section className="mt-9 rounded-card border border-line bg-surface2 p-5">
@@ -238,6 +266,7 @@ export default async function ProgramPage({ params }: { params: { id: string } }
       )}
 
       <ProgramFacts p={p} f={facts} />
+      <ProgramCompare p={p} data={compare} />
 
       <h2 className="mt-11 border-b-2 border-line2 pb-2 text-sm font-bold">
         {p.title} 신청 조건 한눈에
@@ -313,11 +342,17 @@ export default async function ProgramPage({ params }: { params: { id: string } }
 
       <Section title="지원대상" body={p.target_text} />
       {/* 기업마당의 선정기준 칸은 쉼표로 이은 꼬리표뿐이라 읽을 거리가 아니다(2026-10-17). 그때는 그리지 않는다. */}
-      {p.criteria_text !== p.target_text && !isTagCriteria(p) && (
+      {/* 2026-11-26 원문이 세 칸에 같은 글을 넣어 온 사업은 한 번만 보인다(띄어쓰기만 다른 것도 같은 글로 본다).
+          같은 문단이 세 번 서 있으면 읽는 사람에게도 검색엔진에도 채워 넣은 글로 보인다. */}
+      {!sameGovText(p.criteria_text, p.target_text) && !isTagCriteria(p) && (
         <Section title="선정기준" body={p.criteria_text} />
       )}
-      <Section title="지원내용" body={p.benefit_text} />
-      <Section title="신청방법" body={p.apply_method} />
+      {!sameGovText(p.benefit_text, p.target_text) && !sameGovText(p.benefit_text, p.criteria_text) && (
+        <Section title="지원내용" body={p.benefit_text} />
+      )}
+      {!sameGovText(p.apply_method, p.target_text) && !sameGovText(p.apply_method, p.benefit_text) && (
+        <Section title="신청방법" body={p.apply_method} />
+      )}
 
       {(() => {
         const files = (p.attach ?? []).filter((a) => a.kind === "file");
@@ -364,14 +399,7 @@ export default async function ProgramPage({ params }: { params: { id: string } }
         );
       })()}
 
-      <h2 className="mt-9 border-b-2 border-line2 pb-2 text-sm font-bold">{p.title} 신청 전에 확인할 것</h2>
-      <ol className="mt-4 grid gap-2.5">
-        {programBeforeApply(p).map((t, i) => (
-          <li key={t} className="flex gap-3 text-sm leading-relaxed text-ink2">
-            <span className="num shrink-0 font-extrabold text-brand">{i + 1}</span>{t}
-          </li>
-        ))}
-      </ol>
+      {/* "신청 전에 확인할 것" 목록은 사업과 상관없이 모든 쪽에 같은 네 줄이라 뺐다(2026-11-17). */}
 
       {p.detail_url && (
         <ApplyLink
@@ -397,7 +425,7 @@ export default async function ProgramPage({ params }: { params: { id: string } }
 
       {porg && <PublicOrgCard org={porg} heading={`이 사업을 하는 ${porg.name.replace(/^\((사|재|주|특|학)\)\s*/, "")}${eunNeun(porg.name)} 어떤 곳인가`} />}
 
-      <Faq items={programFaq(p)} />
+      <Faq items={programFaq(p)} schema={false} />
 
       {related.length > 0 && (
         <section className="mt-16">
@@ -422,7 +450,7 @@ export default async function ProgramPage({ params }: { params: { id: string } }
       <AdSlot name="detail_bottom" tall />
 
       <RelatedLinks items={programRelated(p.sido)} />
-      <PromoBanner placement="program" context={promoContextForProgram(p)} />
+      {/* 바깥 자료 홍보(PromoBanner)는 이 사업과 관계없는 묶음이라 상세 쪽에서 뺐다(2026-11-16). */}
     </article>
   );
 }

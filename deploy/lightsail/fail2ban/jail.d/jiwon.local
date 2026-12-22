@@ -11,6 +11,9 @@
 #
 # sshd 감옥은 끈다. 접속은 키로만 되고, GitHub Actions 배포가 잘못 막히면 서버에 못 들어간다.
 
+# CloudFront 앞단(2026-11-16). CloudFront 를 거쳐 온 요청(host 가 origin.…)은 필터가 아예 세지 않는다(filter.d 설명).
+# 그래서 CloudFront 대역을 여기 적어 둘 필요가 없고, 대역 목록이 낡아도 CloudFront 를 막는 일이 없다.
+# 여기서 막히는 것은 서버 IP·옛 주소로 바로 오는 것뿐이다.
 [DEFAULT]
 ignoreip = 127.0.0.1/8 ::1
 backend  = polling

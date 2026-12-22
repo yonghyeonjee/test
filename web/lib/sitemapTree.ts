@@ -24,6 +24,7 @@ import { KIND_KEYS, SIDO_SITEMAP_MIN, WHO_KEYS, housingCounts, housingPath, sido
 import { POSTS } from "./posts";
 import { getPublicOrgs } from "./govData";
 import { getStories, storyIndexable } from "./stories";
+import { JOB_FIELDS, JOB_GRADES, JOB_TYPES } from "./jobClass";
 import { ORG_INDEX_MIN, getJobHires, getJobRegions, getOrgRecentCounts, getTopJobIds, getTopOrgs } from "./pubJobs";
 import { LICENSE_DEMAND_MIN, getLicenses, licenseApplicants, licenseIndexable } from "./qnet";
 import { TOPICS } from "./topics";
@@ -46,7 +47,9 @@ export type Section = (typeof SITEMAP_SECTIONS)[number];
 function day(v: string | null | undefined): Date | undefined {
   if (!v) return undefined;
   const d = new Date(v.length <= 10 ? `${v}T00:00:00Z` : v);
-  return Number.isNaN(d.getTime()) ? undefined : d;
+  // 앞날은 "바뀐 때"가 될 수 없다. 잡알리오 등록일에 2027-02-01 같은 앞날이 섞여 jobs.xml 에 그대로 나갔다(2026-12-01).
+  // 구글은 이런 lastmod 를 보면 그 사이트맵의 lastmod 를 통째로 믿지 않는다.
+  return Number.isNaN(d.getTime()) || d.getTime() > Date.now() + 3_600_000 ? undefined : d;
 }
 
 const e = (path: string, changeFrequency: Freq, priority: number, lastModified?: Date): Entry =>
@@ -76,7 +79,7 @@ function pages(): Entry[] {
     e("/jobs", "daily", 0.8, t),
     e("/jobs/region", "daily", 0.8, t),
     e("/jobs/org", "daily", 0.8, t),
-    e("/jobs/overseas", "daily", 0.7),
+    // /jobs/overseas 는 뺐다(2026-11-27): 접수 중인 공고가 없어 noindex 로 내고 있다.
     e("/jobs/majors", "yearly", 0.7),
     e("/agency", "daily", 0.8),
     e("/agency/events", "daily", 0.7),
@@ -85,6 +88,7 @@ function pages(): Entry[] {
     e("/free", "monthly", 0.7),
     e("/business/search", "weekly", 0.8),
     e("/map", "daily", 0.8, t),
+    e("/ai-helper", "monthly", 0.8),
     e("/calendar", "daily", 0.8, t),
     e("/about", "monthly", 0.7),
     e("/blog", "weekly", 0.8),
@@ -120,6 +124,10 @@ async function jobs(): Promise<Entry[]> {
   return [
     // 기관별 작성 가이드(/jobs/guide 와 그 아래)는 자동으로 쓴 글이라 noindex 로 돌리며 뺐다(2026-10-17).
     ...hires.map((h) => e(`/jobs/hire/${encodeURIComponent(h.hire)}`, "daily", 0.7)),
+    // 2026-11-15 고용 형태·직무·급수 한 조건짜리 쪽(색인하는 쪽). 값이 정해져 있어 32개로 고정이다.
+    ...JOB_TYPES.map((t) => e(`/jobs/type/${encodeURIComponent(t.v)}`, "daily", 0.7)),
+    ...JOB_FIELDS.map((f) => e(`/jobs/field/${encodeURIComponent(f)}`, "daily", 0.6)),
+    ...JOB_GRADES.map((g) => e(`/jobs/grade/${encodeURIComponent(g)}`, "daily", 0.6)),
     ...regions.map((r) => e(`/jobs/region/${encodeURIComponent(r.sido)}`, "daily", 0.7)),
     ...orgs.map((o) => e(`/jobs/org/${encodeURIComponent(o.org)}`, "weekly", 0.6)),
     ...ids.map((j) => e(`/jobs/${encodeURIComponent(j.id)}`, "weekly", 0.6, day(j.updated))),
@@ -195,7 +203,8 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 export function urlsetXml(entries: Entry[]): string {
   const body = entries.map((u) => {
-    const lm = u.lastModified ? `<lastmod>${u.lastModified.toISOString()}</lastmod>` : "";
+    // 마지막 거름: 어디서 왔든 앞날 lastmod 는 적지 않는다(위 day() 를 거치지 않은 값도 있다).
+    const lm = u.lastModified && u.lastModified.getTime() <= Date.now() + 3_600_000 ? `<lastmod>${u.lastModified.toISOString()}</lastmod>` : "";
     const cf = u.changeFrequency ? `<changefreq>${u.changeFrequency}</changefreq>` : "";
     const pr = u.priority !== undefined ? `<priority>${u.priority}</priority>` : "";
     return `<url><loc>${esc(u.url)}</loc>${lm}${cf}${pr}</url>`;

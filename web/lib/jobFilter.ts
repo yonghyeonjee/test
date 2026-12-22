@@ -1,6 +1,7 @@
 import type { Job } from "./pubJobs";
 import { SIDO_SHORT, normSido } from "./geo";
 import { expandTerms } from "./thesaurus";
+import { classifyJob, isResultNotice } from "./jobClass";
 
 /**
  * 채용 목록 거르기. react 를 끌어오지 않는 순수 함수만 — 테스트가 node 에서
@@ -16,7 +17,12 @@ export function regionTokens(region: string | null) {
     .filter((s) => s.length >= 2);
 }
 
-export type JobFilter = { q?: string; region?: string; hire?: string; open?: boolean };
+/** type·grade·field 는 고용 형태·급수·직무(lib/jobClass, 2026-11-15). */
+export type JobFilter = {
+  q?: string; region?: string; hire?: string; open?: boolean; type?: string; grade?: string; field?: string;
+  /** "job" 은 채용 공고만, "result" 는 합격자·시험 일정 공고만(lib/jobClass isResultNotice). 비우면 가리지 않는다. */
+  kind?: "job" | "result";
+};
 
 const hayOf = (j: Job) => `${j.title} ${j.org ?? ""} ${j.sectors ?? ""}`.toLowerCase();
 
@@ -27,8 +33,28 @@ const hayOf = (j: Job) => `${j.title} ${j.org ?? ""} ${j.sectors ?? ""}`.toLower
  */
 function termGroups(q?: string): string[][] {
   return (q ?? "").trim().toLowerCase().split(/\s+/).filter((w) => w.length >= 1)
-    .map((w) => Array.from(new Set([...expandTerms(w), ...placeStems(w)].map((t) => t.toLowerCase()))));
+    .map((w) => {
+      // 따옴표로 감싼 낱말("홍보")은 그 말만 찾는다 — 연관어로 넓히지 않는다(2026-11-15).
+      const exact = QUOTED.exec(w);
+      if (exact) return [exact[1]];
+      return Array.from(new Set([...expandTerms(w), ...placeStems(w)].map((t) => t.toLowerCase())));
+    });
 }
+
+/**
+ * 연관어 끄기(2026-11-15). "홍보"로 찾았는데 경영·기획·총무·인사 공고가 111건 섞여 나왔다 —
+ * 넓게 찾고 싶은 사람에게는 도움이지만, 그 말만 찾는 사람에게는 잡음이다. 낱말을 따옴표로 감싸면
+ * 그 낱말은 넓히지 않는다. 주소는 /jobs/q/"홍보" 꼴 그대로라 새 조각이 필요 없고,
+ * 검색창에 직접 따옴표를 쳐도 같은 뜻이 된다. 화면은 아래 셋으로 단추를 만든다.
+ */
+const QUOTED = /^["“”'‘’](.+)["“”'‘’]$/;
+const wordsOf = (q?: string) => (q ?? "").trim().split(/\s+/).filter(Boolean);
+/** 모든 낱말이 따옴표로 감싸여 있나(= 연관어를 끈 검색인가). */
+export const isExactQuery = (q?: string) => { const ws = wordsOf(q); return ws.length > 0 && ws.every((w) => QUOTED.test(w)); };
+/** 따옴표를 벗긴 검색어. 화면에 적거나 연관어를 다시 켤 때. */
+export const unquoteQuery = (q?: string) => wordsOf(q).map((w) => w.replace(QUOTED, "$1")).join(" ");
+/** 낱말마다 따옴표를 씌운 검색어. 연관어를 끌 때. */
+export const exactQuery = (q?: string) => wordsOf(unquoteQuery(q)).map((w) => `"${w}"`).join(" ");
 
 /**
  * "남동구" 로 찾으면 "남동" 도 함께 본다. 공고는 "인천남동우체국" 처럼 시·군·구를
@@ -56,18 +82,39 @@ function regionMatches(j: Job, region: string): boolean {
   return names.some((n) => text.includes(n));
 }
 
+/** 쉼표로 이은 값(여럿 고르기). 같은 줄 안은 "또는", 줄끼리는 "그리고". */
+const vals = (v?: string) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : []);
+const anyOf = (have: string[], want: string[]) => want.some((w) => have.includes(w));
+
 export function filterJobs(jobs: Job[], f: JobFilter) {
   const groups = termGroups(f.q);
+  const [hire, type, grade, field] = [vals(f.hire), vals(f.type), vals(f.grade), vals(f.field)];
   return jobs.filter((j) => {
+    if (f.kind && isResultNotice(j) !== (f.kind === "result")) return false;
     if (f.open && (j.status === "closed")) return false;
     if (f.region && !regionMatches(j, f.region)) return false;
-    if (f.hire && j.hire !== f.hire) return false;
+    if (hire.length && !hire.includes(j.hire ?? "")) return false;
+    if (type.length || grade.length || field.length) {
+      const c = classifyJob(j);
+      if (type.length && !anyOf(c.types, type)) return false;
+      if (grade.length && !anyOf(c.grades, grade)) return false;
+      if (field.length && !anyOf(c.fields, field)) return false;
+    }
     if (groups.length) {
       const hay = hayOf(j);
       if (!groups.every((g) => g.some((t) => hay.includes(t)))) return false;
     }
     return true;
   });
+}
+
+/**
+ * 최신 등록순(2026-11-15). 기본 순서(마감 임박순, pubJobs sortJobs)와 달리 막 올라온 공고부터.
+ * 등록일이 없으면 접수 시작일, 그것도 없으면 맨 뒤. 원래 배열은 건드리지 않는다(캐시된 목록을 함께 쓴다).
+ */
+export function sortNewest(jobs: Job[]): Job[] {
+  const key = (j: Job) => (j.reg ?? j.start ?? "").slice(0, 10);
+  return [...jobs].sort((a, b) => key(b).localeCompare(key(a)));
 }
 
 /**
@@ -79,6 +126,7 @@ export function jobTermsUsed(list: Job[], q?: string): string[] {
   const words = (q ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean);
   const out: string[] = [];
   for (const w of words) {
+    if (QUOTED.test(w)) continue; // 연관어를 끈 낱말
     for (const t of expandTerms(w).slice(1)) {
       const lt = t.toLowerCase();
       if (out.includes(t)) continue;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { isBot } from "@/lib/bot";
+import { josaOnly } from "@/lib/faq";
 import { getHotSlides } from "@/lib/hotBanner";
 import { Suspense } from "react";
 import AlertBox from "@/components/AlertBox";
@@ -29,6 +30,7 @@ import AdSlot from "@/components/AdSlot";
 import PromoBanner from "@/components/PromoBanner";
 import SaveBar from "@/components/SaveBar";
 import SavedItems from "@/components/SavedItems";
+import SavedOrgs from "@/components/SavedOrgs";
 import SavedList from "@/components/SavedList";
 import { AboutBox, DeadlineList, HotRank, MapCard, PortalColumns, ProgramLine } from "@/components/PortalHome";
 import HomeHero from "@/components/HomeHero";
@@ -44,7 +46,7 @@ import { pageGraph } from "@/lib/schema";
 import { SITE_URL, withOg } from "@/lib/seo";
 import { SIDO_SHORT } from "@/lib/geo";
 import {
-  countByTopic,
+  countByTopic, getCoverage,
   countBusiness, countWelfare, feedClosing, feedNew, getBusinessRegions, getHomeBundle,
   logSearch, matchBusiness, matchWelfare, type Program,
 } from "@/lib/db";
@@ -72,10 +74,13 @@ function botLike() {
   return isBot(h.get("user-agent")) || !h.get("accept-language");
 }
 
-export function businessMetadata(): Metadata {
+export async function businessMetadata(): Promise<Metadata> {
+  // 2026-11-14 지금 조회되는 기업 지원사업 수를 제목·설명에 싣는다(첫 화면 탭 숫자와 같은 coverage). 못 읽으면 고정 문장.
+  const n = await getCoverage().then((c) => c.business).catch(() => 0);
+  const count = n > 0 ? n.toLocaleString("ko-KR") : null;
   return withOg({
-    title: { absolute: BIZ_TITLE },
-    description: BIZ_DESC,
+    title: { absolute: count ? `K나라지원 — 중소기업·소상공인 지원사업 ${count}건 조회, 지역·업종·업력으로` : BIZ_TITLE },
+    description: count ? `지금 신청할 수 있는 기업·소상공인 지원사업 ${count}건. ${BIZ_DESC}` : BIZ_DESC,
     keywords: ["K나라지원", "나라지원", "소상공인 지원사업", "중소기업 지원사업", "창업 지원사업", "정부 지원사업 조회"],
     // 물음표 주소(/?tab=business)는 Next 가 정본 주소에서 물음표 뒤를 떼어 버려
     // 첫 화면과 같은 쪽으로 보였다. 그래서 /business 라는 제 길을 줬다.
@@ -164,7 +169,7 @@ function Results({ results, total, label, myAge, terms, q }: {
             입력하신 조건에 걸리는 사업을 찾지 못했습니다.
             <br />
             {q
-              ? `‘${q}’ 을(를) 다른 말로 바꾸거나 빼고, 지역을 시·도 단위로 넓혀 보세요.`
+              ? `‘${q}’${josaOnly(q, "을를")} 다른 말로 바꾸거나 빼고, 지역을 시·도 단위로 넓혀 보세요.`
               : "지역을 시·도 단위로 넓히거나 선택을 줄여 보세요."}
           </p>
           <Link href="/" className="btn btn-ghost mt-5">처음부터 다시</Link>
@@ -249,7 +254,7 @@ export default async function Home({ searchParams, forceTab, ld = false }: { sea
         {ld && homeLd("/business", BIZ_TITLE, BIZ_DESC, closing, fresh)}
         {/* 첫 화면(/)과 같은 틀(2026-11-02): 약속 한 문장 → 입력 하나 → 신뢰 줄. */}
         <HomeHero
-          index={bundle.sggIndex} hot={hotTerms.business} scope="business"
+          index={bundle.sggIndex} hot={hotTerms.business} scope="business" sources={[]}
           h1={<>지역과 사업체 형태만 고르면,<br className="hidden sm:block" /> 지금 신청할 수 있는 <em className="not-italic text-brand">기업·소상공인 지원사업</em>이 남습니다</>}
           sub="중앙부처·지자체·공공기관의 자금·기술·인력·수출·판로 공고를 매일 모아 지역·업종·업력으로 걸러 드립니다."
           trust={[
@@ -349,14 +354,18 @@ export default async function Home({ searchParams, forceTab, ld = false }: { sea
 
   const { closing, closingFallback, fresh, closingCount } = bundle;
   const areaTotal = areas.reduce((a, x) => a + x.n, 0);
-  const [topicCounts, hot, jobOv, alio] = await Promise.all([
+  const [topicCounts, hot, jobOv, alio, freshBiz] = await Promise.all([
     countByTopic().catch(() => ({} as Record<string, number>)),
     // 오늘의 채용 브리핑(새 공고·사흘 안 마감 건수)과 마감 임박 목록(오른쪽 기둥). 첫 화면에서만.
     getHotSlides().catch(() => []),
     // 채용 갈래 칸의 "접수 중 N건 · 기관 M곳 이력". M 은 누적 기관 수라 "이력" 을 붙인다. 미리 센 표 한 줄.
     getJobOverview().catch(() => null),
     getAlioCounts().catch(() => null),
+    // "새로 올라온" 칸 채움(2026-11-27): 새 복지 사업이 여섯 건이 안 되는 주에는 옆의 "마감 임박"보다 훨씬 짧아
+    // 칸 아래가 크게 비었다. 모자란 만큼 새 기업·창업 지원사업으로 채운다.
+    fresh.length < 6 ? feedNew("business", 6).catch(() => [] as Program[]) : Promise.resolve([] as Program[]),
   ]);
+  const freshFeed = [...fresh, ...freshBiz.filter((b) => !fresh.some((f) => f.id === b.id))].slice(0, 6);
   const jobOpen = jobOv ? jobOv.openN + (alio?.open ?? 0) : 0;
   const brief = hot.find((s) => s.kind === "brief") ?? null;
   // 브리핑 제목 "오늘 새 공고 117건 · 사흘 안 마감 160건"에서 두 숫자를 읽는다. 없으면 접수 중 공고 수로.
@@ -368,10 +377,12 @@ export default async function Home({ searchParams, forceTab, ld = false }: { sea
   const todayTiles: TodayTile[] = [
     ...(briefNew > 0 && brief
       ? [{ k: `${briefDay ?? "오늘"} 새 채용 공고`, n: briefNew, tag: "공공기관", tone: "bg-cat-blueSoft text-cat-blue", href: brief.href },
-         { k: "사흘 안 마감 채용", n: briefDue, tag: "서두르세요", tone: "bg-alertSoft text-alert", href: "/jobs" }]
+         { k: "7일 안 마감 채용", n: briefDue, tag: "서두르세요", tone: "bg-alertSoft text-alert", href: "/jobs" }]
       : [{ k: "접수 중 채용 공고", n: jobOpen, tag: "공공기관", tone: "bg-cat-blueSoft text-cat-blue", href: "/jobs" }]),
     { k: `최근 ${settings.newDays}일 새 지원사업`, n: fresh.length, tag: "지원금", tone: "bg-cat-greenSoft text-cat-green", href: "/policies" },
     { k: `${settings.closingDays}일 안 마감 지원사업`, n: closingCount, tag: "마감 임박", tone: "bg-accentSoft text-accent", href: "/calendar" },
+    // 새 지원사업이 0건인 날 넷째 칸이 비지 않게 하는 예비 칸(2026-11-17). 앞의 넷이 다 있으면 그려지지 않는다.
+    { k: "접수 중 기업·창업 지원사업", n: coverage.business, tag: "기업·창업", tone: "bg-cat-violetSoft text-cat-violet", href: "/business" },
   ];
   const ways: Way[] = [
     { href: "/#find", label: "내 조건으로 지원금 찾기", sub: "사는 곳 → 나이 → 상태, 네 번 누르면 끝", icon: "find", tone: "bg-brand text-white", first: true },
@@ -402,11 +413,11 @@ export default async function Home({ searchParams, forceTab, ld = false }: { sea
         trust={[
           <>공공데이터 <b className="num text-ink2">{total.toLocaleString("ko-KR")}</b>건{jobOpen > 0 && <> · 채용 <b className="num text-ink2">{jobOpen.toLocaleString("ko-KR")}</b>건 접수 중</>}</>,
           <>매일 새벽 갱신{briefDay && <> · <b className="text-ink2">{briefDay}</b> 브리핑</>}</>,
-          <>출처 복지로 · 기업마당 · 나라일터 · 알리오 · 큐넷</>,
           <>모든 공고에 원문 링크</>,
         ]}
+        picks={closing}
       />
-      <TodayNumbers tiles={todayTiles} className="mt-5 sm:mt-7" note={briefDay ? `${briefDay} 브리핑 기준` : undefined} />
+      <TodayNumbers tiles={todayTiles} className="-mt-12 sm:-mt-16" note={briefDay ? `${briefDay} 브리핑 기준` : undefined} />
       <Ways items={ways} className="mt-5 sm:mt-6" />
       <PortalColumns
         main={<>
@@ -422,25 +433,27 @@ export default async function Home({ searchParams, forceTab, ld = false }: { sea
             <LastConditions />
           </div>
           <SavedItems variant="strip" max={8} />
+          <SavedOrgs variant="strip" />
           <RecentStrip />
           <div className="cv"><FeedPanels panels={[
             { key: "closing", label: "마감 임박",
               sub: closingFallback ? "마감일이 가까운 순" : `${settings.closingDays}일 이내 마감`,
               more: "/policies", content: closing.length ? <Lines items={closing.slice(0, 6)} /> : null },
             { key: "fresh", label: "새로 올라온", sub: `최근 ${settings.newDays}일`, more: "/policies",
-              content: fresh.length ? <Lines items={fresh.slice(0, 6)} fresh /> : null },
+              content: freshFeed.length ? <Lines items={freshFeed} fresh /> : null },
           ]} /></div>
           <section id="areas" className="card cv scroll-mt-28 p-4 sm:p-5">
             <SectionHead title="우리 동네 지원금"
                          sub={`시·도를 고르면 시·군·구 사업까지 함께 나옵니다. 전국 ${areaTotal.toLocaleString("ko-KR")}건.`} more="/policies" />
             {/* 휴대폰은 짧은 이름(서울·경기…)으로 네 칸. 긴 이름이 세 줄로 꺾였다. */}
-            <div className="grid grid-cols-4 gap-x-1 gap-y-0.5 sm:grid-cols-6 sm:gap-x-3">
+            <div className="fs-3col grid grid-cols-4 gap-x-1 gap-y-0.5 sm:grid-cols-6 sm:gap-x-3">
               {areas.map((a) => (
                 <Link key={a.sido} href={`/area/${encodeURIComponent(a.sido)}`} title={a.sido}
                       className="flex items-baseline justify-between gap-1 rounded-[8px] px-2 py-2 text-[14px]
                                  transition-colors hover:bg-ground">
                   <span className="truncate font-medium text-ink2">
-                    <span className="sm:hidden">{SIDO_SHORT[a.sido] ?? a.sido}</span>
+                    {/* 휴대폰 네 칸에는 두 글자만 들어간다. "전남·광주"는 "전…"으로 잘려 어느 지역인지 알 수 없었다(2026-11-16) — 앞 조각만 적는다. */}
+                    <span className="sm:hidden">{(SIDO_SHORT[a.sido] ?? a.sido).split("·")[0]}</span>
                     <span className="hidden sm:inline">{a.sido}</span>
                   </span>
                   <span className="num text-[12px] text-faint">{a.n}</span>

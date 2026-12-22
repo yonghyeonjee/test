@@ -20,20 +20,28 @@ const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://jiwon.knowhow-it.com";
  */
 const HIDDEN = ["/admin", "/account", "/saved", "/api/", "/search", "/find", "/jobs/q/", "/jobs/*/q/"];
 
+/** 검색어 조합 목록. 공통 규칙은 막고, Googlebot 에게만 연다(아래 GOOGLE). */
+const QUERY = ["/jobs/q/", "/jobs/*/q/"];
+
 /**
- * 통째로 막는 봇. 손님을 보내지 않으면서 쪽을 긁어 가는 것들 —
- * AI 학습용 수집기(GPTBot·ClaudeBot·CCBot·Bytespider 등)와 SEO 업체 크롤러(Ahrefs·Semrush·MJ12 등).
+ * 2026-12-16 Googlebot 에게는 검색어 조합(/jobs/…/q/…)을 연다.
+ * 막아 둔 사이 구글이 이 주소들을 링크만 보고 검색 결과에 올렸다(12월 구글 유입의 상당수가 이 주소). 쪽에는 noindex 가
+ * 있지만 robots.txt 로 막으면 구글이 그 표시를 읽지 못해 빼지 못한다. 열어 두면 읽고 색인에서 뺀다.
+ * 디스크가 차던 일(10-09)은 이 쪽들을 캐시하지 않는 경로로 그려 막는다(app/jobsq). Caddy 도 Googlebot 만 통과시킨다.
+ * robots.txt 는 봇에 맞는 무리 하나만 따르므로 나머지 숨김 경로를 같이 적는다.
+ */
+const GOOGLE = ["Googlebot"];
+
+/**
+ * 통째로 막는 봇. 손님을 보내지 않으면서 쪽을 긁어 가는 것들 — SEO 업체 크롤러(Ahrefs·Semrush·MJ12 등)와
+ * 접속 기록으로 서버를 실제로 흔든 수집기.
  *
- * AI 답변에 우리 쪽을 출처로 달아 손님을 보내는 봇은 막지 않는다(2026-10-08 고침, 처음엔 같이 막았다).
- * OAI-SearchBot·ChatGPT-User(ChatGPT 검색), PerplexityBot, Google-Extended(Gemini 답변 근거), Claude-SearchBot·Claude-User.
- * 구글 AI 개요는 Googlebot 이 긁은 것으로 만들어 이 목록과 무관하다. 서치콘솔에 AI 개요 노출이 하루 17회까지 늘고 있다.
- * 검색엔진(Googlebot·Yeti·Daum·bingbot)과 AdSense(Mediapartners-Google)는 건드리지 않는다.
+ * 2026-12-16 AI 수집기(GPTBot·ClaudeBot·CCBot 등)는 사용자 결정으로 막지 않는다(GEO — AI 답변에 우리 쪽이 쓰이게).
+ * 아래 AI_BOTS 로 옮겼다. 검색엔진(Googlebot·Yeti·Daum·bingbot)과 AdSense(Mediapartners-Google)는 건드리지 않는다.
  * robots.txt 는 지키는 봇에게만 듣는다. 안 지키는 스캐너는 Caddy 에서 따로 막아야 한다.
  */
 const BLOCKED = [
-  "GPTBot", "ClaudeBot", "anthropic-ai", "CCBot",
-  "Bytespider", "PetalBot", "Amazonbot", "Applebot-Extended", "meta-externalagent", "FacebookBot", "cohere-ai",
-  "Diffbot", "ImagesiftBot", "Omgilibot", "Timpibot", "YouBot",
+  "ImagesiftBot",
   "AhrefsBot", "SemrushBot", "MJ12bot", "DotBot", "DataForSeoBot", "BLEXBot", "serpstatbot", "Barkrowler", "ZoominfoBot",
   // Meta AI 검색 수집기. 2026-10-14 접속 기록: IP 96개로 나눠 초당 2건, 공통 규칙이 막은 /jobs/…/q/ 까지 긁어
   // Supabase 요청이 평소의 15배가 됐다. 지난 30일 Meta 쪽에서 온 손님은 0명. Caddy 도 403 으로 막는다.
@@ -43,12 +51,18 @@ const BLOCKED = [
 ];
 
 /**
- * AI 검색·답변 봇. 쪽은 읽게 두되, 공유 그림(/og)은 막는다.
+ * AI 검색·답변 봇과 AI 수집기. 쪽은 읽게 두되, 공유 그림(/og)과 공통 숨김 경로는 막는다.
  * 2026-10-09 PerplexityBot 이 쪽마다 /og 그림을 그려 가 Next 프로세스 CPU 가 평소 7배, 메모리가 553MB 까지 올랐다.
  * 그림 그리기(글꼴 내려받기·렌더링)는 힙 밖 메모리를 써서 힙 상한(384MB)으로 묶이지 않는다.
- * robots.txt 는 같은 봇에 맞는 무리 하나만 따르므로 공통 숨김 경로도 같이 적는다.
+ * 2026-12-16 학습·색인용 AI 수집기도 여기로 옮겼다(GEO). Caddy 의 @badbot·@restbot·@ogbot 목록과 같이 고친다.
  */
-const ANSWER_BOTS = ["PerplexityBot", "OAI-SearchBot", "ChatGPT-User", "Google-Extended", "Claude-SearchBot", "Claude-User", "Claude-Web"];
+const AI_BOTS = [
+  // 답변에 출처로 달아 손님을 보내는 봇(2026-10-08부터 열어 둠)
+  "PerplexityBot", "OAI-SearchBot", "ChatGPT-User", "Google-Extended", "Claude-SearchBot", "Claude-User", "Claude-Web",
+  // 모델 학습·지식 수집기(2026-12-16 엶)
+  "GPTBot", "ClaudeBot", "anthropic-ai", "CCBot", "Applebot-Extended", "meta-externalagent", "FacebookBot", "cohere-ai",
+  "YouBot", "Amazonbot", "Bytespider", "PetalBot", "Diffbot", "Timpibot", "Omgilibot",
+];
 
 export async function GET() {
   // DB 를 못 읽어도 확인 줄은 나가야 한다. 사라지면 소유 확인이 풀린다.
@@ -61,8 +75,9 @@ export async function GET() {
     "User-agent: *",
     ...(seo.index ? ["Allow: /", ...HIDDEN.map((p) => `Disallow: ${p}`)] : ["Disallow: /"]),
     "",
-    ...(seo.index ? ANSWER_BOTS.flatMap((ua) => [`User-agent: ${ua}`, "Allow: /", ...[...HIDDEN, "/og"].map((p) => `Disallow: ${p}`), ""]) : []),
-    // 글을 긁어 가기만 하고 손님을 보내지 않는 봇. 학습용 수집기와 SEO 업체 크롤러. AI 검색·답변 봇은 연다.
+    ...(seo.index ? GOOGLE.flatMap((ua) => [`User-agent: ${ua}`, "Allow: /", ...HIDDEN.filter((p) => !QUERY.includes(p)).map((p) => `Disallow: ${p}`), ""]) : []),
+    ...(seo.index ? AI_BOTS.flatMap((ua) => [`User-agent: ${ua}`, "Allow: /", ...[...HIDDEN, "/og"].map((p) => `Disallow: ${p}`), ""]) : []),
+    // 글을 긁어 가기만 하고 손님을 보내지 않는 봇. SEO 업체 크롤러와 서버를 흔든 수집기.
     ...BLOCKED.flatMap((ua) => [`User-agent: ${ua}`, "Disallow: /", ""]),
     `Sitemap: ${SITE}/sitemap.xml`,
     "",

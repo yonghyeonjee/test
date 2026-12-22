@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { queryOf, withQuery } from "@/lib/carryQuery";
 import { yfsPhase } from "@/lib/hotShared";
 import BigText from "./BigText";
 import { HeaderFx } from "./Motion";
@@ -26,9 +27,20 @@ const hasOwnSearch = (p: string | null) => p === "/search" || p === "/business/s
  *
  * 예전에는 짙은 보라 띠가 둥근 상자로 떠 있어 관공서 화면처럼 무거웠다.
  */
+/** 주소의 검색어를 읽어 올린다. useSearchParams 는 Suspense 안에서만 — 정적 화면 빌드가 깨지지 않게 따로 둔다. */
+function QueryWatch({ onQ }: { onQ: (q: string) => void }) {
+  const path = usePathname();
+  const sp = useSearchParams();
+  const q = queryOf(path, sp?.get("q") ?? null);
+  useEffect(() => { onQ(q); }, [q, onQ]);
+  return null;
+}
+
 export function SiteHeader({ index = {} }: { index?: Record<string, { sido: string; full: string }> }) {
   const path = usePathname();
   const [sheet, setSheet] = useState(false);
+  // 지금 화면의 검색어. 주 메뉴 링크와 머리말 검색창이 이어받는다(lib/carryQuery).
+  const [q, setQ] = useState("");
   useEffect(() => { setSheet(false); }, [path]);
   useEffect(() => {
     if (!sheet) return;
@@ -52,6 +64,7 @@ export function SiteHeader({ index = {} }: { index?: Record<string, { sido: stri
   return (
     <>
       <header data-site-header>
+        <Suspense fallback={null}><QueryWatch onQ={setQ} /></Suspense>
         <HeaderFx />
         <div className={WRAP}>
           <div className="flex h-14 items-center justify-between gap-3 sm:h-[60px]">
@@ -65,14 +78,16 @@ export function SiteHeader({ index = {} }: { index?: Record<string, { sido: stri
               )}
             </Link>
             <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:gap-2">
-              {!hasOwnSearch(path) && <TopSearch index={index} />}
+              {!hasOwnSearch(path) && <TopSearch index={index} initial={q} />}
               {/* 저장한 공고·사업. 공고 쪽 "저장"을 누른 사람이 다시 찾는 입구 — 머리말에 늘 보인다. */}
               <Link href="/saved" aria-label="저장한 공고·사업" aria-current={path === "/saved" ? "page" : undefined}
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-ground sm:h-10 sm:w-10 ${
+                    className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-ground sm:flex sm:h-10 sm:w-10 ${
                       path === "/saved" ? "text-brand" : "text-ink2"}`}>
                 <PortalIcon name="bookmark" className="h-6 w-6 sm:h-[22px] sm:w-[22px]" strokeWidth={2} />
               </Link>
               <div className="hidden sm:block"><BigText /></div>
+              {/* 2026-11-26 휴대폰 머리말에도 글자 크기(누를 때마다 3단계). 자리가 좁아 책갈피는 전체 메뉴로 보냈다. */}
+              <div className="sm:hidden"><BigText variant="cycle" /></div>
               {/* 휴대폰: 전체 메뉴. 글자 크기 단추는 그 안에 있다. 아래 탭 막대는 광고 띠에 가려 치웠다(2026-10-13). */}
               <button type="button" onClick={() => setSheet(true)} aria-expanded={sheet} aria-label="전체 메뉴"
                       className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink2 hover:bg-ground sm:hidden">
@@ -86,7 +101,7 @@ export function SiteHeader({ index = {} }: { index?: Record<string, { sido: stri
                className="menu-band -mx-5 flex overflow-x-auto px-2 text-[14.5px] [scrollbar-width:none]
                           sm:mx-0 sm:-ml-3 sm:px-0 sm:text-[15px] [&::-webkit-scrollbar]:hidden">
             {NAV.map((n) => (
-              <Link key={n.href} href={n.href}
+              <Link key={n.href} href={withQuery(n.href, q)}
                     aria-current={open ? (open.href === n.href ? "page" : undefined) : hit(path, n) ? "page" : undefined}
                     className="shrink-0 whitespace-nowrap px-2.5 py-2 font-semibold transition-colors sm:px-3 sm:py-2.5">
                 {n.label}
@@ -95,7 +110,7 @@ export function SiteHeader({ index = {} }: { index?: Record<string, { sido: stri
           </nav>
         </div>
       </header>
-      {sheet && <MenuSheet onClose={() => setSheet(false)} />}
+      {sheet && <MenuSheet q={q} onClose={() => setSheet(false)} />}
 
       {/* 첫 화면에서는 하위 메뉴 줄을 두지 않는다 — 검색창이 바로 머리말 밑에 와야 한다. */}
       {open?.sub && !home && (
@@ -134,13 +149,13 @@ export function SiteFooter() {
   const path = usePathname();
   if (path?.startsWith("/admin")) return null;
   const cols: { h: string; items: [string, string][] }[] = [
-    { h: "찾기", items: [["통합 검색", "/search"], ["정책지도", "/map"], ["내 조건으로 찾기", "/"], ["기업·창업 지원", "/business"], ["분야별", "/topic"], ["지역별", "/#areas"], ["정책 전체", "/policies"], ["저장한 공고·사업", "/saved"]] },
+    { h: "찾기", items: [["통합 검색", "/search"], ["AI 정책 도우미", "/ai-helper"], ["질문과 답", "/qna"],["정책지도", "/map"], ["내 조건으로 찾기", "/"], ["기업·창업 지원", "/business"], ["분야별", "/topic"], ["지역별", "/#areas"], ["정책 전체", "/policies"], ["저장한 공고·사업", "/saved"]] },
     { h: "정보", items: [["공공기관 채용", "/jobs"], ["지역별 채용", "/jobs/region"], ["기관별 채용 이력", "/jobs/org"], ["자격증·시험 일정", "/license"], ["생활금융 금리", "/money"], ["주거 지원", "/housing"], ["공공기관 사업", "/agency"], ["공공기관 목록", "/orgs"]] },
     { h: "읽을거리", items: [["지원금 안내 글", "/blog"], ["블로그", "/story"], ["소득 기준 계산기", "/blog/income"], ["무료 서비스", "/free"], ["서비스 소개", "/about"], ["개인정보 처리방침", "/privacy"]] },
   ];
   const quick: [string, string][] = [["서비스 소개", "/about"], ["개인정보 처리방침", "/privacy"], ["통합 검색", "/search"], ["정책지도", "/map"], ["무료 서비스", "/free"]];
   return (
-    <footer className="mt-20 border-t border-line bg-white text-[13px] text-muted">
+    <footer className="site-footer mt-20 border-t border-line bg-surface text-[13px] text-muted">
       <div className={`${WRAP} pb-8 pt-9 sm:pt-12`}>
         <div className="grid gap-8 md:grid-cols-[1.3fr_1fr_1fr_1fr]">
           <div>
@@ -186,11 +201,11 @@ export function SiteFooter() {
 }
 
 /** 전체 메뉴. 갈래와 그 하위 메뉴를 한 화면에 펼친다(네이버 '전체 서비스' 자리). */
-function MenuSheet({ onClose }: { onClose: () => void }) {
+function MenuSheet({ q, onClose }: { q: string; onClose: () => void }) {
   return (
     <div role="dialog" aria-modal="true" aria-label="전체 메뉴"
          className="fixed inset-0 z-50 overflow-y-auto bg-ground sm:hidden">
-      <div className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-line bg-white px-5">
+      <div className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-line bg-surface px-5">
         <b className="text-[17px] font-extrabold">전체 메뉴</b>
         <button type="button" onClick={onClose} aria-label="닫기"
                 className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full text-ink2 hover:bg-ground">
@@ -199,7 +214,7 @@ function MenuSheet({ onClose }: { onClose: () => void }) {
       </div>
       <div className="space-y-3 px-4 py-4 pb-24">
         <Link href="/search" onClick={onClose}
-              className="flex items-center gap-2 rounded-pill border-2 border-[#D7DBE2] bg-white px-4 py-3 text-[15px] text-faint">
+              className="flex items-center gap-2 rounded-pill border-2 border-[#D7DBE2] bg-surface px-4 py-3 text-[15px] text-faint">
           <PortalIcon name="search" className="h-5 w-5 text-muted" strokeWidth={2.2} />
           무엇이든 찾아보세요
         </Link>
@@ -211,16 +226,16 @@ function MenuSheet({ onClose }: { onClose: () => void }) {
           </Link>
         )}
         <div className="grid grid-cols-2 gap-2">
-          <Link href="/saved" onClick={onClose} className="flex items-center gap-2 rounded-card bg-white px-4 py-3 text-[14.5px] font-bold">
+          <Link href="/saved" onClick={onClose} className="flex items-center gap-2 rounded-card bg-surface px-4 py-3 text-[14.5px] font-bold">
             <PortalIcon name="bookmark" className="h-5 w-5 text-brand" /> 저장한 공고
           </Link>
-          <Link href="/account" onClick={onClose} className="flex items-center gap-2 rounded-card bg-white px-4 py-3 text-[14.5px] font-bold">
+          <Link href="/account" onClick={onClose} className="flex items-center gap-2 rounded-card bg-surface px-4 py-3 text-[14.5px] font-bold">
             <PortalIcon name="user" className="h-5 w-5 text-brand" /> 내 계정
           </Link>
         </div>
         {NAV.map((n) => (
-          <section key={n.href} className="rounded-card bg-white px-4 py-3">
-            <Link href={n.href} onClick={onClose} className="flex items-center justify-between py-1 text-[15.5px] font-extrabold">
+          <section key={n.href} className="rounded-card bg-surface px-4 py-3">
+            <Link href={withQuery(n.href, q)} onClick={onClose} className="flex items-center justify-between py-1 text-[15.5px] font-extrabold">
               {n.label}
               <PortalIcon name="chevron" className="h-4 w-4 text-faint" />
             </Link>
@@ -235,7 +250,7 @@ function MenuSheet({ onClose }: { onClose: () => void }) {
             )}
           </section>
         ))}
-        <div className="flex items-center justify-between rounded-card bg-white px-4 py-3 text-[14px]">
+        <div className="flex items-center justify-between rounded-card bg-surface px-4 py-3 text-[14px]">
           <span className="font-semibold">글자 크기</span>
           <BigText />
         </div>

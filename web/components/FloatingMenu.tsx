@@ -9,6 +9,7 @@ const ITEMS = [
   { href: "/blog/youth-future-savings", label: "HOT 정부지원", hot: true,
     d: "M12 3c1 3.5-1 5-2.5 6.5C8 11 7 12.5 7 14.5a5 5 0 0010 0c0-3-2-5-2.5-7-1.5 1-2 2.5-2.5 3 0-3 1-6 0-7.5z" },
   { href: "/search", label: "통합 검색", d: "M9 3a6 6 0 100 12A6 6 0 009 3zm5 11l5 5" },
+  { href: "/ai-helper", label: "AI 정책 도우미", d: "M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z" },
   { href: "/map", label: "정책지도", d: "M12 21s7-6.5 7-11.5a7 7 0 10-14 0C5 14.5 12 21 12 21z M12 7.5a2 2 0 100 4 2 2 0 000-4z" },
   { href: "/", label: "내 조건으로 찾기", d: "M4 6h16M8 12h8M11 18h2" },
   { href: "/policies", label: "전체 정책", d: "M4 5h16v14H4z M8 9h8M8 13h5" },
@@ -34,6 +35,10 @@ export default function FloatingMenu() {
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
+  // 펼쳐지면 갈래 줄이 왼쪽으로 길어져 옆의 도우미 단추(components/Helper)에 닿는다. 그동안 도우미 단추는 숨는다.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("fmenu", { detail: open }));
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -92,7 +97,7 @@ export default function FloatingMenu() {
         onClick={() => setOpen((o) => !o)}
         className={`pointer-events-auto flex items-center justify-center rounded-pill border shadow-lift
                     transition-all duration-200
-                    ${open ? "rotate-45 border-deep bg-deep text-white" : "border-line bg-white text-brand hover:border-line2"}`}
+                    ${open ? "rotate-45 border-deep bg-deep text-white" : "border-line bg-surface text-brand hover:border-line2"}`}
         style={{ width: 48, height: 48 }}
       >
         <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.2"

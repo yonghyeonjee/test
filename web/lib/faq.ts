@@ -1,3 +1,4 @@
+import { deadlineCaveat } from "./consts";
 import { ageLabel, applyStatus, daysLeft, STATUS_LABEL, type Area, type Detail } from "./db";
 import { hasStructure } from "./govText";
 import { manwon, standardFor, tableYear } from "./medianIncome";
@@ -19,14 +20,25 @@ export type QA = { q: string; a: string };
  * ("서울로", "물로"). 그래서 종성 번호를 따로 본다.
  */
 export function josa(word: string, pair: "은는" | "이가" | "을를" | "과와" | "으로") {
-  const last = word.charCodeAt(word.length - 1);
+  // 2026-11-16 한글로 끝나지 않는 이름도 받침을 가린다. 전에는 못 가리는 곳마다 "이(가)"·"은(는)"을 그대로 적어 그 글이
+  // 구글 검색 결과 요약에 보였다. 끝의 괄호("한국전력공사(KEPCO)")·따옴표·마침표는 떼고 읽는 소리로 본다:
+  // 숫자는 영·일·삼·육·칠·팔, 로마자는 L·M·N·R 에 받침이 있다(ㄹ 받침은 일·칠·팔·L·R).
+  const core = word.replace(/\s*[(（\[][^)）\]]*[)）\]]\s*$/, "").replace(/[\s"'’”」』.,·]+$/, "") || word;
+  const ch = core.charAt(core.length - 1);
+  const last = ch.charCodeAt(0);
   const korean = last >= 0xac00 && last <= 0xd7a3;
-  const jong = korean ? (last - 0xac00) % 28 : 0;
-  const has = korean ? jong !== 0 : false;
+  const jong = korean ? (last - 0xac00) % 28
+    : /[178lLrR]/.test(ch) ? 8
+    : /[036mMnN]/.test(ch) ? 1
+    : 0;
+  const has = jong !== 0;
   if (pair === "으로") return word + (!has || jong === 8 ? "로" : "으로");
   const [a, b] = pair === "은는" ? ["은", "는"] : pair === "이가" ? ["이", "가"] : pair === "을를" ? ["을", "를"] : ["과", "와"];
   return word + (has ? a : b);
 }
+
+/** 조사만. 이름을 <strong> 같은 태그로 감싸 따로 그릴 때 쓴다. */
+export const josaOnly = (word: string, pair: Parameters<typeof josa>[1]) => josa(word, pair).slice(word.length);
 
 /** 검색에서 많이 치는 말로 이 사업을 한 단어로 부른다. */
 export function topicKeyword(p: Detail) {
@@ -120,8 +132,12 @@ function period(p: Detail) {
   if (st === "upcoming" && p.apply_start)
     return `${korDate(p.apply_start)}부터 접수를 시작해 ${end}에 마감합니다.`;
   if (left === 0) return `오늘이 마감일입니다. ${end}까지 접수합니다.`;
-  if (left !== null && left > 0) return `${end}까지 접수합니다. 오늘 기준 ${left}일 남았습니다.`;
-  return `${end}까지 접수합니다.`;
+  // 마감일이 사업 기간일 수 있는 공고는 "○일 남았습니다"로 못박지 않는다(2026-11-26, lib/consts deadlineCaveat).
+  const c = deadlineCaveat(p, [p.target_text, p.criteria_text, p.benefit_text, p.apply_method].join(" "));
+  if (c?.kind === "period") return `공고에 적힌 기간은 ${end}까지입니다. 다만 모집 인원이 차거나 예산이 소진되면 먼저 마감될 수 있으니 접수 일정을 원문에서 확인하세요.`;
+  const tail = c ? ` 다만 ${c.label === "선착순" ? "선착순이라 인원이 차면" : "예산이 소진되면"} 먼저 마감됩니다.` : "";
+  if (left !== null && left > 0) return `${end}까지 접수합니다. 오늘 기준 ${left}일 남았습니다.${tail}`;
+  return `${end}까지 접수합니다.${tail}`;
 }
 
 /**
@@ -202,52 +218,32 @@ export function programChecks(p: Detail) {
   return out.slice(0, 6);
 }
 
-/** 신청 전에 챙길 것. 원문에 없더라도 늘 맞는 말만. */
-export function programBeforeApply(p: Detail) {
-  const items = [
-    "공고 원문의 소득·재산 기준을 확인합니다. 화면에 담기지 않은 요건이 남아 있을 수 있습니다.",
-    "신분증, 주민등록등본, 통장 사본은 대부분의 사업에서 공통으로 요구합니다.",
-  ];
-  if (p.kind === "business") items.push("사업자등록증과 최근 재무 자료, 4대보험 가입자 명부를 준비합니다.");
-  else items.push("같은 성격의 다른 지원과 중복 수급이 제한될 수 있으니 이미 받는 것이 있으면 문의처에 먼저 확인합니다.");
-  if (!p.is_always_on && p.apply_end) items.push("접수 마감일 전에 서류를 갖춰야 합니다. 마감 당일은 창구가 붐빕니다.");
-  return items;
-}
-
-/** 자주 묻는 질문. 답은 전부 필드에서 나온다. */
+/**
+ * 자주 묻는 질문. 답은 전부 필드에서 나온다.
+ * 2026-11-17 그 사업의 값이 있을 때만 문답을 낸다. 전에는 값이 없으면 "화면에 추려진 소득 기준은 없습니다…",
+ * "관할 주민센터 방문 또는 복지로 온라인 신청이 일반적입니다…" 같은 채움 답이 수천 쪽에 글자 그대로 실렸다.
+ */
 export function programFaq(p: Detail): QA[] {
   const where = p.sigungu || p.sido || "전국";
   const w = who(p);
   const out: QA[] = [];
-  out.push({
-    q: `${p.title}은 누가 신청할 수 있나요?`,
-    a: w.length
-      ? `${where}에 거주하는 ${w.join(", ")}이 대상입니다. ${clip(p.target_text, 120) || "세부 자격은 공고 원문에서 확인하세요."}`
-      : clip(p.target_text, 160) || `${where} 거주자 가운데 공고에 적힌 조건을 갖춘 분입니다. 원문에서 세부 자격을 확인하세요.`,
+  const target = clip(p.target_text, w.length ? 120 : 160);
+  if (w.length || target) out.push({
+    q: `${josa(p.title, "은는")} 누가 신청할 수 있나요?`,
+    a: w.length ? `${where}에 거주하는 ${josa(w.join(", "), "이가")} 대상입니다. ${target}`.trim() : target,
   });
-  out.push({
+  if (p.income_pct) out.push({
     q: "소득 기준이 있나요?",
-    a: p.income_pct
-      ? `네. 가구 소득이 기준 중위소득 ${p.income_pct}% 이하여야 합니다.${incomeExample(p.income_pct)} 다만 실제 심사는 연봉이 아니라 재산까지 환산해 더한 소득인정액으로 하므로, 경계선이라면 주민센터나 복지로에서 확인하세요.`
-      : "화면에 추려진 소득 기준은 없습니다. 다만 원문에 재산·소득 요건이 있을 수 있으니 신청 전에 확인하세요.",
+    a: `네. 가구 소득이 기준 중위소득 ${p.income_pct}% 이하여야 합니다.${incomeExample(p.income_pct)} 다만 실제 심사는 연봉이 아니라 재산까지 환산해 더한 소득인정액으로 하므로, 경계선이라면 주민센터나 복지로에서 확인하세요.`,
   });
   out.push({
     q: "언제까지 신청해야 하나요?",
     // period() 가 마침표까지 붙여 돌려준다. 여기서 또 붙이면 "남았습니다.." 가 된다.
     a: `${period(p)} 현재 상태는 '${STATUS_LABEL[applyStatus(p)]}'입니다.`,
   });
-  out.push({
-    q: "어디서 어떻게 신청하나요?",
-    a: clip(p.apply_method, 160) || (p.kind === "business"
-      ? (p.source === "sbiz24"
-          ? "소상공인24(sbiz24.kr) 원문에서 접수처를 확인해 신청합니다. 공단 공고는 소상공인24 로그인 후 온라인으로 신청하는 경우가 많습니다."
-          : "기업마당 공고 원문의 접수처(주관 기관 누리집 또는 이메일)로 신청합니다.")
-      : `관할 주민센터(행정복지센터) 방문 또는 복지로 온라인 신청이 일반적입니다. 원문에서 접수처를 확인하세요.`),
-  });
-  out.push({
-    q: "다른 지원금과 같이 받을 수 있나요?",
-    a: "성격이 다른 지원(예: 현금 수당과 요금 감면)은 대개 함께 받을 수 있지만, 같은 목적의 지원은 중복이 제한되는 경우가 많습니다. 공고의 '중복 수급' 항목을 보거나 문의처에 확인하세요.",
-  });
+  const how = clip(p.apply_method, 160);
+  if (how) out.push({ q: "어디서 어떻게 신청하나요?", a: how });
+  // "다른 지원금과 같이 받을 수 있나요?" 문답은 모든 사업 쪽에 글자 그대로 같은 답이라 뺐다(2026-11-16).
   if (p.contact) out.push({ q: "문의는 어디로 하나요?", a: `${p.dept_name || p.org_name || "담당 기관"} ${p.contact}` });
   return out;
 }
