@@ -222,6 +222,11 @@ ok(re.findall(r'href="[^"]*"', _st) == re.findall(r'href="[^"]*"', _raw), "링�
 ok("margin:0 0 20px !important" in _st and "<em>" not in _st and "&lt;1&gt;" in t.styled(out), "문단 간격·사진 설명·이스케이프")
 ok("<thead>" in _st and all('"' not in v for v in t.STYLES.values()), "thead 는 그대로, 모양 값에 큰따옴표 없음")
 
+_t5 = "<table><thead><tr>" + "<th>가</th>" * 5 + "</tr></thead><tbody><tr>" + "<td>나</td>" * 5 + "</tr></tbody></table>"
+_s5 = t.styled(_t5)
+ok(_s5.startswith('<div style="overflow-x:auto;">') and _s5.count(t.WIDE["td"]) == 5 and t.STYLES["td"] not in _s5 and t.styled(_s5) == _s5, "칸이 많은 표는 좁게, 두 번 입혀도 같다")
+ok("overflow-x" not in _st, "칸이 적은 표는 그대로")
+
 # 공개 범위 정수
 ok(t.VISIBILITY == {"private": 0, "protected": 15, "public": 20}, "visibility 값")
 
