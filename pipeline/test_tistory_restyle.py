@@ -90,5 +90,12 @@ ok(r.needs_work(POST) and not r.needs_work(_done), "맨 글만 대상, 다 된 �
 ok(r.needs_work({**_done, "thumbnail": None}) and r.needs_work({**_done, "files": []}), "대표 사진·첨부가 빠진 글은 다시 대상")
 ok(not r.needs_work({**POST, "content": '<p style="color:red">손글</p>' + IMG, "thumbnail": None, "files": []}), "손으로 쓴 글은 사진이 달라도 두고 본다")
 
+# 예약 글: 예약 시각을 그대로 보내고, 예약이 풀리면 잡는다
+_res = {**POST, "published": 1800000000, "orgPublished": 1800000000, "visibility": -20}
+f = Fake(_res)
+ok(r.restyle(f, "9", dict(_res)) == [] and f.sent["published"] == 1800000000 and f.sent["visibility"] == "public", "예약 시각을 그대로 보낸다")
+ok(r.restyle(Fake(_res, {"visibility": 20, "published": 0}), "9", dict(_res)) == ["published", "visibility"], "예약이 풀리면 잡는다")
+ok(r.too_close(_res, 1800000000 - 60) and not r.too_close(_res, 1800000000 - 3600) and not r.too_close(POST, 1800000000), "곧 나갈 예약 글만 건너뛴다")
+
 print("실패 %d" % bad if bad else "모두 통과")
 sys.exit(1 if bad else 0)
