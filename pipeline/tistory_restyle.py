@@ -9,7 +9,9 @@ tistory_restyle.py — 이미 공개된 티스토리 글에 읽기 편한 모양
 사람이 편집기로 쓴 글은 자체 서식이 있어 건드리지 않고, 예약·비공개 글도 건드리지 않는다.
 한 번 입힌 글은 style 이 생겨 다음에 저절로 빠진다(두 번 돌려도 된다).
 
-글마다 고친 뒤 다시 읽어 제목·주소·발행 시각·카테고리·태그·사진 수·글자를 견주고, 하나라도 다르면 거기서 멈춘다.
+글마다 고친 뒤 다시 읽어 제목·주소·발행 시각·카테고리·태그·사진·글자를 견주고, 하나라도 다르면 거기서 멈춘다.
+사진 치환자가 짧은 꼴([##_Image|ref_##])이거나 첨부 목록에 없는 사진은 그대로 저장하면 티스토리가 지운다(2026-12-22, 186번).
+그런 사진은 원본을 받아 다시 올리고 온전한 치환자로 바꾼다. 이미 그렇게 깨진 글도 대상에 든다.
 원래 본문은 out/restyle-backup/<번호>.json 에 남긴다.
 """
 
@@ -20,13 +22,17 @@ import json
 import os
 import re
 import sys
+import tempfile
 import time
+
+import requests
 
 import tistory_publish as tp
 
-IMAGE = re.compile(r"\[##_Image\|([^|\]]+)\|")
+# 온전한 꼴 …|CDM|1.3|{…}_##] · 짧은 꼴 …_##] · 저장하다 꼬리가 잘린 꼴 …</p>
+IMAGE = re.compile(r"\[##_Image\|(kage@[^|<\]\s]+?)(?:\|CDM\|1\.3\|(\{[^\]]*\})_##\]|_##\]|(?=<))")
 OUT = os.path.join("out", "restyle-backup")
-KEEP = ("title", "slogan", "published", "visibility", "category", "acceptComment")
+KEEP = ("title", "slogan", "published", "orgPublished", "visibility", "category", "acceptComment")
 
 
 def parse_editor(page: str) -> dict:
@@ -37,6 +43,9 @@ def parse_editor(page: str) -> dict:
     post, _ = json.JSONDecoder().raw_decode(page[m.end():])
     if not isinstance(post, dict) or not isinstance(post.get("content"), str):
         raise tp.TistoryError("편집 화면의 글에 본문이 없다")
+    a = re.search(r"\n\s*attachmentRawData\s*:\s*(?=\[)", page)
+    files = json.JSONDecoder().raw_decode(page[a.end():])[0] if a else []
+    post["files"] = [image_key(str(f.get("name", ""))) for f in files if isinstance(f, dict)]
     return post
 
 
@@ -54,14 +63,41 @@ def is_plain(content: str) -> bool:
     return "<p>" in content and not re.search(r"\sstyle=|\sdata-ke", content)
 
 
+def image_key(ref: str) -> str:
+    """kage@<a>/<b>/<서명>/img.png?… 에서 바뀌지 않는 앞부분 <a>/<b>."""
+    return "/".join(ref.split("@", 1)[-1].split("?")[0].split("/")[:2])
+
+
 def image_refs(content: str) -> list[str]:
     """본문 치환자의 사진 ref. 발행 body 의 attachments 에 같이 보내야 사진이 안 지워진다."""
     out: list[str] = []
-    for ref in IMAGE.findall(content):
-        ref = ref.replace("&amp;", "&").replace("&", "&amp;")
+    for m in IMAGE.finditer(content):
+        ref = m.group(1).replace("&amp;", "&").replace("&", "&amp;")
         if ref not in out:
             out.append(ref)
     return out
+
+
+def is_broken(m: re.Match, files: list[str]) -> bool:
+    return not m.group(2) or image_key(m.group(1)) not in files
+
+
+def broken_images(post: dict) -> int:
+    return sum(is_broken(m, post["files"]) for m in IMAGE.finditer(post["content"]))
+
+
+def reupload(t: tp.Tistory, m: re.Match) -> str:
+    """사진 원본을 받아 다시 올리고 온전한 치환자를 돌려준다."""
+    r = requests.get("https://blog.kakaocdn.net/dna/" + m.group(1).split("@", 1)[1].replace("&amp;", "&"),
+                     timeout=60, headers={"User-Agent": tp.UA})
+    w, h = tp.png_size(r.content)
+    if r.status_code != 200 or not w:
+        raise tp.TistoryError(f"사진 원본을 못 받았다({r.status_code}): {image_key(m.group(1))}")
+    path = os.path.join(tempfile.mkdtemp(), "img.png")
+    with open(path, "wb") as f:
+        f.write(r.content)
+    alt = json.loads(m.group(2)).get("alt", "") if m.group(2) else ""
+    return t.upload_image(path, None, alt)[0]
 
 
 def plain_text(content: str) -> str:
@@ -82,9 +118,9 @@ def differences(before: dict, after: dict) -> list[str]:
         bad.append("글자")
     if links(b) != links(a):
         bad.append("링크")
-    # 사진 ref 의 서명은 저장할 때 새로 붙을 수 있어 앞쪽 키만 견준다
-    key = lambda c: ["/".join(x.split("?")[0].split("/")[:2]) for x in IMAGE.findall(c)]
-    if key(b) != key(a):
+    # 사진 ref 의 서명은 저장할 때 새로 붙어 앞쪽 키만 견준다
+    key = lambda c: [image_key(m.group(1)) for m in IMAGE.finditer(c)]
+    if key(b) != key(a) or broken_images(after):
         bad.append("사진")
     if bool(before.get("thumbnail")) != bool(after.get("thumbnail")):
         bad.append("대표 사진")
@@ -94,16 +130,21 @@ def differences(before: dict, after: dict) -> list[str]:
 
 
 def restyle(t: tp.Tistory, post_id: str, before: dict) -> list[str]:
-    new = tp.styled(before["content"])
-    if plain_text(new) != plain_text(before["content"]) or links(new) != links(before["content"]):
+    fixed = IMAGE.sub(lambda m: reupload(t, m) if is_broken(m, before["files"]) else m.group(0), before["content"])
+    new = tp.styled(fixed)
+    if plain_text(new) != plain_text(fixed) or links(new) != links(before["content"]):
         raise tp.TistoryError(f"{post_id}번: 모양만 입혔는데 글자나 링크가 달라진다")
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, f"{post_id}.json"), "w", encoding="utf-8") as f:
-        json.dump({k: before.get(k) for k in ("id", *KEEP, "tags", "content")}, f, ensure_ascii=False)
+        json.dump({k: before.get(k) for k in ("id", *KEEP, "tags", "thumbnail", "files", "content")}, f, ensure_ascii=False)
+    refs = image_refs(fixed)
+    thumb = next((x for x in refs if image_key(x) == image_key(before.get("thumbnail") or "")), refs[0] if refs else "")
     t.publish(title=before["title"], content=new, category=int(before["category"]), tags=list(before.get("tags") or []),
-              visibility="public", attachments=image_refs(before["content"]), update_id=post_id,
-              slogan=before.get("slogan") or "", published=int(before["published"]))
-    return differences(before, read_post(t, post_id))
+              visibility="public", attachments=refs, update_id=post_id,
+              slogan=before.get("slogan") or "", published=int(before.get("orgPublished") or before["published"]), thumbnail=thumb)
+    after = read_post(t, post_id)
+    bad = differences({**before, "content": fixed, "thumbnail": thumb}, after)
+    return bad
 
 
 def all_posts(t: tp.Tistory, pages: int = 40) -> list[dict]:
@@ -137,10 +178,11 @@ def main() -> int:
             print(f"::warning::공개 글 목록에 없는 번호는 건너뛴다: {', '.join(missing)}")
         for p in posts:
             before = read_post(t, p["id"])
-            if not is_plain(before["content"]):
+            lost = broken_images(before)
+            if not is_plain(before["content"]) and not (lost and "data-ke" not in before["content"]):
                 continue
             seen += 1
-            line = f"{p['id']}번 사진 {len(IMAGE.findall(before['content']))}장 · {before['title'][:50]}"
+            line = f"{p['id']}번 사진 {len(IMAGE.findall(before['content']))}장{f'(다시 올릴 것 {lost})' if lost else ''} · {before['title'][:50]}"
             if not a.apply:
                 print("  고칠 글:", line)
                 continue
