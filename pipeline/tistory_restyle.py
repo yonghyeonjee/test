@@ -7,7 +7,7 @@ tistory_restyle.py — 이미 공개된 티스토리 글에 읽기 편한 모양
 
 대상은 자동 발행기가 올린 공개 글뿐이다: 본문에 style 도 편집기 표시(data-ke)도 없는 글.
 사람이 편집기로 쓴 글은 자체 서식이 있어 건드리지 않고, 예약·비공개 글도 건드리지 않는다.
-한 번 입힌 글은 style 이 생겨 다음에 저절로 빠진다(두 번 돌려도 된다).
+한 번 입힌 글은 다음에 저절로 빠진다(두 번 돌려도 된다). 모양 규칙이 바뀌면 다시 대상이 된다.
 
 글마다 고친 뒤 다시 읽어 제목·주소·발행 시각·카테고리·태그·사진·글자를 견주고, 하나라도 다르면 거기서 멈춘다.
 사진 치환자가 짧은 꼴([##_Image|ref_##])이거나 첨부 목록에 없는 사진은 그대로 저장하면 티스토리가 지운다(2026-12-22, 186번).
@@ -129,6 +129,16 @@ def differences(before: dict, after: dict) -> list[str]:
     return bad
 
 
+def needs_work(post: dict) -> bool:
+    """맨 글이거나, 우리가 모양을 입힌 글인데 사진·대표 사진이 빠졌거나 모양이 옛것이면 고친다."""
+    c = post["content"]
+    if is_plain(c):
+        return True
+    if tp.STYLES["p"] not in c or "data-ke" in c:      # 손으로 쓴 글
+        return False
+    return bool(broken_images(post) or tp.styled(c) != c or (image_refs(c) and not post.get("thumbnail")))
+
+
 def restyle(t: tp.Tistory, post_id: str, before: dict) -> list[str]:
     fixed = IMAGE.sub(lambda m: reupload(t, m) if is_broken(m, before["files"]) else m.group(0), before["content"])
     new = tp.styled(fixed)
@@ -178,7 +188,7 @@ def main() -> int:
         for p in posts:
             before = read_post(t, p["id"])
             lost = broken_images(before)
-            if not is_plain(before["content"]) and not (lost and "data-ke" not in before["content"]):
+            if not needs_work(before):
                 continue
             seen += 1
             line = f"{p['id']}번 사진 {len(IMAGE.findall(before['content']))}장{f'(다시 올릴 것 {lost})' if lost else ''} · {before['title'][:50]}"

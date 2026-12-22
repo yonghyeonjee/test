@@ -394,10 +394,32 @@ STYLES = {
 _CAPTION = _FONT + "font-size:14px;line-height:1.6;color:#666;text-align:center;margin:10px 0 28px !important;word-break:keep-all;"
 
 
+# 칸이 넷 이상인 표: 휴대폰에서 낱말이 중간에 끊기지 않게 줄이고, 넘치면 표만 옆으로 민다
+WIDE_COLS = 4
+WIDE = {
+    "th": _FONT + "font-size:14px;line-height:1.5;color:#111;text-align:left;background:#f4f6f3;padding:10px 8px;border:1px solid #e2e5e0;word-break:keep-all;",
+    "td": _FONT + "font-size:14px;line-height:1.6;color:#222;text-align:left;vertical-align:top;padding:10px 8px;border:1px solid #e2e5e0;word-break:keep-all;",
+}
+_SCROLL = '<div style="overflow-x:auto;">'
+
+
+def wide_tables(content: str) -> str:
+    """모양을 입힌 표 가운데 칸이 많은 것만 좁은 모양으로 바꾸고 옆으로 밀 수 있게 감싼다. 두 번 불러도 같다."""
+    def sub(m: re.Match) -> str:
+        table = m.group(0)
+        row = re.search(r"<tr.*?</tr>", table, re.S)
+        if not row or len(re.findall(r"<t[hd][ >]", row.group(0))) < WIDE_COLS or f'style="{STYLES["td"]}"' not in table:
+            return table
+        for tag in WIDE:
+            table = table.replace(f'<{tag} style="{STYLES[tag]}"', f'<{tag} style="{WIDE[tag]}"')
+        return _SCROLL + table + "</div>"
+    return re.sub(r"<table\b.*?</table>", sub, content, flags=re.S)
+
+
 def styled(content: str) -> str:
     """render() 가 낸 HTML 의 맨 태그(속성 없는 것)에만 모양을 입힌다. 글자와 링크는 바꾸지 않는다."""
     s = re.sub(r"<p><em>(.*?)</em></p>", lambda m: f'<p style="{_CAPTION}">{m.group(1)}</p>', content, flags=re.S)
-    return re.sub(r"<(" + "|".join(STYLES) + r")>", lambda m: f'<{m.group(1)} style="{STYLES[m.group(1)]}">', s)
+    return wide_tables(re.sub(r"<(" + "|".join(STYLES) + r")>", lambda m: f'<{m.group(1)} style="{STYLES[m.group(1)]}">', s))
 
 
 def find_existing(t: "Tistory", title: str, slogan: str = "", pages: int = 3) -> str:
@@ -474,6 +496,9 @@ class Tistory:
         self.host = host
         self.timeout = timeout
         self.s = requests.Session()
+        # 연결조차 못 한 때만 다시 건다(서버에 닿은 요청은 되풀이하지 않아 글이 두 번 올라가지 않는다)
+        self.s.mount("https://", requests.adapters.HTTPAdapter(max_retries=requests.adapters.Retry(
+            total=None, connect=4, read=0, redirect=0, status=0, other=0, backoff_factor=3)))
         self.s.headers.update({
             "cookie": cookie,
             "origin": f"https://{host}",
@@ -483,7 +508,7 @@ class Tistory:
         })
 
     def _req(self, method: str, path: str, **kw) -> requests.Response:
-        r = self.s.request(method, f"https://{self.host}{path}", allow_redirects=False, timeout=self.timeout, **kw)
+        r = self.s.request(method, f"https://{self.host}{path}", allow_redirects=False, timeout=(15, self.timeout), **kw)
         check_response(r)
         return r
 
@@ -1058,7 +1083,7 @@ def main() -> int:
             post_id, url = t.publish(title=p["title"], content=styled(content),
                                      category=a.category or category_for(p), tags=list(p.get("keywords") or []), visibility=a.visibility,
                                      attachments=[ref for _rep, ref, _cap in uploaded], update_id=a.update,
-                                     thumbnail=thumb_ref(present, uploaded),
+                                     thumbnail=thumb_ref(present, uploaded),   # 새 글은 비어 있고, 고쳐 쓰면 대표 사진이 빠진다 — 늘 넣는다
                                      slogan=(recorded_slogan(sb, p["slug"]) if (a.update and sb is not None) else "") or (p.get("slogan", "") if p.get("standalone") else "")
                                      or (current_slogan(t, a.update) if a.update else ""),
                                      published=at or (original_published(t, a.update) if a.update else 1))   # 예약 시각, 공개 글 고쳐 쓰기는 발행일을 그대로
