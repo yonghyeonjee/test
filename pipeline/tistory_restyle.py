@@ -1,12 +1,13 @@
 """
-tistory_restyle.py — 이미 공개된 티스토리 글에 읽기 편한 모양(tistory_publish.styled)을 입힌다.
+tistory_restyle.py — 공개됐거나 공개 예약된 티스토리 글에 읽기 편한 모양(tistory_publish.styled)을 입힌다.
 
   python pipeline/tistory_restyle.py                    # 고칠 글 목록만(아무것도 안 바꾼다)
   python pipeline/tistory_restyle.py --ids 239 --apply  # 그 글만 고친다
   python pipeline/tistory_restyle.py --apply            # 고칠 글 전부
 
-대상은 자동 발행기가 올린 공개 글뿐이다: 본문에 style 도 편집기 표시(data-ke)도 없는 글.
-사람이 편집기로 쓴 글은 자체 서식이 있어 건드리지 않고, 예약·비공개 글도 건드리지 않는다.
+대상은 자동 발행기가 올린 공개·공개 예약 글뿐이다: 본문에 style 도 편집기 표시(data-ke)도 없는 글.
+사람이 편집기로 쓴 글은 자체 서식이 있어 건드리지 않고, 비공개 글도 건드리지 않는다.
+예약 글은 예약 시각을 그대로 다시 보낸다. 나갈 시각이 코앞이면 건너뛴다(나간 뒤 다시 돌리면 된다).
 한 번 입힌 글은 다음에 저절로 빠진다(두 번 돌려도 된다). 모양 규칙이 바뀌면 다시 대상이 된다.
 
 글마다 고친 뒤 다시 읽어 제목·주소·발행 시각·카테고리·태그·사진·글자를 견주고, 하나라도 다르면 거기서 멈춘다.
@@ -139,6 +140,11 @@ def needs_work(post: dict) -> bool:
     return bool(broken_images(post) or tp.styled(c) != c or (image_refs(c) and not post.get("thumbnail")))
 
 
+def too_close(post: dict, now: float) -> bool:
+    """예약 글(visibility 음수)이 곧 나가거나 이미 나갈 시각이면 참 — 저장하는 사이에 발행과 겹치지 않게 한다."""
+    return int(post["visibility"]) < 0 and int(post["published"]) - now < 300
+
+
 def restyle(t: tp.Tistory, post_id: str, before: dict) -> list[str]:
     fixed = IMAGE.sub(lambda m: reupload(t, m) if is_broken(m, before["files"]) else m.group(0), before["content"])
     new = tp.styled(fixed)
@@ -149,7 +155,7 @@ def restyle(t: tp.Tistory, post_id: str, before: dict) -> list[str]:
         json.dump({k: before.get(k) for k in ("id", *KEEP, "tags", "thumbnail", "files", "content")}, f, ensure_ascii=False)
     refs = image_refs(fixed)
     thumb = next((x for x in refs if image_key(x) == image_key(before.get("thumbnail") or "")), refs[0] if refs else "")
-    # 공개 글의 published 는 0 = 발행일 그대로. 지난 시각을 보내면 몇 초 동안 예약 글이 된다
+    # 예약 글의 published 는 예약 시각이라 그대로 보내면 예약이 유지된다. 공개 글의 published 는 0 = 발행일 그대로. 지난 시각을 보내면 몇 초 동안 예약 글이 된다
     t.publish(title=before["title"], content=new, category=int(before["category"]), tags=list(before.get("tags") or []),
               visibility="public", attachments=refs, update_id=post_id,
               slogan=before.get("slogan") or "", published=int(before["published"]), thumbnail=thumb)
@@ -181,14 +187,17 @@ def main() -> int:
     t = tp.Tistory(host, cookie)
     n = seen = 0
     try:
-        posts = [p for p in all_posts(t) if p["visibility"].upper() == "PUBLIC" and (not ids or p["id"] in ids)]
+        posts = [p for p in all_posts(t) if p["visibility"].upper() in ("PUBLIC", "RESERVED_PUBLIC") and (not ids or p["id"] in ids)]
         missing = [i for i in ids if i not in {p["id"] for p in posts}]
         if missing:
-            print(f"::warning::공개 글 목록에 없는 번호는 건너뛴다: {', '.join(missing)}")
+            print(f"::warning::공개·예약 글 목록에 없는 번호는 건너뛴다: {', '.join(missing)}")
         for p in posts:
             before = read_post(t, p["id"])
             lost = broken_images(before)
             if not needs_work(before):
+                continue
+            if too_close(before, time.time()):
+                print(f"::warning::{p['id']}번은 곧 발행될 예약 글이라 건너뛴다. 나간 뒤 다시 돌린다")
                 continue
             seen += 1
             line = f"{p['id']}번 사진 {len(IMAGE.findall(before['content']))}장{f'(다시 올릴 것 {lost})' if lost else ''} · {before['title'][:50]}"
@@ -207,7 +216,7 @@ def main() -> int:
     except tp.SessionExpired as e:
         print(f"::error::티스토리 쿠키가 만료됐다({e})", file=sys.stderr)
         return tp.EXIT_EXPIRED
-    print(f"공개 글 {len(posts)}편 중 " + (f"{n}편 고쳤다" if a.apply else f"{seen}편이 옛 모양이다(고치지 않음)"))
+    print(f"공개·예약 글 {len(posts)}편 중 " + (f"{n}편 고쳤다" if a.apply else f"{seen}편이 옛 모양이다(고치지 않음)"))
     return 0
 
 

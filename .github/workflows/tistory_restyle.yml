@@ -1,7 +1,7 @@
 name: tistory-restyle
 
-# 이미 공개된 티스토리 글(자동 발행분)에 읽기 편한 모양을 입힌다(pipeline/tistory_restyle.py).
-# 글자·주소·발행일·사진은 그대로다. 예약·비공개 글과 손으로 쓴 글은 건드리지 않는다.
+# 공개됐거나 공개 예약된 티스토리 글(자동 발행분)에 읽기 편한 모양을 입힌다(pipeline/tistory_restyle.py).
+# 글자·주소·발행일(예약 시각)·사진은 그대로다. 비공개 글과 손으로 쓴 글은 건드리지 않는다.
 on:
   workflow_dispatch:
     inputs:
