@@ -212,6 +212,16 @@ _d4 = t.digest([_S], _dt.date(2026, 10, 24))
 _h4 = t.render(_d4, "full")
 ok("1편을" not in _h4 and _h4.count("은행 지점이 심사조차 받지 않았습니다.") == 1 and _d4["title"].endswith("| 전세대출 가능 매물, 믿어도 될까"), "한 편짜리 모음 글")
 
+# 읽기 편한 모양: 맨 태그에만 입히고 글자·링크·글자 수는 그대로, 문단 간격은 스킨의 !important 를 이긴다
+_raw = t.render(POST, "full") + '<p><em>사진 설명</em></p><table><thead><tr><th>가</th></tr></thead><tbody><tr><td>나</td></tr></tbody></table>'
+_st = t.styled(_raw)
+ok(not re.search(r"<(p|h2|h3|ul|li|table|th|td|blockquote)>", _st), "모양이 빠진 태그")
+_strip = lambda h: re.sub(r"<[^>]+>", "", h)
+ok(_strip(_st) == _strip(_raw) and t.text_len(_st) == t.text_len(_raw), "글자가 바뀌었다")
+ok(re.findall(r'href="[^"]*"', _st) == re.findall(r'href="[^"]*"', _raw), "링크가 바뀌었다")
+ok("margin:0 0 20px !important" in _st and "<em>" not in _st and "&lt;1&gt;" in t.styled(out), "문단 간격·사진 설명·이스케이프")
+ok("<thead>" in _st and all('"' not in v for v in t.STYLES.values()), "thead 는 그대로, 모양 값에 큰따옴표 없음")
+
 # 공개 범위 정수
 ok(t.VISIBILITY == {"private": 0, "protected": 15, "public": 20}, "visibility 값")
 

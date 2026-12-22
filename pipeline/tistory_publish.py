@@ -375,6 +375,31 @@ def render(post: dict, mode: str = "summary", images: list[tuple[str, str | None
     return "\n".join(p for p in parts if p)
 
 
+# ── 읽기 편한 모양 ─────────────────────────────────────────
+# 스킨이 본문을 제목용 글꼴(GmarketSans) 15px 로, 표 좌우 여백을 0 으로, 문단 사이를 0(!important)으로 둔다(2026-12-22 확인).
+# 스킨은 손대지 않고 올리는 글에만 인라인으로 덮는다. render() 는 맨 HTML 을 내고, 올리기 직전에 한 번 입힌다.
+_FONT = "font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;"
+_WRAP = "word-break:keep-all;overflow-wrap:anywhere;"
+STYLES = {
+    "p": _FONT + "font-size:17px;line-height:1.85;color:#222;margin:0 0 20px !important;" + _WRAP,
+    "h2": "font-size:24px;line-height:1.45;margin:56px 0 20px;word-break:keep-all;",
+    "h3": _FONT + "font-size:19px;font-weight:700;line-height:1.5;color:#111;margin:36px 0 12px;padding:0;border:0;background:none;word-break:keep-all;",
+    "ul": _FONT + "margin:0 0 24px;padding:0 0 0 22px;",
+    "li": _FONT + "font-size:17px;line-height:1.8;color:#222;margin:0 0 12px;" + _WRAP,
+    "table": _FONT + "width:100%;border-collapse:collapse;margin:8px 0 28px;",
+    "th": _FONT + "font-size:15px;line-height:1.6;color:#111;text-align:left;background:#f4f6f3;padding:12px 14px;border:1px solid #e2e5e0;word-break:keep-all;",
+    "td": _FONT + "font-size:16px;line-height:1.7;color:#222;text-align:left;vertical-align:top;padding:12px 14px;border:1px solid #e2e5e0;" + _WRAP,
+    "blockquote": _FONT + "font-size:16px;line-height:1.8;color:#444;text-align:left;margin:0 0 28px;padding:16px 18px;border:0;border-left:4px solid #c9d3c4;background:#f7f8f6;" + _WRAP,
+}
+_CAPTION = _FONT + "font-size:14px;line-height:1.6;color:#666;text-align:center;margin:10px 0 28px !important;word-break:keep-all;"
+
+
+def styled(content: str) -> str:
+    """render() 가 낸 HTML 의 맨 태그(속성 없는 것)에만 모양을 입힌다. 글자와 링크는 바꾸지 않는다."""
+    s = re.sub(r"<p><em>(.*?)</em></p>", lambda m: f'<p style="{_CAPTION}">{m.group(1)}</p>', content, flags=re.S)
+    return re.sub(r"<(" + "|".join(STYLES) + r")>", lambda m: f'<{m.group(1)} style="{STYLES[m.group(1)]}">', s)
+
+
 def find_existing(t: "Tistory", title: str, slogan: str = "", pages: int = 3) -> str:
     """같은 글이 이미 있으면 그 번호(제목이 같거나 주소가 /entry/<slogan>). 단독 글은 발행 기록 표에 못 남으니 이걸로 중복을 막는다."""
     from urllib.parse import quote, unquote
@@ -987,7 +1012,7 @@ def main() -> int:
             if text_len(content) < MIN_CHARS:          # 짧은 글은 내지 않는다(사용자 기준 1,250자)
                 print(f"::error::{p['slug']}: 본문 {text_len(content)}자 — {MIN_CHARS}자 미만이라 올리지 않는다")
                 continue
-            post_id, url = t.publish(title=p["title"], content=content,
+            post_id, url = t.publish(title=p["title"], content=styled(content),
                                      category=a.category or category_for(p), tags=list(p.get("keywords") or []), visibility=a.visibility,
                                      attachments=[ref for _rep, ref, _cap in uploaded], update_id=a.update,
                                      slogan=(recorded_slogan(sb, p["slug"]) if (a.update and sb is not None) else "") or (p.get("slogan", "") if p.get("standalone") else "")
