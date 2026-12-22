@@ -556,7 +556,7 @@ class Tistory:
 
     def publish(self, *, title: str, content: str, category: int, tags: list[str], visibility: str,
                 attachments: list[str] | None = None, update_id: str | None = None, slogan: str = "",
-                published: int = 1) -> tuple[str, str]:
+                published: int = 1, thumbnail: str = "") -> tuple[str, str]:
         """새 글을 올린다. update_id(숫자)를 주면 그 글을 통째로 고쳐 쓴다(PUT /manage/post/{id}.json).
         slogan(문자 주소 슬러그)을 비우면 서버가 제목으로 새로 만든다 — 고쳐 쓸 때는 기존 슬러그를 줘야 주소가 `-1` 로 밀리지 않는다."""
         body = {
@@ -567,6 +567,8 @@ class Tistory:
             "cclCommercial": 0, "cclDerive": 0, "type": "post", "attachments": list(attachments or []),
             "recaptchaValue": "", "draftSequence": None, "totalWritingTimeMs": 0,
         }
+        if thumbnail:
+            body["thumbnail"] = thumbnail            # 대표 사진(본문 사진의 ref). 고쳐 쓸 때 안 보내면 빠진다
         if update_id:
             body["id"] = str(update_id)
             r = self._req("PUT", f"/manage/post/{update_id}.json", json=body)
