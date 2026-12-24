@@ -34,6 +34,8 @@ jobs:
         run: node scripts/check-og.mjs
       - name: 제휴 링크 규칙
         run: node --experimental-strip-types scripts/affiliate.test.mjs
+      - name: 주거비용 계산 (매매·전세·월세)
+        run: node --experimental-strip-types scripts/housingCost.test.mjs
       - name: 빌드 (standalone, 운영과 같게)
         env:
           STANDALONE: "1"
