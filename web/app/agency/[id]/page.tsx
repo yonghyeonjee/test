@@ -16,6 +16,7 @@ import { dot, type AlioItem } from "@/lib/alioplus";
 import { agencyEvents } from "@/lib/calEvents";
 import { SIDO_SHORT, mapLinks } from "@/lib/geo";
 import { getPublicOrgStrict, getPublicOrgs, type PublicOrg } from "@/lib/govData";
+import { googleOnly } from "@/lib/googleIndex";
 import { getJobsByOrg } from "@/lib/pubJobs";
 import { agencyRelated } from "@/lib/related";
 import { pageGraph } from "@/lib/schema";
@@ -69,6 +70,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
     keywords: [it.title, it.org ?? "", `${it.org ?? "공공기관"} ${AGENCY_KIND[kind].label}`, AGENCY_KIND[kind].listName].filter(Boolean),
     alternates: { canonical: `/agency/${params.id}` },
     ...(thin ? { robots: { index: false, follow: true } } : {}),
+    ...googleOnly(false),
   });
 }
 

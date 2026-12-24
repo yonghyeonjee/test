@@ -16,6 +16,7 @@ import RelatedLinks from "@/components/RelatedLinks";
 import { filterJobs, getAlioCounts, getJobOverview, getJobs } from "@/lib/pubJobs";
 import { jobCanonical, jobRobots, jobRouteLabel, PER_PAGE, readJobRoute, type JobRoute } from "@/lib/jobRoute";
 import { JOBS_FAQ } from "@/lib/pageFaq";
+import { googleOnly } from "@/lib/googleIndex";
 import { jobsRelated } from "@/lib/related";
 import { pageGraph } from "@/lib/schema";
 import { brandKeys, withOg } from "@/lib/seo";
@@ -69,6 +70,7 @@ export async function jobsIndexMetadata(r: JobRoute): Promise<Metadata> {
     ],
     alternates: { canonical: jobCanonical(r) },
     robots: jobRobots(r),
+    ...googleOnly(r.page <= 1),
   });
 }
 

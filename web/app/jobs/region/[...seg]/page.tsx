@@ -17,6 +17,7 @@ import RelatedLinks from "@/components/RelatedLinks";
 import { getJobsByRegion } from "@/lib/pubJobs";
 import { normSido } from "@/lib/geo";
 import { jobCanonical, jobPath, jobRobots, jobRouteLabel, peekJobRoute, readJobRoute } from "@/lib/jobRoute";
+import { googleOnly } from "@/lib/googleIndex";
 import { jobsRelated } from "@/lib/related";
 import { pageGraph } from "@/lib/schema";
 
@@ -68,6 +69,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
     keywords: [`${sido} 채용`, `${sido} 공공기관 채용`, `${sido} 공무직`, "지자체 채용공고"],
     alternates: { canonical: jobCanonical(r) },
     robots: jobRobots(r),
+    ...googleOnly(r.page <= 1),
   });
 }
 
