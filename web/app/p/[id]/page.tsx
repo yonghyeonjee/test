@@ -39,6 +39,7 @@ import {
   getRelated,
   getTopSourceIds,
   isTagCriteria,
+  KEEP_INDEXED,
   programIndexable,
   type Detail,
 } from "@/lib/db";
@@ -51,6 +52,7 @@ export const dynamicParams = true;
 import { promoContextForProgram } from "@/lib/promo";
 import { programRelated } from "@/lib/related";
 import { findPublicOrg } from "@/lib/govData";
+import { googleOnly } from "@/lib/googleIndex";
 import { SITE_URL as SITE, withOg } from "@/lib/seo";
 
 export async function generateStaticParams() {
@@ -103,6 +105,7 @@ export async function generateMetadata({
     // 마감된 사업은 색인하지 않는다(lib/db programIndexable, 2026-10-17).
     // 쪽은 그대로 열리고 링크도 따라간다. 이미 읽은 사업 한 건으로만 정하니 DB 오류로 색인이 꺼지지 않는다.
     ...(programIndexable(p) ? {} : { robots: { index: false, follow: true } }),
+    ...googleOnly(KEEP_INDEXED.has(p.source_id)),
     openGraph: { title: seoTitle(p), description: desc, type: "article" },
   });
 }

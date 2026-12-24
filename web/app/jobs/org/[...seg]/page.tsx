@@ -17,6 +17,7 @@ import { YearBars } from "@/components/TrendBars";
 import { getGuideByOrg, guidePath } from "@/lib/guides";
 import { getOrgPosts, getOrgTrend, indexWord, pctChange, titleMix, type OrgPost } from "@/lib/jobTrend";
 import { ORG_INDEX_MIN, dot, getJobsByOrg, getOrgRecentCounts, getOrgStat, getOrgStatStrict, peakMonths } from "@/lib/pubJobs";
+import { GOOGLE_ORG_MIN, googleOnly } from "@/lib/googleIndex";
 import { isAlioId } from "@/lib/jobTwins";
 import { jobCanonical, jobPath, jobRobots, jobRouteLabel, peekJobRoute, readJobRoute } from "@/lib/jobRoute";
 import { jobsRelated } from "@/lib/related";
@@ -82,6 +83,8 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
     keywords: [`${org} 채용`, `${org} 채용공고`, `${org} 공고`, "공공기관 채용"],
     alternates: { canonical: jobCanonical(r) },
     robots: thin ? { index: false, follow: true } : jobRobots(r),
+    // 최근 공고 수를 못 셌으면 끄지 않는다. 2쪽부터는 늘 끈다.
+    ...googleOnly(r.page <= 1 && (recent === null || recent >= GOOGLE_ORG_MIN)),
   });
 }
 

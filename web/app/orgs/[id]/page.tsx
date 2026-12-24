@@ -12,6 +12,7 @@ import Paras from "@/components/Paras";
 import RelatedLinks from "@/components/RelatedLinks";
 import { SIDO_SHORT, mapLinks } from "@/lib/geo";
 import { getPublicOrgStrict, getPublicOrgs, orgGroup, type PublicOrg } from "@/lib/govData";
+import { googleOnly } from "@/lib/googleIndex";
 import { STATUS_LABEL } from "@/lib/consts";
 import { dot, getJobsByOrg, type Job } from "@/lib/pubJobs";
 import { agencyRelated } from "@/lib/related";
@@ -48,6 +49,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
     description: `${o.name}의 기관유형·주무부처·설립근거·하는 일·소재지와 홈페이지. ${firstSentence(o.intro) || "잡알리오 공공기관 정보 기준."} 이 기관이 낸 채용 공고로 이어집니다.`,
     keywords: [o.name, `${bare(o.name)} 채용`, `${bare(o.name)} 주소`, `${bare(o.name)} 홈페이지`, "공공기관 정보"],
     alternates: { canonical: `/orgs/${o.id}` },
+    ...googleOnly(false),
   });
 }
 

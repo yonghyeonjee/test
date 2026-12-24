@@ -19,6 +19,7 @@ import { licenseIntro, seriesEligibility } from "@/lib/licenseText";
 import { difficulty, getExamSite, upcomingEvents } from "@/lib/examInsight";
 import { getExamRounds, gradeOfSeries, upcomingForSeries } from "@/lib/qnetExam";
 import { getLicenses, licenseApplicants, licenseIndexable, type License } from "@/lib/qnet";
+import { GOOGLE_LICENSE_MIN, googleOnly } from "@/lib/googleIndex";
 import { licenseRelated } from "@/lib/related";
 import { pageGraph } from "@/lib/schema";
 import { SITE_URL, withOg } from "@/lib/seo";
@@ -98,6 +99,8 @@ export async function generateMetadata({ params }: { params: { code: string } })
     keywords: [`${l.name}`, `${l.name} 자격증`, `${l.name} 응시자격`, `${l.name} 시험일정`, `${l.series} 자격증`],
     alternates: { canonical: `${SITE_URL}/license/${encodeURIComponent(l.code)}` },
     ...(thin ? { robots: { index: false, follow: true } } : {}),
+    // 응시자 통계를 못 읽었으면 끄지 않는다.
+    ...googleOnly(applicants === null || (applicants.get(l.code) ?? 0) >= GOOGLE_LICENSE_MIN),
   });
 }
 

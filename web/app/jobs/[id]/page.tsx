@@ -33,6 +33,7 @@ import { STAGE_TEXT, detailOf, detectRole, stageOf } from "@/lib/jobRole";
 import { josaOnly } from "@/lib/faq";
 import { employmentFromTitle, jobLocation, salaryFromPay } from "@/lib/jobSchema";
 import type { JobSummary } from "@/lib/jobSummary";
+import { googleOnly } from "@/lib/googleIndex";
 import { isAlioId } from "@/lib/jobTwins";
 import { jobsRelated } from "@/lib/related";
 import { pageGraph } from "@/lib/schema";
@@ -120,6 +121,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
     : "";
   return withOg({
     ...(noindex ? { robots: { index: false, follow: true } } : {}),
+    ...googleOnly(false),
     title: seoJobTitle(job, role, detail, stage),
     // 설명문은 공고 이름으로 시작한다 — 이름 그대로 치는 검색에도 걸리게.
     // 설명문은 공고 이름 → 요약 한 줄 → 이 사이트만 센 숫자(기관 최근 1년 공고 수·순위, 접수 기간 비교, 몰리는 달) 순.
