@@ -6,6 +6,7 @@ import GuideBanner from "@/components/GuideBanner";
 import { IllusAgency } from "@/components/Illus";
 import JsonLd from "@/components/JsonLd";
 import OrgMark from "@/components/OrgMark";
+import KeepScroll from "@/components/KeepScroll";
 import PageBanner from "@/components/PageBanner";
 import RelatedLinks from "@/components/RelatedLinks";
 import { SIDO_SHORT } from "@/lib/geo";
@@ -62,7 +63,7 @@ export default async function OrgsPage({ searchParams }: { searchParams: SP }) {
 
   return (
     <div className="pb-4">
-      <PageBanner tone="indigo"
+      <PageBanner tone="indigo" compact={active}
         eyebrow="공공기관"
         title="공공기관 342곳, 어디서 무엇을 하나"
         sub="공공기관운영법으로 지정된 공기업·준정부기관·기타공공기관입니다. 주무부처와 기관유형으로 거르고, 기관을 누르면 하는 일·소재지·채용 이력까지 봅니다."
@@ -78,7 +79,7 @@ export default async function OrgsPage({ searchParams }: { searchParams: SP }) {
         items: !active ? items.slice(0, 20).map((o) => ({ name: o.name, path: `/orgs/${o.id}` })) : undefined,
       })} />
 
-      <div className="card mt-6 p-4 sm:p-5">
+      <KeepScroll className="card mt-5 p-4 sm:p-5">
         <form action="/orgs" method="get" role="search" className="flex gap-2">
           {cur.group && <input type="hidden" name="group" value={cur.group} />}
           {cur.ministry && <input type="hidden" name="ministry" value={cur.ministry} />}
@@ -91,33 +92,33 @@ export default async function OrgsPage({ searchParams }: { searchParams: SP }) {
           <span className="mr-2 text-xs font-bold text-muted">기관유형</span>
           <span className="inline-flex flex-wrap gap-1.5 align-middle">
             {ORG_GROUPS.map((g) => (
-              <Link key={g} href={href(cur, { group: cur.group === g ? undefined : g })} className={`chip !py-1.5 !text-[13px] ${cur.group === g ? "chip-on" : ""}`}>
+              <Link key={g} scroll={false} href={href(cur, { group: cur.group === g ? undefined : g })} className={`chip !py-1.5 !text-[13px] ${cur.group === g ? "chip-on" : ""}`}>
                 {g} <span className="num ml-1 opacity-70">{byGroup.get(g) ?? 0}</span>
               </Link>
             ))}
           </span>
         </div>
-        <div className="mt-3">
-          <span className="mr-2 text-xs font-bold text-muted">소재지</span>
-          <span className="inline-flex flex-wrap gap-1.5 align-middle">
+        <details className="mt-3">
+          <summary className="cursor-pointer text-xs font-bold text-muted">소재지 {cur.sido ? `· ${SIDO_SHORT[cur.sido] ?? cur.sido}` : "고르기"}</summary>
+          <span className="mt-2 flex flex-wrap gap-1.5">
             {sidos.map((s) => (
-              <Link key={s} href={href(cur, { sido: cur.sido === s ? undefined : s })} className={`chip !py-1 !text-[12.5px] ${cur.sido === s ? "chip-on" : ""}`}>
+              <Link key={s} scroll={false} href={href(cur, { sido: cur.sido === s ? undefined : s })} className={`chip !py-1 !text-[12.5px] ${cur.sido === s ? "chip-on" : ""}`}>
                 {SIDO_SHORT[s] ?? s}
               </Link>
             ))}
           </span>
-        </div>
+        </details>
         <details className="mt-3" open={Boolean(cur.ministry)}>
           <summary className="cursor-pointer text-xs font-bold text-muted">주무부처 {cur.ministry ? `· ${cur.ministry}` : "고르기"}</summary>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {ministries.map((m) => (
-              <Link key={m} href={href(cur, { ministry: cur.ministry === m ? undefined : m })} className={`chip !py-1 !text-[12.5px] ${cur.ministry === m ? "chip-on" : ""}`}>{m}</Link>
+              <Link key={m} scroll={false} href={href(cur, { ministry: cur.ministry === m ? undefined : m })} className={`chip !py-1 !text-[12.5px] ${cur.ministry === m ? "chip-on" : ""}`}>{m}</Link>
             ))}
           </div>
         </details>
-      </div>
+      </KeepScroll>
 
-      <div className="mb-3 mt-8 flex items-baseline justify-between">
+      <div className="mb-3 mt-5 flex items-baseline justify-between">
         <h2 className="text-[1.0625rem] font-bold">{active ? "조건에 맞는 기관" : "전체"}</h2>
         <span className="num text-sm text-muted">{items.length}곳</span>
       </div>

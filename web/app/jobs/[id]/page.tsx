@@ -553,6 +553,7 @@ export default async function JobDetail({ params }: P) {
           href={job.url ?? "https://www.gojobs.go.kr"}
           target="_blank"
           rel="noopener noreferrer"
+          data-apply="원문 보기"
           className="btn btn-primary px-5 py-2.5"
         >
           {job.url ? `원문 공고 보기(${sourceName(job.id)})` : "나라일터에서 찾아보기"}

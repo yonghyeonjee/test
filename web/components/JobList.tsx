@@ -154,8 +154,8 @@ export default function JobList({ board, route }: { board: JobBoard; route: JobR
   return (
     // 조건을 바꿔도 보던 자리를 지킨다(2026-11-16): 폼은 KeepScroll 이 쪽을 새로 열지 않고 보내고, 조건·정렬·칸 링크는 scroll={false}.
     // 전에는 검색하거나 조건을 하나 바꿀 때마다 화면이 맨 위로 튀었다. 쪽 넘기기만 원래대로 위로 간다.
-    <KeepScroll id="list" className="mt-6 scroll-mt-24">
-      <RecentStrip kind="job" className="mb-6" />
+    <KeepScroll id="list" className="mt-5 scroll-mt-24">
+      {!filtered && cur === 1 && <RecentStrip kind="job" className="mb-5" />}
       {/* 검색 조건 영역(2026-11-15): 검색어 · 거르기(접수 상태·구분·지역) · 걸린 조건 · 연관어 켜기/끄기를 한 칸에 모은다.
           전에는 검색창·칩·지역·조건 줄이 따로 흩어져 있어 "지금 무엇으로 찾고 있나"가 한눈에 안 보였다. */}
       <section aria-labelledby="jobs-cond" className="card p-4 sm:p-5">
@@ -284,7 +284,7 @@ export default function JobList({ board, route }: { board: JobBoard; route: JobR
 
       {/* 목록 머리: 건수 · 접수 중만(스위치) · 정렬(두 칸). 보는 방식을 바꾸는 것이라 목록 바로 위에 둔다.
           둘 다 같은 목록을 달리 보여 주는 것이라 색인하지 않는 주소로 간다(jobRobots) — nofollow. */}
-      <div className="mb-3 mt-8">
+      <div className="mb-3 mt-5">
         {/* 채용 공고 / 합격자·일정 공고 두 칸(2026-11-16). 나라일터는 "서류전형 합격자 및 면접 일정 공고"도 같은 칸에 올려
             목록의 열에 하나 남짓이 지원할 수 없는 공고였다. 이미 지원한 사람은 오른쪽 칸에서 본다. 오른쪽은 색인하지 않는 쪽이라 nofollow. */}
         <nav aria-label="공고 종류" className="flex border-b border-line text-[14.5px] font-bold">
@@ -322,8 +322,9 @@ export default function JobList({ board, route }: { board: JobBoard; route: JobR
       </div>
 
       {/* 진행 중인 채용(2026-11-16). 합격자·일정 공고를 다른 칸으로 빼자, 법무부처럼 지금 채용이 한창인 기관이
-          마지막 채용 공고가 지난 것이라 "아무것도 안 뽑는 곳"처럼 보였다. 그 소식 가운데 아직 끝나지 않은 것을 1쪽 맨 위에 짧게 올린다. */}
-      {!route.kind && cur === 1 && active.length > 0 && (
+          마지막 채용 공고가 지난 것이라 "아무것도 안 뽑는 곳"처럼 보였다. 그 소식 가운데 아직 끝나지 않은 것을 1쪽 맨 위에 짧게 올린다.
+          2026-12-24 접수 중인 공고가 있으면 두지 않는다(기관 쪽은 그대로) — 휴대폰에서 지원할 공고를 반 화면 밀어냈다. 위 "합격자·일정 공고" 칸에 다 있다. */}
+      {!route.kind && cur === 1 && active.length > 0 && (route.org || !list.length || list[0].status === "closed") && (
         <section aria-labelledby="jobs-active" className="mb-3 rounded-card bg-brandSoft/60 p-3.5 ring-1 ring-inset ring-brand/15 sm:p-4">
           <div className="flex items-baseline justify-between gap-2">
             <h3 id="jobs-active" className="text-[14px] font-bold text-ink">진행 중인 채용 <span className="num text-brand">{active.length}</span></h3>
@@ -359,7 +360,7 @@ export default function JobList({ board, route }: { board: JobBoard; route: JobR
           </Link>
         </div>
       ) : (
-        <ul className="grid gap-2 sm:gap-3">
+        <ul data-trail className="grid gap-2 sm:gap-3">
           {shown.map((j, i) => {
             const dd = dday(j, today);
             const isNew = Boolean(j.reg) && dayNo(today) - dayNo(j.reg!) <= 2 && j.status !== "closed";
