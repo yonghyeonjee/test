@@ -104,7 +104,7 @@ export default async function JobsIndexPage({ prefix = [], seg = [] }: { prefix?
         art={<IllusJobs />}
       >
         {board.ok && (
-          <div className="mt-7 grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="mt-7 grid grid-cols-3 gap-2 max-sm:hidden sm:gap-3">
             {[
               { n: open, label: "접수 중" },
               { n: overview ? overview.total + (alio?.total ?? 0) : board.jobs.length, label: "모아 둔 공고" },

@@ -84,29 +84,12 @@ export default async function JobsByRegion({ params }: P) {
 
   return (
     <div className="pb-4">
-      <PageBanner tone="blue"
+      <PageBanner tone="blue" compact
         eyebrow={`채용 · ${sido}`}
         title={`${sido}에서 뽑는 자리`}
         sub={`${sido}에 있는 공공기관과 지자체가 낸 채용 공고입니다. 접수 중인 것이 앞에 옵니다.`}
         art={<IllusJobs />}
-      >
-        {board.ok && (
-          <p className="num mt-4 text-sm text-muted">
-            최근 {board.total.toLocaleString()}건 · 접수 중 {openN.toLocaleString()}건
-            {f.soon > 0 && <> · 이번 주 마감 {f.soon}건</>}
-            {f.fresh > 0 && <> · 7일 안 새 공고 {f.fresh}건</>}
-          </p>
-        )}
-        {/* 이 지역만의 지금 사실. 목록을 그대로 실은 사이트에는 없는 문장이라 쪽 앞머리에 둔다(2026-10-30). */}
-        {board.ok && f.topOrgs.length > 0 && (
-          <p className="mt-2 max-w-[40rem] text-[14px] leading-relaxed text-ink2">
-            지금 {sido}에서 가장 많이 뽑는 곳은 {f.topOrgs.map(([o, n], i) => (
-              <span key={o}>{i > 0 && ", "}<Link href={`/jobs/org/${encodeURIComponent(o)}`} className="font-semibold underline-offset-2 hover:underline">{o}</Link> {n}건</span>
-            ))}입니다.
-            {f.topHire && <> 고용 형태는 {josa(f.topHire[0], "이가")} {f.topHire[1]}건으로 가장 많습니다.</>}
-          </p>
-        )}
-      </PageBanner>
+      />
 
       <JsonLd
         data={pageGraph({
@@ -120,15 +103,32 @@ export default async function JobsByRegion({ params }: P) {
           ],
         })}
       />
-      <nav aria-label="위치" className="mt-6 text-[13px] text-muted">
+      <nav aria-label="위치" className="mt-3 text-[13px] text-muted">
         <Link href="/jobs" className="hover:text-brand">채용</Link>
         {" · "}
         <Link href="/jobs/region" className="hover:text-brand">지역별</Link>
         {" · "}
         <span className="text-ink2">{sido}</span>
+        {board.ok && (
+          <p className="num mt-1">
+            최근 {board.total.toLocaleString()}건 · 접수 중 {openN.toLocaleString()}건
+            {f.soon > 0 && <> · 이번 주 마감 {f.soon}건</>}
+            {f.fresh > 0 && <> · 7일 안 새 공고 {f.fresh}건</>}
+          </p>
+        )}
       </nav>
 
       <JobList board={board} route={route} />
+      {/* 이 지역만의 지금 사실. 목록을 그대로 실은 사이트에는 없는 문장이라 둔다(2026-10-30).
+          2026-12-24 앞머리에서 목록 아래로 옮겼다 — 휴대폰에서 첫 공고가 한 화면 반 아래(1,254px)에 있었다. */}
+      {board.ok && f.topOrgs.length > 0 && (
+        <p className="mt-8 max-w-[40rem] text-[14px] leading-relaxed text-ink2">
+          지금 {sido}에서 가장 많이 뽑는 곳은 {f.topOrgs.map(([o, n], i) => (
+            <span key={o}>{i > 0 && ", "}<Link href={`/jobs/org/${encodeURIComponent(o)}`} className="font-semibold underline-offset-2 hover:underline">{o}</Link> {n}건</span>
+          ))}입니다.
+          {f.topHire && <> 고용 형태는 {josa(f.topHire[0], "이가")} {f.topHire[1]}건으로 가장 많습니다.</>}
+        </p>
+      )}
       {route.page === 1 && !route.hire && <JobsPulse jobs={board.jobs} scope={sido} />}
 
       <AdSlot name="page_bottom" />
