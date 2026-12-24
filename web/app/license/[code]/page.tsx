@@ -193,7 +193,7 @@ export default async function LicensePage({ params }: { params: { code: string }
       </p>
 
       <div className="mt-8 flex flex-wrap gap-2">
-        <a href={`https://www.q-net.or.kr/crf005.do?id=crf00505&jmCd=${encodeURIComponent(l.code)}`} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+        <a href={`https://www.q-net.or.kr/crf005.do?id=crf00505&jmCd=${encodeURIComponent(l.code)}`} target="_blank" rel="noopener noreferrer" data-apply="큐넷 일정" className="btn btn-primary">
           큐넷에서 시험 일정 보기
         </a>
         <Link href={`/jobs/q/${encodeURIComponent(l.field)}`} className="btn btn-ghost">이 분야 공공기관 채용</Link>

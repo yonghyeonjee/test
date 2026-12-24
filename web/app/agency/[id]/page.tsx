@@ -294,9 +294,9 @@ export default async function AgencyItemPage({ params }: P) {
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {it.url ? (
-            <a href={cleanUrl(it.url)} target="_blank" rel="noopener noreferrer" className="btn btn-primary px-5 py-2.5 text-[14px]">{outLabel} ↗</a>
+            <a href={cleanUrl(it.url)} data-apply="원문·신청" target="_blank" rel="noopener noreferrer" className="btn btn-primary px-5 py-2.5 text-[14px]">{outLabel} ↗</a>
           ) : org?.homepage ? (
-            <a href={org.homepage} target="_blank" rel="noopener noreferrer" className="btn btn-primary px-5 py-2.5 text-[14px]">{it.org} 홈페이지 ↗</a>
+            <a href={org.homepage} data-apply="기관 홈페이지" target="_blank" rel="noopener noreferrer" className="btn btn-primary px-5 py-2.5 text-[14px]">{it.org} 홈페이지 ↗</a>
           ) : (
             <a href={`https://search.naver.com/search.naver?query=${searchQ}`} target="_blank" rel="noopener noreferrer nofollow" className="btn btn-primary px-5 py-2.5 text-[14px]">기관 안내 검색해 보기 ↗</a>
           )}

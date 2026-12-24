@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { expandTerms } from "@/lib/thesaurus";
 
 export type FinderItem = { code: string; name: string; series: string; field: string };
@@ -23,6 +23,23 @@ export default function LicenseFinder({
 }: { items: FinderItem[]; placeholder?: string; emptyNote?: string; initial?: string }) {
   // 채용 공고에서 "관련 자격증"을 누르면 검색어가 채워진 채로 온다.
   const [q, setQ] = useState(initial);
+  // 적은 말을 주소에 남긴다(2026-12-24). 종목을 보고 돌아오면 찾던 말이 사라져 다시 적어야 했다.
+  // 쪽을 새로 부르지 않게 주소만 바꾼다. 뒤로 왔을 때는 주소의 말로 채운다.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      const had = new URLSearchParams(window.location.search).get("q");
+      if (had && !initial) setQ(had);
+      return;
+    }
+    const t = setTimeout(() => {
+      const u = new URL(window.location.href);
+      if (q.trim()) u.searchParams.set("q", q.trim()); else u.searchParams.delete("q");
+      if (u.href !== window.location.href) window.history.replaceState(null, "", u.pathname + u.search);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q, initial]);
   const key = q.trim().replace(/\s+/g, "").toLowerCase();
 
   const hits = useMemo(() => {

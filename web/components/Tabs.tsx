@@ -5,11 +5,14 @@ export default function Tabs({
   active,
   counts,
   compact = false,
+  tight = false,
 }: {
   active: "welfare" | "business";
   counts: { welfare: number; business: number };
   /** 카드 안에 넣을 때. 위아래 여백을 줄인다. */
   compact?: boolean;
+  /** 결과 화면. 결과가 위로 오게 여백을 줄인다. */
+  tight?: boolean;
 }) {
   const items = [
     { key: "welfare", label: "개인 복지", href: "/", n: counts.welfare },
@@ -23,7 +26,7 @@ export default function Tabs({
 
   // 두 갈래를 고르는 마디 단추(세그먼트). 고른 쪽은 흰 칸이 떠오른다.
   return (
-    <nav aria-label="갈래" className={`flex gap-1 rounded-[14px] bg-ground p-1 ${compact ? "mb-5" : "mb-8 mt-5"}`}>
+    <nav aria-label="갈래" className={`flex gap-1 rounded-[14px] bg-ground p-1 ${compact ? "mb-5" : tight ? "mb-3 mt-4" : "mb-8 mt-5"}`}>
       {items.map((it) => {
         const on = it.key === active;
         return (

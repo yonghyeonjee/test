@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import { queryOf, withQuery } from "@/lib/carryQuery";
 import { yfsPhase } from "@/lib/hotShared";
 import BigText from "./BigText";
+import DetailTrail from "./DetailTrail";
 import { HeaderFx } from "./Motion";
 import { BrandMark } from "./Illus";
 import PortalIcon from "./PortalIcon";
@@ -40,7 +41,10 @@ export function SiteHeader({ index = {} }: { index?: Record<string, { sido: stri
   const path = usePathname();
   const [sheet, setSheet] = useState(false);
   // 지금 화면의 검색어. 주 메뉴 링크와 머리말 검색창이 이어받는다(lib/carryQuery).
-  const [q, setQ] = useState("");
+  const [urlQ, setQ] = useState("");
+  // 상세 쪽 주소에는 검색어가 없다. 찾던 목록의 말을 이어받는다(2026-12-24, lib/trail).
+  const [trailQ, setTrailQ] = useState("");
+  const q = urlQ || trailQ;
   useEffect(() => { setSheet(false); }, [path]);
   useEffect(() => {
     if (!sheet) return;
@@ -109,6 +113,7 @@ export function SiteHeader({ index = {} }: { index?: Record<string, { sido: stri
             ))}
           </nav>
         </div>
+        <DetailTrail onQ={setTrailQ} />
       </header>
       {sheet && <MenuSheet q={q} onClose={() => setSheet(false)} />}
 

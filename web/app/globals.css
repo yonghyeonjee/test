@@ -904,7 +904,13 @@ a, button { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 639.98px) {
   [data-site-header] { transition: transform .28s cubic-bezier(.2,.7,.2,1), box-shadow .2s; }
   [data-site-header].tuck { transform: translateY(-100%); }
+  /* 상세 쪽: 숨을 때도 맨 아래 이동 줄(components/DetailTrail)은 남긴다. */
+  [data-site-header].tuck:has(.trail-bar) { transform: translateY(calc(-100% + 2.8rem)); }
 }
+/* 목록으로 돌아왔을 때 방금 보던 항목(lib/trail). */
+.trail-flash { outline: 2px solid rgb(var(--c-brand)); outline-offset: 2px; border-radius: 16px; }
+/* 이미 열어 본 항목은 제목을 흐리게 — 목록에서 어디까지 봤는지 보인다. */
+main li h3 a:visited, main a.card-link:visited h3, main a.card-link:visited > b { color: rgb(var(--c-muted)); }
 
 /* 사용법 판 */
 .tour-back { background: rgba(10,16,32,.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); animation: tourFade .25s ease both; }
@@ -918,7 +924,7 @@ a, button { -webkit-tap-highlight-color: transparent; }
 @keyframes caret { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .tour-back, .tour-sheet, .tour-step, .tour-ic, .tour-caret { animation: none; }
-  [data-site-header].tuck { transform: none; }
+  [data-site-header].tuck, [data-site-header].tuck:has(.trail-bar) { transform: none; }
   .way:active, .card-link:active, .tile:active, .pick:active, .row-press:active { transform: none; }
 }
 

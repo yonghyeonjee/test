@@ -31,7 +31,7 @@ export default function RegionNarrow({ q, base }: { q: string; base: string }) {
   return (
     <nav aria-label="사는 곳으로 좁히기" className="mt-3 border-t border-line pt-3">
       <p className="text-[13.5px] font-bold text-ink2">
-        사는 곳으로 좁히기 <span className="ml-1 font-normal text-muted">지원금은 사는 지역에 따라 받을 수 있는 것이 다릅니다</span>
+        사는 곳으로 좁히기 <span className="ml-1 font-normal text-muted max-sm:hidden">지원금은 사는 지역에 따라 받을 수 있는 것이 다릅니다</span>
       </p>
       <ul className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {mine && (

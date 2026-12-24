@@ -19,6 +19,7 @@ export default function ApplyLink({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
+      data-apply="원문·신청"
       onClick={() =>
         track("apply_click", { source, program: title, region })
       }

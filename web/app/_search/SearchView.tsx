@@ -32,6 +32,15 @@ function Head({ title, n, href, hint }: { title: string; n: number; href: string
   );
 }
 
+/** 갈래 끝의 "모두 보기"(2026-12-24). 다섯 건을 다 읽은 자리에서 바로 이어 보게. 전에는 제목 옆 작은 글씨뿐이었다. */
+function More({ href, n, what }: { href: string; n: number; what: string }) {
+  return (
+    <Link href={href} className="btn btn-ghost mt-3 w-full py-3 text-[14px]">
+      {what} <span className="num mx-1 text-brand">{n.toLocaleString("ko-KR")}건</span> 모두 보기 ›
+    </Link>
+  );
+}
+
 function JobRow({ j }: { j: JobHit }) {
   return (
     <Link href={`/jobs/${encodeURIComponent(j.id)}`} className="card card-link block px-4 py-3">
@@ -110,6 +119,7 @@ export default function SearchView({
       <div className="grid gap-3">
         {r.welfare.items.map((p) => <ProgramEntry key={p.id} p={p} myAge={r.parsed.age} compact />)}
       </div>
+      {r.welfare.total > r.welfare.items.length && <More href={r.welfare.href} n={r.welfare.total} what="복지" />}
     </section>
   );
   const business = r.business.total > 0 && (
@@ -118,6 +128,7 @@ export default function SearchView({
       <div className="grid gap-3">
         {r.business.items.map((p) => <ProgramEntry key={p.id} p={p} compact />)}
       </div>
+      {r.business.total > r.business.items.length && <More href={r.business.href} n={r.business.total} what="기업 지원" />}
     </section>
   );
   const jobs = !biz && (r.jobs.total > 0 || r.jobs.items.length > 0) && (
@@ -132,6 +143,7 @@ export default function SearchView({
       <div className="grid gap-2">
         {r.jobs.items.map((j) => <JobRow key={j.id} j={j} />)}
       </div>
+      {r.jobs.total > r.jobs.items.length && <More href={r.jobs.href} n={r.jobs.total} what="채용 공고" />}
     </section>
   );
   const guides = r.guides.length > 0 && (
@@ -161,6 +173,7 @@ export default function SearchView({
           </li>
         ))}
       </ul>
+      {r.licenses.total > r.licenses.items.length && <More href={r.licenses.href} n={r.licenses.total} what="자격증" />}
     </section>
   );
   const agency = r.agency.total > 0 && (
@@ -175,6 +188,7 @@ export default function SearchView({
           </li>
         ))}
       </ul>
+      {r.agency.total > r.agency.items.length && <More href={r.agency.href} n={r.agency.total} what="공공기관 사업" />}
     </section>
   );
 
@@ -190,7 +204,7 @@ export default function SearchView({
       <section className="pt-5 sm:pt-8">
         <p className="eyebrow">{eyebrow}</p>
         <h1 className="display mt-1.5 text-[1.45rem] leading-tight sm:text-[1.7rem]">{title}</h1>
-        <p className="mt-1.5 text-[13.5px] text-muted">{sub}</p>
+        {!q && <p className="mt-1.5 text-[13.5px] text-muted">{sub}</p>}
         <div className="mt-4 max-w-[46rem]">
           <PortalSearch index={idx} initial={q} scope={scope} hot={q ? [] : hot}
                         placeholder={placeholder} placeholderNarrow={placeholderNarrow} />
@@ -202,7 +216,7 @@ export default function SearchView({
       {q ? (
         <>
           {/* 갈래 탭(네이버 결과 쪽의 통합·이미지·뉴스 줄 자리). 누르면 그 갈래로 내려간다. */}
-          <nav aria-label="갈래" className="-mx-5 mt-5 flex overflow-x-auto border-b border-line px-5 text-[14.5px]
+          <nav aria-label="갈래" className="-mx-5 mt-3 flex overflow-x-auto border-b border-line px-5 text-[14.5px]
                                           [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
             <span aria-current="page" className="relative shrink-0 px-3 py-2.5 font-extrabold text-ink
                                                  after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t after:bg-brand">
@@ -221,16 +235,15 @@ export default function SearchView({
             )}
           </nav>
 
-          <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+          <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
             <div className="min-w-0">
               {/* 검색 조건 영역(2026-11-15): 무엇으로 찾았는지 · 연관어 켜기/끄기 · 지역으로 좁히기 · 갈래별 상세 검색을 한 칸에.
-                  채용 목록(components/JobList)과 같은 틀이다. */}
-              <section aria-labelledby="search-cond" className="card p-4 sm:p-5">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <h2 id="search-cond" className="text-[15px] font-bold">검색 조건</h2>
-                  <p className="text-[13px] text-muted">모두 <b className="num text-ink2">{grand.toLocaleString("ko-KR")}건</b></p>
-                </div>
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[13px]">
+                  채용 목록(components/JobList)과 같은 틀이다.
+                  2026-12-24 휴대폰에서 첫 결과가 두 화면 아래(1,520px)에 있었다. 결과 앞에는 알아들은 조건과 지역만 두고,
+                  갈래별 조건·연관 검색어는 결과 뒤로 보냈다. 전체 건수는 바로 위 "통합" 탭에 있다. */}
+              <section aria-labelledby="search-cond" className="card p-3.5 sm:p-5">
+                <h2 id="search-cond" className="sr-only">검색 조건</h2>
+                <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
                   {conds.map((c) => (
                     <span key={c} className="rounded-pill bg-brandSoft px-2.5 py-1 font-semibold text-brand">{c}</span>
                   ))}
@@ -270,20 +283,7 @@ export default function SearchView({
                 )}
                 {/* 지역을 적지 않고 찾았으면 사는 곳으로 좁히는 단추(2026-11-15). */}
                 {!r.parsed.sido && grand > 0 && <RegionNarrow q={q} base={base} />}
-                <div className="mt-3 border-t border-line pt-3">
-                  <p className="mb-1.5 text-[12.5px] font-semibold text-muted">갈래별로 조건 더 걸기</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {detail.map(([label, href]) => <Link key={label} href={href} className="chip !py-1 !text-[13px]">{label}</Link>)}
-                  </div>
-                </div>
               </section>
-
-              {/* 휴대폰: 연관 검색어를 결과 위에 한 줄로. 넓은 화면은 오른쪽 기둥에. */}
-              {r.related.length > 0 && (
-                <div className="mt-4 rounded-card border border-line bg-surface px-4 py-3 lg:hidden">
-                  <Related terms={r.related} base={base} />
-                </div>
-              )}
 
               {r.failed.length > 0 && (
                 <p className="mt-4 rounded-card bg-brandSoft px-4 py-3 text-sm text-brand">
@@ -318,6 +318,17 @@ export default function SearchView({
 
               {/* 갈래 순서는 찾는 말에 맞춰(lib/search orderSections). "경비" 면 채용이 먼저. */}
               {biz ? (<>{business}{agency}{guides}</>) : r.order.map((k) => <Fragment key={k}>{({ welfare, business, jobs, guides, licenses, agency })[k]}</Fragment>)}
+
+              <section aria-label="더 찾아보기" className="mt-10 space-y-4 rounded-card border border-line bg-surface px-4 py-4">
+                <div>
+                  <p className="mb-1.5 text-[12.5px] font-semibold text-muted">갈래별로 조건 더 걸기</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {detail.map(([label, href]) => <Link key={label} href={href} className="chip !py-1 !text-[13px]">{label}</Link>)}
+                  </div>
+                </div>
+                {/* 넓은 화면은 오른쪽 기둥에 있다. */}
+                {r.related.length > 0 && <div className="lg:hidden"><Related terms={r.related} base={base} /></div>}
+              </section>
 
             </div>
 

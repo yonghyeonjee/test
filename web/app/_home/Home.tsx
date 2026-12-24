@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { isBot } from "@/lib/bot";
 import { josaOnly } from "@/lib/faq";
 import { getHotSlides } from "@/lib/hotBanner";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import AlertBox from "@/components/AlertBox";
 import BizSearchBox from "@/components/BizSearchBox";
 import BusinessSentence from "@/components/BusinessSentence";
@@ -135,6 +135,24 @@ function homeLd(path: string, name: string, description: string, ...panels: Prog
   return <JsonLd data={pageGraph({ path, name, description, items })} />;
 }
 
+/**
+ * 결과 화면의 조건 칸(2026-12-24). 고른 조건을 한 줄로 접어 두고, 누르면 펼쳐 바꾼다. 펼쳐 둔 것은 조건을 바꿔도 그대로다.
+ * 전에는 조건판이 다 펼쳐져 있어 휴대폰에서 첫 결과가 1,200~1,800px 아래에 있었다. 결과가 없으면 바로 바꾸게 펼친다.
+ */
+function CondFold({ terms, open, children }: { terms: string[]; open: boolean; children: React.ReactNode }) {
+  return (
+    <details open={open} className="card group">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <span className="flex min-w-0 flex-1 flex-wrap gap-1.5 text-[13px]">
+          {terms.map((t) => <span key={t} className="rounded-pill bg-brandSoft px-2.5 py-1 font-semibold text-brand">{t}</span>)}
+        </span>
+        <span className="shrink-0 text-[13.5px] font-bold text-ink2"><span className="group-open:hidden">조건 바꾸기 ▾</span><span className="hidden group-open:inline">접기 ▴</span></span>
+      </summary>
+      <div className="border-t border-line p-4 sm:p-5">{children}</div>
+    </details>
+  );
+}
+
 /** 많이 찾는 말 상자의 기준 문구. */
 const hotSub = (h: HotTerms) => (h.from === "log" ? `지난 ${h.days}일` : "자주 찾는 말");
 
@@ -144,15 +162,11 @@ function Results({ results, total, label, myAge, terms, q }: {
   // 목록은 60건까지만 받는다. 전체 건수를 따로 세어 왔으면 그 수를, 못 세어
   // 왔으면 "60건+" 로 적는다.
   const n = total ?? results.length;
+  // 조건 저장 칸은 세 건을 훑은 다음에 둔다(2026-12-24). 결과보다 먼저 있어 반 화면을 차지했다.
+  const saveAt = Math.min(3, results.length) - 1;
   return (
-    <section className="mt-8">
-      {results.length > 0 && (
-        <Suspense fallback={null}>
-          <SaveBar label={terms} />
-        </Suspense>
-      )}
-
-      <div className="mb-3 mt-8 flex items-baseline justify-between">
+    <section className="mt-5">
+      <div className="mb-3 flex items-baseline justify-between">
         <h1 className="text-[1.0625rem] font-bold">{label}</h1>
         <span className="num text-sm text-muted">
           {n.toLocaleString("ko-KR")}건{total === undefined && results.length >= 60 && "+"}
@@ -175,8 +189,13 @@ function Results({ results, total, label, myAge, terms, q }: {
           <Link href="/" className="btn btn-ghost mt-5">처음부터 다시</Link>
         </div>
       ) : (
-        <div className="grid gap-3">
-          {results.map((p) => <ProgramEntry key={p.id} p={p} myAge={myAge} />)}
+        <div data-trail className="grid gap-3">
+          {results.map((p, i) => (
+            <Fragment key={p.id}>
+              <ProgramEntry p={p} myAge={myAge} />
+              {i === saveAt && <Suspense fallback={null}><SaveBar label={terms} /></Suspense>}
+            </Fragment>
+          ))}
         </div>
       )}
 
@@ -222,22 +241,24 @@ export default async function Home({ searchParams, forceTab, ld = false }: { sea
                   n: results.length, entry: via });
 
     if (asked) {
+      const terms = [sido, bizTarget, yearsRaw ? `${yearsRaw}년차` : "", ...bizField, ...industry, q && `‘${q}’`].filter(Boolean) as string[];
       return (
         <>
-          <Tabs active="business" counts={coverage} />
-          <Suspense fallback={<div className="h-56" />}>
-            <Finder
-              pick={<><BusinessSentence sidos={sidos} /><KeywordBar suggest={SUGGEST_BUSINESS} tab="business" /></>}
-              search={<BizSearchBox />}
-            />
-          </Suspense>
+          <Tabs active="business" counts={coverage} tight />
+          <CondFold terms={terms} open={results.length === 0}>
+            <Suspense fallback={<div className="h-56" />}>
+              <Finder
+                pick={<><BusinessSentence sidos={sidos} /><KeywordBar suggest={SUGGEST_BUSINESS} tab="business" /></>}
+                search={<BizSearchBox />}
+              />
+            </Suspense>
+          </CondFold>
           <Results
             results={results}
             total={count}
             label="신청할 수 있는 지원사업"
             q={q}
-            terms={[sido, bizTarget, yearsRaw ? `${yearsRaw}년차` : "", ...bizField, q && `‘${q}’`]
-              .filter(Boolean) as string[]}
+            terms={terms}
           />
           <PromoBanner placement="business-results" context="business" />
         </>
@@ -314,9 +335,10 @@ export default async function Home({ searchParams, forceTab, ld = false }: { sea
                 household, n: results.length, entry: via });
 
   if (asked) {
+    const terms = [sigungu || sido, age ? `${age}세` : "", employment, ...household, q && `‘${q}’`].filter(Boolean) as string[];
     return (
       <>
-        <Tabs active="welfare" counts={coverage} />
+        <Tabs active="welfare" counts={coverage} tight />
         {/* 사람이 직접 고른 조건만 기억한다. 글이나 정책 전체에서 "서울에서 찾기" 같은
             링크로 들어온 조건은 그 사람의 것이 아니다. */}
         {(sido || age) && (via === "form" || via === "last") && (
@@ -325,6 +347,7 @@ export default async function Home({ searchParams, forceTab, ld = false }: { sea
         {settings.notice && (
           <p className="mb-6 rounded-card bg-brandSoft px-4 py-3 text-sm text-brand">{settings.notice}</p>
         )}
+        <CondFold terms={terms} open={results.length === 0}>
         <Suspense fallback={<div className="h-56" />}>
           {/* 결과 화면에서는 자동 초점을 주지 않는다. 초점이 가면 브라우저가
               검색칸을 화면에 맞추느라 쪽을 내려 버려, 조건을 고르자마자
@@ -334,14 +357,14 @@ export default async function Home({ searchParams, forceTab, ld = false }: { sea
             search={<SearchBox index={sggIndex} />}
           />
         </Suspense>
+        </CondFold>
         <Results
           results={results}
           total={count}
           label="해당될 수 있는 사업"
           myAge={age}
           q={q}
-          terms={[sigungu || sido, age ? `${age}세` : "", employment, ...household, q && `‘${q}’`]
-            .filter(Boolean) as string[]}
+          terms={terms}
         />
         <AdSlot name="results_bottom" />
         <PromoBanner

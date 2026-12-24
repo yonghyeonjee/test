@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { dot, type AlioItem } from "@/lib/alioplus";
 import CalendarAdd from "./CalendarAdd";
+import KeepScroll from "./KeepScroll";
 import { agencyEvents } from "@/lib/calEvents";
 import { agencyHref, type AgencyKind } from "@/lib/agencyStore";
 
@@ -42,11 +43,12 @@ export default function AgencyList({
   page?: number;
 }) {
   const active = Object.values(current).some(Boolean);
+  const picked = facets.map((f) => f.options.find((o) => o.code === current[f.name])?.label).filter(Boolean);
   const pages = Math.max(1, Math.ceil(items.length / PER_PAGE));
   const cur = Math.min(Math.max(1, Math.floor(page) || 1), pages);
   const shown = items.slice((cur - 1) * PER_PAGE, cur * PER_PAGE);
   return (
-    <div className="mt-6">
+    <KeepScroll className="mt-5">
       {qName && (
         <form action={base} method="get" className="flex gap-2">
           {Object.entries(current)
@@ -59,6 +61,14 @@ export default function AgencyList({
         </form>
       )}
 
+      {/* 조건은 접어 둔다(2026-12-24). 휴대폰에서 칩 서른 개가 목록을 한 화면 밀어냈다. 펼쳐 둔 채로 여러 개를 고를 수 있다. */}
+      {facets.length > 0 && <details className="card group mt-3">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-[14px] font-bold [&::-webkit-details-marker]:hidden">
+        <span className="shrink-0">조건으로 거르기</span>
+        <span className="min-w-0 flex-1 truncate text-[13px] text-brand">{picked.length ? picked.join(" · ") : <span className="font-normal text-muted">{facets.map((f) => f.label).join(" · ")}</span>}</span>
+        <span aria-hidden className="text-muted group-open:rotate-180">▾</span>
+      </summary>
+      <div className="border-t border-line px-4 pb-4">
       {facets.map((f) => (
         <div key={f.name} className="mt-4">
           <span className="mr-2 text-xs font-bold text-muted">{f.label}</span>
@@ -66,7 +76,7 @@ export default function AgencyList({
             {f.options.map((o) => {
               const on = current[f.name] === o.code;
               return (
-                <Link key={o.code}
+                <Link key={o.code} scroll={false}
                       href={href(base, current, { [f.name]: on ? undefined : o.code })}
                       className={`chip !py-1.5 !text-[13px] ${on ? "chip-on" : ""}`}>
                   {o.label}
@@ -76,6 +86,8 @@ export default function AgencyList({
           </span>
         </div>
       ))}
+      </div>
+      </details>}
 
       {!ok ? (
         <div className="card mt-6 p-8 text-center">
@@ -99,7 +111,7 @@ export default function AgencyList({
         </div>
       ) : (
         <>
-          <div className="mb-3 mt-8 flex items-baseline justify-between">
+          <div className="mb-3 mt-5 flex items-baseline justify-between">
             <h2 className="text-[1.0625rem] font-bold">{active ? "조건에 맞는 것" : "전체"}</h2>
             <span className="num text-sm text-muted">{items.length}건</span>
           </div>
@@ -128,7 +140,7 @@ export default function AgencyList({
           )}
         </>
       )}
-    </div>
+    </KeepScroll>
   );
 }
 

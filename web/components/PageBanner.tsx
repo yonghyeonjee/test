@@ -24,16 +24,29 @@ export type Tone = keyof typeof TONES;
  * 첫 화면 바로가기와 같은 색을 입힌다.
  */
 export default function PageBanner({
-  eyebrow, title, sub, art, tone = "brand", children,
+  eyebrow, title, sub, art, tone = "brand", compact = false, children,
 }: {
   eyebrow: string;
   title: string;
   sub: string;
   art: ReactNode;
   tone?: Tone;
+  /** 검색·조건을 건 결과 화면(2026-12-24). 소개와 숫자 칸 없이 제목만 — 휴대폰에서 첫 결과가 한 화면 반 아래에 있었다. */
+  compact?: boolean;
   children?: ReactNode;
 }) {
   const [c, soft] = TONES[tone];
+  if (compact) {
+    return (
+      <>
+        <header className="mt-4">
+          <p className="eyebrow" style={{ ["--tone" as string]: c, ["--tone-soft" as string]: soft }}>{eyebrow}</p>
+          <h1 className="display mt-1 text-[1.2rem] leading-tight text-ink sm:text-[1.4rem]">{title}</h1>
+        </header>
+        <TopStripAd />
+      </>
+    );
+  }
   return (
     <>
     {/* 얇게: 휴대폰에서 머리 띠가 첫 화면의 3분의 1을 먹어 본문(지도·목록)이 밀렸다. */}
