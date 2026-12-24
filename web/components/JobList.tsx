@@ -155,13 +155,12 @@ export default function JobList({ board, route }: { board: JobBoard; route: JobR
     // 조건을 바꿔도 보던 자리를 지킨다(2026-11-16): 폼은 KeepScroll 이 쪽을 새로 열지 않고 보내고, 조건·정렬·칸 링크는 scroll={false}.
     // 전에는 검색하거나 조건을 하나 바꿀 때마다 화면이 맨 위로 튀었다. 쪽 넘기기만 원래대로 위로 간다.
     <KeepScroll id="list" className="mt-5 scroll-mt-24">
-      {!filtered && cur === 1 && <RecentStrip kind="job" className="mb-5" />}
       {/* 검색 조건 영역(2026-11-15): 검색어 · 거르기(접수 상태·구분·지역) · 걸린 조건 · 연관어 켜기/끄기를 한 칸에 모은다.
           전에는 검색창·칩·지역·조건 줄이 따로 흩어져 있어 "지금 무엇으로 찾고 있나"가 한눈에 안 보였다. */}
       <section aria-labelledby="jobs-cond" className="card p-4 sm:p-5">
-      <h2 id="jobs-cond" className="text-[13px] font-bold text-muted">검색 조건</h2>
+      <h2 id="jobs-cond" className="sr-only">검색 조건</h2>
       {/* 찾기를 누르면 쪽이 새로 그려진다. 머리 띠를 지나 목록으로 돌아오게 #list. */}
-      <form action="/jobs/search#list" method="get" role="search" className="mt-2 flex gap-2">
+      <form action="/jobs/search#list" method="get" role="search" className="flex gap-2">
         {hiddenOf("q").map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         <input
           name="q"
@@ -295,7 +294,8 @@ export default function JobList({ board, route }: { board: JobBoard; route: JobR
             </Link>
           ))}
         </nav>
-        <div className="mt-4 flex items-baseline justify-between gap-3">
+        {/* 휴대폰에서는 접는다. 건수는 바로 위 칸에, 쪽 번호는 목록 끝에 있다. */}
+        <div className="mt-4 flex items-baseline justify-between gap-3 max-sm:sr-only">
           <h2 className="text-[1.0625rem] font-bold">{route.kind ? "합격자·일정 공고" : filtered ? "조건에 맞는 공고" : "채용 공고"}</h2>
           <span className="num text-sm text-muted">
             {list.length.toLocaleString()}건{last > 1 && ` · ${cur}/${last}쪽`}
@@ -454,6 +454,9 @@ export default function JobList({ board, route }: { board: JobBoard; route: JobR
           )}
         </nav>
       )}
+
+      {/* 최근 본 공고는 목록 뒤에(2026-12-24). 앞에 두면 휴대폰에서 첫 공고를 150px 밀어낸다. */}
+      {!filtered && cur === 1 && <RecentStrip kind="job" className="mt-10" />}
 
       {/* 분류별로 보기: 한 조건짜리 쪽(/jobs/type/임기제)으로 가는 보통 링크. 위 거르기 창은 폼이라 검색 로봇이 따라가지 않으니,
           "임기제 채용"·"7급 채용" 같은 쪽이 발견되고 색인되는 길은 여기다. 사람에게는 바로 가기. */}
