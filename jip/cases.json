@@ -1,0 +1,1143 @@
+{
+ "_": "cost.py 와 site/calc.js 가 같은 답을 내는지 양쪽 시험(test_cost.py, test_calc.mjs)이 이 문제를 푼다. basic 의 답은 손으로 확인한 값, scenario 의 답은 cost.py 가 낸 값이다(둘이 어긋나면 한쪽이 틀린 것).",
+ "params": {
+  "rates": {
+   "mortgage": 0.0498,
+   "jeonse": 0.0463,
+   "deposit": 0.0362,
+   "depositNet": 0.0306,
+   "base": 0.0325,
+   "month": "2026년 10월",
+   "source": "한국은행 예금은행 가중평균금리(신규취급액 기준)"
+  },
+  "acquisition": {
+   "tax": {
+    "lowUpTo": 600000000,
+    "low": 0.01,
+    "highOver": 900000000,
+    "high": 0.03
+   },
+   "eduShare": 0.1,
+   "ruralRate": 0.002,
+   "ruralAreaOver": 85,
+   "registrationRate": 0.002,
+   "firstBuyer": {
+    "maxPrice": 1200000000,
+    "cut": 2000000
+   }
+  },
+  "brokerage": {
+   "sale": [
+    [
+     50000000,
+     0.006,
+     250000
+    ],
+    [
+     200000000,
+     0.005,
+     800000
+    ],
+    [
+     900000000,
+     0.004,
+     null
+    ],
+    [
+     1200000000,
+     0.005,
+     null
+    ],
+    [
+     1500000000,
+     0.006,
+     null
+    ],
+    [
+     null,
+     0.007,
+     null
+    ]
+   ],
+   "lease": [
+    [
+     50000000,
+     0.005,
+     200000
+    ],
+    [
+     100000000,
+     0.004,
+     300000
+    ],
+    [
+     600000000,
+     0.003,
+     null
+    ],
+    [
+     1200000000,
+     0.004,
+     null
+    ],
+    [
+     1500000000,
+     0.005,
+     null
+    ],
+    [
+     null,
+     0.006,
+     null
+    ]
+   ],
+   "wolse": {
+    "multiplier": 100,
+    "smallMultiplier": 70,
+    "smallUnder": 50000000
+   }
+  },
+  "propertyTax": {
+   "realization": 0.69,
+   "fairRatio": [
+    [
+     300000000,
+     0.43
+    ],
+    [
+     600000000,
+     0.44
+    ],
+    [
+     null,
+     0.45
+    ]
+   ],
+   "specialUpTo": 900000000,
+   "special": [
+    [
+     60000000,
+     0.0005
+    ],
+    [
+     150000000,
+     0.001
+    ],
+    [
+     300000000,
+     0.002
+    ],
+    [
+     null,
+     0.0035
+    ]
+   ],
+   "standard": [
+    [
+     60000000,
+     0.001
+    ],
+    [
+     150000000,
+     0.0015
+    ],
+    [
+     300000000,
+     0.0025
+    ],
+    [
+     null,
+     0.004
+    ]
+   ],
+   "urbanRate": 0.0014,
+   "eduShare": 0.2
+  },
+  "guaranteeFeeRate": 0.0013,
+  "taxCredit": {
+   "maxRent": 10000000,
+   "rates": [
+    [
+     55000000,
+     0.17
+    ],
+    [
+     80000000,
+     0.15
+    ]
+   ]
+  },
+  "mortgage": {
+   "ltv": 0.4,
+   "caps": [
+    [
+     1500000000,
+     600000000
+    ],
+    [
+     2500000000,
+     400000000
+    ],
+    [
+     null,
+     200000000
+    ]
+   ],
+   "basis": "서울·무주택 기준",
+   "note": "생애 처음 집을 사는 사람은 집값의 70%까지 빌릴 수 있어요(한도 금액은 같아요)."
+  },
+  "conversionCap": {
+   "add": 0.02,
+   "max": 0.1
+  },
+  "defaults": {
+   "years": 4,
+   "growth": 0,
+   "upkeepRate": 0
+  }
+ },
+ "basic": [
+  [
+   "취득세율: 6억 이하 1%",
+   "acquisition_tax_rate",
+   [
+    600000000.0,
+    "$acquisition.tax"
+   ],
+   0.01
+  ],
+  [
+   "취득세율: 7억 1.67%",
+   "acquisition_tax_rate",
+   [
+    700000000.0,
+    "$acquisition.tax"
+   ],
+   0.0167
+  ],
+  [
+   "취득세율: 7억 5천 2%",
+   "acquisition_tax_rate",
+   [
+    750000000.0,
+    "$acquisition.tax"
+   ],
+   0.02
+  ],
+  [
+   "취득세율: 8억 2.33%",
+   "acquisition_tax_rate",
+   [
+    800000000.0,
+    "$acquisition.tax"
+   ],
+   0.0233
+  ],
+  [
+   "취득세율: 9억 3%",
+   "acquisition_tax_rate",
+   [
+    900000000.0,
+    "$acquisition.tax"
+   ],
+   0.03
+  ],
+  [
+   "취득세율: 9억 초과 3%",
+   "acquisition_tax_rate",
+   [
+    1500000000.0,
+    "$acquisition.tax"
+   ],
+   0.03
+  ],
+  [
+   "중개보수(매매): 4천만 0.6%",
+   "brokerage_fee",
+   [
+    40000000.0,
+    "$brokerage.sale"
+   ],
+   240000
+  ],
+  [
+   "중개보수(매매): 4,900만은 한도 25만",
+   "brokerage_fee",
+   [
+    49000000.0,
+    "$brokerage.sale"
+   ],
+   250000
+  ],
+  [
+   "중개보수(매매): 1억 0.5%",
+   "brokerage_fee",
+   [
+    100000000.0,
+    "$brokerage.sale"
+   ],
+   500000
+  ],
+  [
+   "중개보수(매매): 1억 9천은 한도 80만",
+   "brokerage_fee",
+   [
+    190000000.0,
+    "$brokerage.sale"
+   ],
+   800000
+  ],
+  [
+   "중개보수(매매): 5억 0.4%",
+   "brokerage_fee",
+   [
+    500000000.0,
+    "$brokerage.sale"
+   ],
+   2000000
+  ],
+  [
+   "중개보수(매매): 9억은 다음 구간 0.5%",
+   "brokerage_fee",
+   [
+    900000000.0,
+    "$brokerage.sale"
+   ],
+   4500000
+  ],
+  [
+   "중개보수(매매): 13억 0.6%",
+   "brokerage_fee",
+   [
+    1300000000.0,
+    "$brokerage.sale"
+   ],
+   7800000
+  ],
+  [
+   "중개보수(매매): 20억 0.7%",
+   "brokerage_fee",
+   [
+    2000000000.0,
+    "$brokerage.sale"
+   ],
+   14000000
+  ],
+  [
+   "중개보수(임대): 3억 0.3%",
+   "brokerage_fee",
+   [
+    300000000.0,
+    "$brokerage.lease"
+   ],
+   900000
+  ],
+  [
+   "중개보수(임대): 6억 5천 0.4%",
+   "brokerage_fee",
+   [
+    650000000.0,
+    "$brokerage.lease"
+   ],
+   2600000
+  ],
+  [
+   "월세 거래금액: 보증금 + 월세×100",
+   "wolse_deal_amount",
+   [
+    100000000.0,
+    2000000.0,
+    "$brokerage.wolse"
+   ],
+   300000000
+  ],
+  [
+   "월세 거래금액: 5천만 미만이면 ×70",
+   "wolse_deal_amount",
+   [
+    10000000.0,
+    300000.0,
+    "$brokerage.wolse"
+   ],
+   31000000
+  ],
+  [
+   "재산세: 시세 6억",
+   "property_tax",
+   [
+    600000000.0,
+    "$propertyTax"
+   ],
+   476208
+  ],
+  [
+   "재산세: 시세 10억",
+   "property_tax",
+   [
+    1000000000.0,
+    "$propertyTax"
+   ],
+   982800
+  ],
+  [
+   "재산세: 시세 15억(표준세율)",
+   "property_tax",
+   [
+    1500000000.0,
+    "$propertyTax"
+   ],
+   2131650
+  ],
+  [
+   "재산세: 시세 25억",
+   "property_tax",
+   [
+    2500000000.0,
+    "$propertyTax"
+   ],
+   4056750
+  ],
+  [
+   "월세 세액공제: 월 50만 × 17%",
+   "wolse_tax_credit",
+   [
+    500000.0,
+    0.17,
+    10000000.0
+   ],
+   1020000
+  ],
+  [
+   "월세 세액공제: 한 해 1,000만까지",
+   "wolse_tax_credit",
+   [
+    1000000.0,
+    0.15,
+    10000000.0
+   ],
+   1500000
+  ],
+  [
+   "대출 한도: 10억은 40%",
+   "mortgage_limit",
+   [
+    1000000000.0,
+    0.4,
+    "$mortgage.caps"
+   ],
+   400000000
+  ],
+  [
+   "대출 한도: 15억은 6억",
+   "mortgage_limit",
+   [
+    1500000000.0,
+    0.4,
+    "$mortgage.caps"
+   ],
+   600000000
+  ],
+  [
+   "대출 한도: 20억은 4억",
+   "mortgage_limit",
+   [
+    2000000000.0,
+    0.4,
+    "$mortgage.caps"
+   ],
+   400000000
+  ],
+  [
+   "대출 한도: 30억은 2억",
+   "mortgage_limit",
+   [
+    3000000000.0,
+    0.4,
+    "$mortgage.caps"
+   ],
+   200000000
+  ],
+  [
+   "한 달 상환액: 금리 0%",
+   "monthly_payment",
+   [
+    360000000.0,
+    0,
+    30
+   ],
+   1000000
+  ],
+  [
+   "한 달 상환액: 대출 없음",
+   "monthly_payment",
+   [
+    0,
+    0.05,
+    30
+   ],
+   0
+  ],
+  [
+   "한 달 상환액: 1억 2천, 연 6%, 30년",
+   "monthly_payment",
+   [
+    120000000.0,
+    0.06,
+    30
+   ],
+   719460.63
+  ],
+  [
+   "전세가율",
+   "jeonse_ratio",
+   [
+    600000000.0,
+    1000000000.0
+   ],
+   0.6
+  ],
+  [
+   "전세가율: 매매가가 없으면 없음",
+   "jeonse_ratio",
+   [
+    600000000.0,
+    0
+   ],
+   null
+  ],
+  [
+   "전월세전환율",
+   "conversion_rate",
+   [
+    500000000.0,
+    100000000.0,
+    1500000.0
+   ],
+   0.045
+  ],
+  [
+   "전월세전환율: 보증금 차이가 없으면 없음",
+   "conversion_rate",
+   [
+    100000000.0,
+    100000000.0,
+    1000000.0
+   ],
+   null
+  ],
+  [
+   "매매 비용(4년)",
+   "buy_cost.total",
+   [
+    {
+     "years": 4,
+     "equity": 300000000.0,
+     "depositRate": 0.03
+    },
+    {
+     "price": 1000000000.0,
+     "mortgageRate": 0.04,
+     "acquisitionCostRate": 0.04,
+     "annualHoldingCostRate": 0.003,
+     "sellingCostRate": 0.005,
+     "annualGrowthRate": 0
+    }
+   ],
+   211400000
+  ],
+  [
+   "매매 대출",
+   "buy_cost.loan",
+   [
+    {
+     "years": 4,
+     "equity": 300000000.0,
+     "depositRate": 0.03
+    },
+    {
+     "price": 1000000000.0,
+     "mortgageRate": 0.04,
+     "acquisitionCostRate": 0.04,
+     "annualHoldingCostRate": 0.003,
+     "sellingCostRate": 0.005,
+     "annualGrowthRate": 0
+    }
+   ],
+   740000000
+  ],
+  [
+   "전세 비용(4년)",
+   "jeonse_cost.total",
+   [
+    {
+     "years": 4,
+     "equity": 300000000.0,
+     "depositRate": 0.03
+    },
+    {
+     "deposit": 650000000.0,
+     "loanRate": 0.053,
+     "brokerageRate": 0.003,
+     "guaranteeFeeRate": 0.0015
+    }
+   ],
+   116050000
+  ],
+  [
+   "월세 비용(4년)",
+   "wolse_cost.total",
+   [
+    {
+     "years": 4,
+     "equity": 300000000.0,
+     "depositRate": 0.03
+    },
+    {
+     "deposit": 100000000.0,
+     "monthlyRent": 2000000.0,
+     "loanRate": 0.053,
+     "brokerageFee": 0,
+     "annualTaxCredit": 0
+    }
+   ],
+   108000000
+  ],
+  [
+   "월세 세액공제는 뺀다",
+   "wolse_cost.total",
+   [
+    {
+     "years": 4,
+     "equity": 300000000.0,
+     "depositRate": 0.03
+    },
+    {
+     "deposit": 100000000.0,
+     "monthlyRent": 2000000.0,
+     "loanRate": 0.053,
+     "brokerageFee": 0,
+     "annualTaxCredit": 1500000
+    }
+   ],
+   102000000
+  ],
+  [
+   "집값이 오르면 매매 비용이 준다",
+   "buy_cost.total",
+   [
+    {
+     "years": 4,
+     "equity": 300000000.0,
+     "depositRate": 0.03
+    },
+    {
+     "price": 1000000000.0,
+     "mortgageRate": 0.04,
+     "acquisitionCostRate": 0.04,
+     "annualHoldingCostRate": 0.003,
+     "sellingCostRate": 0.005,
+     "annualGrowthRate": 0.03
+    }
+   ],
+   86518734.05
+  ],
+  [
+   "손익분기 상승률(전세와)",
+   "break_even_growth_rate",
+   [
+    {
+     "years": 4,
+     "equity": 300000000.0,
+     "depositRate": 0.03
+    },
+    {
+     "price": 1000000000.0,
+     "mortgageRate": 0.04,
+     "acquisitionCostRate": 0.04,
+     "annualHoldingCostRate": 0.003,
+     "sellingCostRate": 0.005,
+     "annualGrowthRate": 0
+    },
+    116050000
+   ],
+   0.02314153
+  ],
+  [
+   "손익분기: 범위 안에 답이 없으면 없음",
+   "break_even_growth_rate",
+   [
+    {
+     "years": 4,
+     "equity": 300000000.0,
+     "depositRate": 0.03
+    },
+    {
+     "price": 1000000000.0,
+     "mortgageRate": 0.04,
+     "acquisitionCostRate": 0.04,
+     "annualHoldingCostRate": 0.003,
+     "sellingCostRate": 0.005,
+     "annualGrowthRate": 0
+    },
+    -9000000000.0
+   ],
+   null
+  ],
+  [
+   "임계 금리(전세와)",
+   "threshold_mortgage_rate",
+   [
+    {
+     "years": 4,
+     "equity": 300000000.0,
+     "depositRate": 0.03
+    },
+    {
+     "price": 1000000000.0,
+     "mortgageRate": 0.04,
+     "acquisitionCostRate": 0.04,
+     "annualHoldingCostRate": 0.003,
+     "sellingCostRate": 0.005,
+     "annualGrowthRate": 0
+    },
+    116050000
+   ],
+   0.0077871622
+  ],
+  [
+   "임계 금리: 대출이 없으면 없음",
+   "threshold_mortgage_rate",
+   [
+    {
+     "years": 4,
+     "equity": 2000000000.0,
+     "depositRate": 0.03
+    },
+    {
+     "price": 1000000000.0,
+     "mortgageRate": 0.04,
+     "acquisitionCostRate": 0.04,
+     "annualHoldingCostRate": 0.003,
+     "sellingCostRate": 0.005,
+     "annualGrowthRate": 0
+    },
+    116050000
+   ],
+   null
+  ],
+  [
+   "임계 금리: 금리 0 에도 매매가 비싸면 없음",
+   "threshold_mortgage_rate",
+   [
+    {
+     "years": 4,
+     "equity": 300000000.0,
+     "depositRate": 0.03
+    },
+    {
+     "price": 1000000000.0,
+     "mortgageRate": 0.04,
+     "acquisitionCostRate": 0.04,
+     "annualHoldingCostRate": 0.003,
+     "sellingCostRate": 0.005,
+     "annualGrowthRate": 0
+    },
+    50000000.0
+   ],
+   null
+  ]
+ ],
+ "scenario": [
+  [
+   "서울 84㎡ 보기: 세 방식",
+   {
+    "price": 1200000000.0,
+    "area": 84.9,
+    "jeonse": 760000000.0,
+    "wolseDeposit": 100000000.0,
+    "wolseMonthly": 2700000.0,
+    "equity": 760000000.0
+   },
+   {
+    "costs": {
+     "buy": {
+      "total": 252194880.0,
+      "loan": 489200000.0,
+      "items": {
+       "acquisition": 49200000.0,
+       "loanInterest": 97448640.0,
+       "opportunity": 93024000.0,
+       "holding": 5322239.999999998,
+       "selling": 7200000.0,
+       "priceChange": 0.0
+      }
+     },
+     "jeonse": {
+      "total": 100016000.0,
+      "loan": 0,
+      "items": {
+       "loanInterest": 0.0,
+       "opportunity": 93024000.0,
+       "brokerage": 3040000.0,
+       "guaranteeFee": 3952000.0
+      }
+     },
+     "wolse": {
+      "total": 142950000.0,
+      "loan": 0,
+      "items": {
+       "rent": 129600000.0,
+       "loanInterest": 0.0,
+       "opportunity": 12240000.0,
+       "brokerage": 1110000.0,
+       "taxCredit": 0
+      }
+     }
+    },
+    "ranking": [
+     "jeonse",
+     "wolse",
+     "buy"
+    ],
+    "best": "jeonse",
+    "breakEven": {
+     "jeonse": 0.03047381029545837,
+     "wolse": 0.02214987748880637
+    },
+    "threshold": {
+     "jeonse": null,
+     "wolse": null
+    },
+    "limit": 480000000.0,
+    "short": 9200000.0,
+    "inputs": {
+     "years": 4,
+     "growth": 0
+    }
+   }
+  ],
+  [
+   "작은 집, 2년, 집값 +2%",
+   {
+    "price": 500000000.0,
+    "area": 59.9,
+    "jeonse": 300000000.0,
+    "wolseDeposit": 50000000.0,
+    "wolseMonthly": 1000000.0,
+    "equity": 100000000.0,
+    "years": 2,
+    "growth": 0.02
+   },
+   {
+    "costs": {
+     "buy": {
+      "total": 37909080.0,
+      "loan": 408500000.0,
+      "items": {
+       "acquisition": 8500000.0,
+       "loanInterest": 40686600.0,
+       "opportunity": 6120000.0,
+       "holding": 721680.0,
+       "selling": 2080800.0,
+       "priceChange": -20200000.0
+      }
+     },
+     "jeonse": {
+      "total": 26320000.0,
+      "loan": 200000000.0,
+      "items": {
+       "loanInterest": 18520000.0,
+       "opportunity": 6120000.0,
+       "brokerage": 900000.0,
+       "guaranteeFee": 780000.0
+      }
+     },
+     "wolse": {
+      "total": 27510000.0,
+      "loan": 0,
+      "items": {
+       "rent": 24000000.0,
+       "loanInterest": 0.0,
+       "opportunity": 3060000.0,
+       "brokerage": 450000.0,
+       "taxCredit": 0
+      }
+     }
+    },
+    "ranking": [
+     "jeonse",
+     "wolse",
+     "buy"
+    ],
+    "best": "jeonse",
+    "breakEven": {
+     "jeonse": 0.031344387185929246,
+     "wolse": 0.03018526816635647
+    },
+    "threshold": {
+     "jeonse": 0.03561507955936352,
+     "wolse": 0.03707162790697675
+    },
+    "limit": 200000000.0,
+    "short": 208500000.0,
+    "inputs": {
+     "years": 2,
+     "growth": 0.02
+    }
+   }
+  ],
+  [
+   "큰 집(농특세·대출 한도), 10년, 집값 −1%",
+   {
+    "price": 2000000000.0,
+    "area": 114.9,
+    "jeonse": 1000000000.0,
+    "wolseDeposit": null,
+    "wolseMonthly": null,
+    "equity": 500000000.0,
+    "years": 10,
+    "growth": -0.01
+   },
+   {
+    "costs": {
+     "buy": {
+      "total": 1266663199.0325143,
+      "loan": 1588000000.0,
+      "items": {
+       "acquisition": 88000000.0,
+       "loanInterest": 790824000.0,
+       "opportunity": 153000000.0,
+       "holding": 30942000.0,
+       "selling": 12661349.050123263,
+       "priceChange": 191235849.98239112
+      }
+     },
+     "jeonse": {
+      "total": 401500000.0,
+      "loan": 500000000.0,
+      "items": {
+       "loanInterest": 231500000.0,
+       "opportunity": 153000000.0,
+       "brokerage": 4000000.0,
+       "guaranteeFee": 13000000.0
+      }
+     }
+    },
+    "ranking": [
+     "jeonse",
+     "buy"
+    ],
+    "best": "jeonse",
+    "breakEven": {
+     "jeonse": 0.029700453787976033
+    },
+    "threshold": {
+     "jeonse": null
+    },
+    "limit": 400000000,
+    "short": 1188000000.0,
+    "inputs": {
+     "years": 10,
+     "growth": -0.01
+    }
+   }
+  ],
+  [
+   "임대만: 매매가 없음",
+   {
+    "price": null,
+    "area": 59.9,
+    "jeonse": 400000000.0,
+    "wolseDeposit": 20000000.0,
+    "wolseMonthly": 1500000.0,
+    "equity": 50000000.0
+   },
+   {
+    "costs": {
+     "jeonse": {
+      "total": 74220000.0,
+      "loan": 350000000.0,
+      "items": {
+       "loanInterest": 64820000.0,
+       "opportunity": 6120000.0,
+       "brokerage": 1200000.0,
+       "guaranteeFee": 2080000.0
+      }
+     },
+     "wolse": {
+      "total": 74958000.0,
+      "loan": 0,
+      "items": {
+       "rent": 72000000.0,
+       "loanInterest": 0.0,
+       "opportunity": 2448000.0,
+       "brokerage": 510000.0,
+       "taxCredit": 0
+      }
+     }
+    },
+    "ranking": [
+     "jeonse",
+     "wolse"
+    ],
+    "best": "jeonse",
+    "breakEven": {},
+    "threshold": {},
+    "limit": null,
+    "short": 0,
+    "inputs": {
+     "years": 4,
+     "growth": 0
+    }
+   }
+  ],
+  [
+   "매매만",
+   {
+    "price": 800000000.0,
+    "area": 84.9,
+    "jeonse": null,
+    "wolseDeposit": null,
+    "wolseMonthly": null,
+    "equity": 900000000.0
+   },
+   {
+    "costs": {
+     "buy": {
+      "total": 132348985.6,
+      "loan": 0,
+      "items": {
+       "acquisition": 25304000.0,
+       "loanInterest": 0.0,
+       "opportunity": 101017209.6,
+       "holding": 2827776.0,
+       "selling": 3200000.0,
+       "priceChange": 0.0
+      }
+     }
+    },
+    "ranking": [
+     "buy"
+    ],
+    "best": "buy",
+    "breakEven": {},
+    "threshold": {},
+    "limit": 320000000.0,
+    "short": 0,
+    "inputs": {
+     "years": 4,
+     "growth": 0
+    }
+   }
+  ],
+  [
+   "소액 월세(거래금액 5천만 미만)",
+   {
+    "price": null,
+    "area": 20.0,
+    "jeonse": null,
+    "wolseDeposit": 10000000.0,
+    "wolseMonthly": 300000.0,
+    "equity": 10000000.0,
+    "years": 1
+   },
+   {
+    "costs": {
+     "wolse": {
+      "total": 4061000.0,
+      "loan": 0,
+      "items": {
+       "rent": 3600000.0,
+       "loanInterest": 0.0,
+       "opportunity": 306000.0,
+       "brokerage": 155000.0,
+       "taxCredit": 0
+      }
+     }
+    },
+    "ranking": [
+     "wolse"
+    ],
+    "best": "wolse",
+    "breakEven": {},
+    "threshold": {},
+    "limit": null,
+    "short": 0,
+    "inputs": {
+     "years": 1,
+     "growth": 0
+    }
+   }
+  ],
+  [
+   "내 돈이 없을 때",
+   {
+    "price": 900000000.0,
+    "area": 84.9,
+    "jeonse": 540000000.0,
+    "wolseDeposit": 100000000.0,
+    "wolseMonthly": 1800000.0,
+    "equity": 0,
+    "years": 6,
+    "growth": 0.05
+   },
+   {
+    "costs": {
+     "buy": {
+      "total": 20696613.820312027,
+      "loan": 936000000.0,
+      "items": {
+       "acquisition": 36000000.0,
+       "loanInterest": 279676800.0,
+       "opportunity": 0.0,
+       "holding": 5075460.0,
+       "selling": 6030430.382812503,
+       "priceChange": -306086076.5625005
+      }
+     },
+     "jeonse": {
+      "total": 155844000.0,
+      "loan": 540000000.0,
+      "items": {
+       "loanInterest": 150012000.0,
+       "opportunity": 0.0,
+       "brokerage": 1620000.0,
+       "guaranteeFee": 4212000.0
+      }
+     },
+     "wolse": {
+      "total": 158220000.0,
+      "loan": 100000000.0,
+      "items": {
+       "rent": 129600000.0,
+       "loanInterest": 27780000.0,
+       "opportunity": 0.0,
+       "brokerage": 840000.0,
+       "taxCredit": 0
+      }
+     }
+    },
+    "ranking": [
+     "buy",
+     "jeonse",
+     "wolse"
+    ],
+    "best": "buy",
+    "breakEven": {
+     "jeonse": 0.029297933645456742,
+     "wolse": 0.028914819489247345
+    },
+    "threshold": {
+     "jeonse": 0.0738647055163262,
+     "wolse": 0.07428778243940314
+    },
+    "limit": 360000000.0,
+    "short": 576000000.0,
+    "inputs": {
+     "years": 6,
+     "growth": 0.05
+    }
+   }
+  ]
+ ]
+}
