@@ -1,0 +1,53 @@
+# 문연약국(yakguk.knowhow-it.com). 서버에서 도는 앱은 없다 — /srv/yakguk/current 의 파일을 Caddy 가 그대로 낸다.
+# .github/workflows/yakguk.yml(site)이 이 파일을 /etc/caddy/sites/yakguk.caddy 로 올리고,
+# deploy/lightsail/Caddyfile 끝의 import 가 읽는다. 인증서는 DNS(A 레코드)가 이 서버를 가리키면 Caddy 가 스스로 받는다.
+# Cloudflare 는 DNS 만 쓴다(프록시를 켜면 한국 회선이 미국으로 돌아간다).
+#
+# 접속 기록은 jiwon 의 access.log 와 따로 둔다. fail2ban(jiwon-flood)이 그 파일의 쪽·JSON 요청을 IP 별로 세는데,
+# 이 사이트는 '내 주변 찾기' 한 번에 목록 자료를 수십 개 받아 손님이 막힐 수 있다. 20MB 씩 5개, 7일.
+yakguk.knowhow-it.com {
+	root * /srv/yakguk/current
+	encode zstd gzip
+	log {
+		output file /var/log/caddy/yakguk.log {
+			roll_size 20MiB
+			roll_keep 5
+			roll_keep_for 168h
+		}
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=31536000"
+	}
+
+	# app.js·open.js·style.css: 주소에 내용의 해시가 들어 있어(build.py) 바뀌면 주소가 바뀐다.
+	@assets path /a/*
+	handle @assets {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+	# 화면이 부르는 목록 자료. 하루에 한 번 바뀐다. 검색 결과에는 나오지 않게 하되 검색엔진이 읽는 것은 막지 않는다
+	# (robots.txt 로 막으면 구글이 화면을 그리지 못한다).
+	@data path /data/*
+	handle @data {
+		header Cache-Control "public, max-age=600"
+		header X-Robots-Tag "noindex"
+		file_server
+	}
+	handle {
+		header Cache-Control "public, max-age=300"
+		file_server
+	}
+
+	# 없는 주소는 404 쪽을 404 로 낸다(200 으로 내면 검색엔진이 쪽으로 안다).
+	handle_errors {
+		@missing expression `{err.status_code} == 404`
+		handle @missing {
+			rewrite * /404.html
+			header Cache-Control "no-cache"
+			file_server
+		}
+		respond "{err.status_code} {err.status_text}"
+	}
+}
