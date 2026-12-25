@@ -35,6 +35,7 @@ RENT = {"aptSeq": "11680-44", "aptNm": "은마", "umdNm": "대치동", "jibun": 
 # 값 읽기
 ok(j.won("325,000") == 3_250_000_000 and j.won("0") == 0 and j.won("") is None and j.won(None) is None, "만원 → 원")
 ok(j.area("76.785") == "76.79" and j.area("84.9743") == "84.97" and j.area("") is None, "면적 반올림")
+ok(j.area("849743") is None and j.area("999.99") == "999.99", "말이 안 되는 면적은 버림")
 ok(j.whole("-1") == -1 and j.whole("") is None, "지하층·빈 층")
 ok(j.months_back(3, dt.date(2027, 1, 5)) == ["202701", "202612", "202611"], "해를 넘는 달")
 ok(len(j.SEOUL) == 25, "서울 25개 구")
@@ -146,6 +147,14 @@ j.save(sb, GU, [{**SALE, "cdealType": "O"}], [RENT])
 ok(len(sb.db["jip_complexes"]) == 1 and sb.db["jip_complexes"][0]["apt_seq"] == "11680-44", "단지 하나")
 ok(len(sb.db["jip_rents"]) == 1 and sb.db["jip_rents"][0]["complex_id"] == cid, "전월세 한 줄, 단지 그대로")
 ok(len(sb.db["jip_sales"]) == 1 and sb.db["jip_sales"][0]["cancelled"], "뒤늦은 해제 반영")
+
+# 옆 구 자료에 섞여 온 단지는 제 구를 지키고, 거래도 붙는다
+STRAY = {**RENT, "aptSeq": "11140-1012", "aptNm": "한진해모로"}
+j.save(sb, GU, [], [RENT, STRAY])
+j.save(sb, "11140", [], [STRAY])
+stray = [c for c in sb.db["jip_complexes"] if c["apt_seq"] == "11140-1012"]
+ok(len(stray) == 1 and stray[0]["sigungu_code"] == "11140", "옆 구 자료의 단지는 제 구로")
+ok(sum(r["complex_id"] == stray[0]["id"] for r in sb.db["jip_rents"]) == 1, "그 단지의 거래도 한 줄")
 
 print("jip_deals: 모두 통과" if not fails else f"jip_deals: {fails}건 실패")
 raise SystemExit(1 if fails else 0)
