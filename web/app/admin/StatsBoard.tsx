@@ -62,7 +62,7 @@ function Card({ title, note, children }: { title: string; note?: string; childre
   );
 }
 
-export default function StatsBoard({ lab = false }: { lab?: boolean }) {
+export default function StatsBoard() {
   const [preset, setPreset] = useState("30d");
   const [custom, setCustom] = useState<{ from: string; to: string }>({ from: kst(Date.now() - 29 * 86400_000), to: kst(Date.now()) });
   const [got, setGot] = useState<Got>({});
@@ -263,9 +263,7 @@ export default function StatsBoard({ lab = false }: { lab?: boolean }) {
         <h3 className="text-[13px] font-bold">날짜별 흐름</h3>
         <p className="mt-0.5 text-xs text-faint">
           위에서 고른 기간 그대로입니다. 자료·단위·나누기만 여기서 바꿉니다.{" "}
-          {lab
-            ? <a href="#a-lab" className="font-semibold text-brand underline-offset-2 hover:underline">두 기준을 겹쳐 보려면 분석 탭으로</a>
-            : <a href="#a-settings" className="text-muted underline-offset-2 hover:text-brand hover:underline">두 기준을 겹쳐 보는 분석 도구는 설정에서 켭니다</a>}
+          <a href="/admin/setting" className="font-semibold text-brand underline-offset-2 hover:underline">두 기준을 겹쳐 보려면 분석 도구로</a>
         </p>
         <div className="mt-3"><StatsExplorer initial={null} range={range} /></div>
       </div>

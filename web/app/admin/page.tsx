@@ -6,7 +6,6 @@ import SavedPanel, { type Account, type SavedCond } from "./SavedPanel";
 import SettingsPanel from "./SettingsPanel";
 import BlogPanel from "./BlogPanel";
 import StatsBoard from "./StatsBoard";
-import StatsLabGate from "./StatsLabGate";
 import { AdsPanel, SeoPanel } from "./SeoAdsPanel";
 import AffiliatePanel from "./AffiliatePanel";
 import CollectPanel, { type SourceStat } from "./CollectPanel";
@@ -157,16 +156,15 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
   const usable = ((cov.data ?? []) as Row[]).reduce((s: number, c: Row) => s + Number(c.usable ?? 0), 0);
 
   const st = new Map((settings.data ?? []).map((d) => [d.key as string, d.value]));
-  // 분석 도구(2026-12-26). 설정에서 켠 동안만 탭과 화면을 둔다 — 꺼 두면 그리지도, 읽지도 않는다.
-  const labOn = (st.get("stats_lab") as { on?: boolean } | undefined)?.on === true;
-  const tabs: [string, string][] = labOn ? JUMPS.flatMap((j) => (j[0] === "#a-visit" ? [j, ["#a-lab", "분석"] as [string, string]] : [j])) : JUMPS;
 
   return (
     <div>
       {/* 탭(2026-11-26). 고른 구역 하나만 보인다. 처음은 통계. */}
-      <AdminTabs tabs={tabs} initial="#a-visit" />
+      <AdminTabs tabs={JUMPS} initial="#a-visit" />
       <div className="flex items-baseline justify-between">
         <h1 className="text-xl font-extrabold">관리자</h1>
+        {/* 분석 도구(2026-12-26)는 /admin/setting 에 따로 둔다. 여기서는 가는 길만. */}
+        <a href="/admin/setting" className="ml-auto mr-4 text-xs font-semibold text-brand underline-offset-2 hover:underline">분석 도구</a>
         <form action={async () => { "use server";
           const { logout } = await import("./actions"); await logout(); }}>
           <button className="text-xs text-muted hover:text-brand">로그아웃</button>
@@ -256,10 +254,7 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
       <div id="a-blog" className="scroll-mt-14"><BlogPanel /></div>
 
       {/* 통계(2026-11-15). 기간 하나로 요약·순위·그래프가 모두 맞춰진다. */}
-      <StatsBoard lab={labOn} />
-
-      {/* 분석(2026-12-26). 기록을 내려받아 두 기준으로 겹쳐 나눠 본다. 설정에서 켠 동안만 있다. */}
-      {labOn && <div id="a-lab" className="scroll-mt-14"><StatsLabGate /></div>}
+      <StatsBoard />
 
       {/* GA4(2026-12-17). 키는 이 칸에서 넣고 admin_secret 에만 둔다. */}
       <Panel id="a-ga" title="GA (Google Analytics)" note={gaConn ? `속성 ${gaConn.property}` : "연결 전"}>
@@ -349,7 +344,6 @@ SUPABASE_SERVICE_KEY  Supabase service_role 키`}
           closingDays={String(st.get("closing_days") ?? 14)}
           newDays={String(st.get("new_days") ?? 7)}
           notice={String(st.get("notice") ?? "").replace(/^"|"$/g, "")}
-          lab={labOn}
         />
       </div>
 
