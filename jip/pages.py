@@ -55,7 +55,7 @@ GRID = {
 # (경로, 이모지, 아래 메뉴에 적는 짧은 이름, 위 메뉴·바로가기에 적는 이름, 바로가기의 덧말)
 MENU = [
     ("", "🧮", "계산기", "비교 계산기", "살 때와 빌릴 때 드는 돈 견주기"),
-    ("조건-검색", "🎯", "집 찾기", "내 조건으로 집 찾기", "내 돈으로 갈 수 있는 아파트"),
+    ("조건-검색", "🎯", "집 찾기", "갈 수 있는 매물 찾기", "내 돈과 한 달 예산에 맞는 아파트"),
     (SIDO, "🗺️", "시세", "지역별 시세", f"{SIDO} 구·동·아파트별 실거래가"),
     ("전세가율", "⚖️", "전세가율", "전세가율", "보증금이 집값의 몇 %인지"),
     ("전월세전환율-계산기", "🔄", "전환율", "전환율 계산기", "전세 ↔ 월세 바꿔 보기"),
@@ -880,7 +880,8 @@ def home_page(p: dict, gus: dict[str, dict], a: dict, updated: str) -> str:
             "<h1>매매·전세·월세 비교 계산기</h1>"
             '<p class="lead">살까, 전세로 살까, 월세로 살까? 같은 집에서 드는 돈을 한눈에 견줘 보세요.</p>'
             f'{find_form("아파트 이름으로 찾기")}'
-            f'<p class="more"><a class="btn go" href="{href("조건-검색")}">{emo("🎯")}내 돈으로 갈 수 있는 집 찾기</a></p></div>'
+            f'<p class="more gos"><a class="btn go" href="{href("조건-검색")}">{emo("🎯")}갈 수 있는 매물 찾기</a>'
+            f'<a class="btn go alt" href="#calc">{emo("⚖️")}매매·전세·월세 뭐가 유리한지 찾기</a></p></div>'
             '<img src="/hero.svg" alt="" width="480" height="300"></section>')
     body += card(h2("🧮", "내 조건으로 계산하기") + f'<div id="calc" data-home=\'{attr(sample)}\'><div class="result">{shown}</div></div>', "calc")
     body += card(f'<div class="tip">{ico("💡")}<div><h2>집값이 얼마나 오를지는 아무도 몰라요</h2>'
@@ -998,7 +999,7 @@ def match_page(gu_list: list[str], n: int, p: dict, updated: str) -> str:
             + f'<div class="field"><label for="m-size">{emo("📐")}면적</label><select id="m-size" name="size"><option value="">모든 면적</option>'
               '<option value="s">소형(전용 60㎡ 미만)</option><option value="m">중형(60~85㎡)</option><option value="l">대형(85㎡ 초과)</option></select></div>'
             + "</div></form>")
-    body = head("내 조건으로 집 찾기", "내 돈으로 갈 수 있는 아파트", [], icon="🎯")
+    body = head("갈 수 있는 매물 찾기", "내 돈과 한 달 예산에 맞는 아파트", [], icon="🎯")
     body += '<p class="lead">가진 돈과 한 달에 낼 수 있는 돈을 넣으면, 그 조건으로 사거나 빌릴 수 있는 아파트를 실거래가로 골라 드려요.</p>'
     body += card(h2("🙋", "내 조건") + f'<div id="match" hidden>{form}<div class="found"></div></div>'
                  + "<noscript>" + note("집을 찾으려면 자바스크립트를 켜 주세요.") + "</noscript>", "calc")
@@ -1009,9 +1010,9 @@ def match_page(gu_list: list[str], n: int, p: dict, updated: str) -> str:
                  + "</ul>" + f'<p class="dim">{SIDO} 아파트 {n:,}곳의 대표 면적 시세(최근 실거래 중앙값)로 골라요. 관리비와 이사비는 넣지 않았어요.</p>')
     body += quick("조건-검색")
     body += '<script type="module" src="/find.js"></script>'
-    return page(f"내 조건으로 집 찾기 - 내 돈으로 갈 수 있는 {SIDO} 아파트 | {NAME}",
+    return page(f"갈 수 있는 매물 찾기 - 내 돈으로 갈 수 있는 {SIDO} 아파트 | {NAME}",
                 f"가진 돈과 한 달에 낼 수 있는 돈을 넣으면 그 조건으로 매매·전세·월세가 되는 {SIDO} 아파트를 실거래가로 찾아 드려요. 구·면적별로 골라 보고 비용까지 바로 계산.",
-                "조건-검색", body, [("내 조건으로 집 찾기", "조건-검색")], updated=updated)
+                "조건-검색", body, [("갈 수 있는 매물 찾기", "조건-검색")], updated=updated)
 
 
 def not_found() -> str:
