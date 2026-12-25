@@ -21,6 +21,9 @@ export async function GET(req: Request) {
   const snipKey = new URL(req.url).searchParams.get("snip");
   // ?grep=정규식: 맞는 자리마다 앞뒤 160자(최대 8곳). 스크립트 함수 정의처럼 "어디 있는지 모르는 것" 을 찾을 때.
   const grepRaw = new URL(req.url).searchParams.get("grep");
+  // ?full=1: 본문 전체(최대 60만 자). 외국 IP 를 막는 누리집의 표를 러너의 수집기가 서울 서버를 거쳐 읽을 때 쓴다
+  // (2026-12-26 주택도시기금의 디딤돌 금리 — pipeline/home_loan_rates.py 의 relay).
+  const full = new URL(req.url).searchParams.get("full") === "1";
   let grep: RegExp | null = null;
   try { grep = grepRaw ? new RegExp(grepRaw, "g") : null; } catch { grep = null; }
   const raw = (new URL(req.url).searchParams.get("url") ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 6);
@@ -48,6 +51,7 @@ export async function GET(req: Request) {
       sample: (dated.filter((x) => x.d).length ? dated.filter((x) => x.d) : dated).slice(0, 12),
       calls: Array.from(new Set(text.match(/["'](\/[\w/\-]+\.(?:do|json|jsp|ajax))/g) ?? [])).slice(0, 20),
       head: ls.length ? undefined : mask(text.slice(0, 1500)),
+      body: full ? mask(text.slice(0, 600_000)) : undefined,
       // ?snip=낱말: 그 낱말이 처음 나온 곳 앞뒤 HTML(목록 줄 구조를 볼 때).
       snip: snipKey && text.includes(snipKey)
         ? mask(text.slice(Math.max(0, text.indexOf(snipKey) - 1200), text.indexOf(snipKey) + 1800)) : undefined,
