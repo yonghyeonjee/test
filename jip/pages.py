@@ -884,6 +884,7 @@ def home_page(p: dict, gus: dict[str, dict], a: dict, updated: str) -> str:
             f'<a class="btn go alt" href="#calc">{emo("⚖️")}매매·전세·월세 뭐가 유리한지 찾기</a></p></div>'
             '<img src="/hero.svg" alt="" width="480" height="300"></section>')
     body += card(h2("🧮", "내 조건으로 계산하기") + f'<div id="calc" data-home=\'{attr(sample)}\'><div class="result">{shown}</div></div>', "calc")
+    body += loans_card(p)
     body += card(f'<div class="tip">{ico("💡")}<div><h2>집값이 얼마나 오를지는 아무도 몰라요</h2>'
                  "<p>그래서 <b>해마다 얼마 넘게 올라야 사는 쪽이 나은지</b>를 알려 드려요. 그 숫자가 내 생각보다 높으면 빌리는 쪽이, 낮으면 사는 쪽이 유리해요.</p></div></div>")
     body += card(h2("🗺️", f"{SIDO} 구별 아파트값 한눈에") + '<p class="dim">구를 누르면 동과 아파트별 시세가 나와요.</p>' + price_map(gus)
@@ -985,6 +986,28 @@ def method_page(p: dict, updated: str) -> str:
                 "계산-방법", body, [("계산 방법", "계산-방법")], updated=updated)
 
 
+def rate_range(r: list) -> str:
+    lo, hi = (f"{x * 100:.2f}".rstrip("0").rstrip(".") for x in r)
+    return f"연 {lo}~{hi}%"
+
+
+def loans_card(p: dict) -> str:
+    """나라에서 싸게 빌려주는 대출(주택도시기금). 계산기와 집 찾기가 같은 값을 쓴다(params.js 의 loans)."""
+    L = p.get("loans")
+    if not L:
+        return ""
+    rows = ""
+    for x in L["items"]:
+        word = "보증금" if x["kind"] == "jeonse" else "집값"
+        rows += (f'<tr><th scope="row">{emo(EMO[x["kind"]])}{e(x["name"])}<small>{e(x["who"])}</small></th>'
+                 f'<td data-l="금리">{rate_range(x["rate"])}</td><td data-l="한도">{eok(x["cap"])}</td>'
+                 f'<td data-l="{word}">{eok(x["maxPrice"])} 이하</td><td data-l="소득">{e(x["income"])}</td></tr>')
+    return card(h2("🏦", "나라에서 싸게 빌려주는 대출")
+                + '<p class="lead">청년·신혼부부·아이를 낳은 집은 은행보다 낮은 이자로 빌릴 수 있어요. 계산기에서 대출 상품을 고르면 이 금리로 계산해요.</p>'
+                + '<div class="scroll"><table class="num names list loans"><thead><tr><th>대출</th><th>금리</th><th>한도</th><th>집 조건</th><th>소득</th></tr></thead>'
+                + f"<tbody>{rows}</tbody></table></div>" + f'<p class="dim">{e(L["note"])}</p>')
+
+
 def match_page(gu_list: list[str], n: int, p: dict, updated: str) -> str:
     """내 조건으로 집 찾기. 고르는 일은 site/find.js 가 한다(자료는 match.json)."""
     r = p["rates"]
@@ -994,10 +1017,13 @@ def match_page(gu_list: list[str], n: int, p: dict, updated: str) -> str:
                 f'inputmode="numeric" min="0" step="100" value="{value}"><i>만원</i></div><output data-for="{name}"></output></div>')
     form = ('<form><input type="hidden" name="kind" value="jeonse"><div class="seg">'
             + "".join(f'<button type="button" value="{k}">{emo(EMO[k])}{LABEL[k]}</button>' for k in ("buy", "jeonse", "wolse")) + "</div>"
-            + '<div class="fields">' + money_in("equity", "💰", "내 돈(자기자금)", 30000) + money_in("monthly", "🗓️", "한 달에 낼 수 있는 돈", 150)
+            + '<div class="fields">' + money_in("equity", "💰", "보유 현금", 30000) + money_in("monthly", "🗓️", "한 달에 낼 수 있는 돈", 150)
             + f'<div class="field"><label for="m-gu">{emo("📍")}지역</label><select id="m-gu" name="gu"><option value="">{SIDO} 전체</option>{gus}</select></div>'
             + f'<div class="field"><label for="m-size">{emo("📐")}면적</label><select id="m-size" name="size"><option value="">모든 면적</option>'
               '<option value="s">소형(전용 60㎡ 미만)</option><option value="m">중형(60~85㎡)</option><option value="l">대형(85㎡ 초과)</option></select></div>'
+            + f'<div class="field"><label for="m-loan">{emo("🏦")}대출 상품</label><select id="m-loan" name="loan"><option value="">일반 은행 대출</option>'
+            + "".join(f'<option value="{e(x["id"])}">{e(x["name"])} ({rate_range(x["rate"])})</option>' for x in (p.get("loans") or {"items": []})["items"])
+            + "</select></div>"
             + "</div></form>")
     body = head("갈 수 있는 매물 찾기", "내 돈과 한 달 예산에 맞는 아파트", [], icon="🎯")
     body += '<p class="lead">가진 돈과 한 달에 낼 수 있는 돈을 넣으면, 그 조건으로 사거나 빌릴 수 있는 아파트를 실거래가로 골라 드려요.</p>'

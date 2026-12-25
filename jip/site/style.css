@@ -180,6 +180,12 @@ table.num thead th:not(:first-child) { text-align: right; }
 .more-btn { display: flex; margin-top: 18px; cursor: pointer; }
 .more-btn::after { content: "▾"; }
 
+/* 대출 */
+.loanbox { margin-top: 14px; }
+.loanbox small { color: var(--text2); font-weight: 400; }
+.loans td { white-space: normal; }
+.loans tbody th small { display: block; color: var(--text2); font-weight: 400; font-size: .8rem; }
+
 /* 내 조건으로 집 찾기 */
 #match .fields { margin-bottom: 4px; }
 .matches { list-style: none; margin: 12px 0 0; padding: 0; }

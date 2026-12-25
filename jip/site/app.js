@@ -248,6 +248,58 @@ function slider(icon, label, min, max, step, show, onChange) {
   };
 }
 
+// ── 정책 대출(청년 버팀목처럼 나라에서 싸게 빌려주는 대출). 값은 params.js 의 loans ──
+const LOANS = (P.loans && P.loans.items) || [];
+const mid = (r) => Math.round(((r[0] + r[1]) / 2) * 1e4) / 1e4;
+const range = (r) => `연 ${+(r[0] * 100).toFixed(2)}~${+(r[1] * 100).toFixed(2)}%`;
+
+function loanPick(kind, label, onChange) {
+  const id = nextId();
+  const sel = h("select", { id }, h("option", { value: "", text: "일반 은행 대출" }),
+    ...LOANS.filter((l) => l.kind === kind).map((l) => h("option", { value: l.id, text: `${l.name} (${range(l.rate)})` })));
+  sel.addEventListener("change", onChange);
+  return {
+    node: h("div", { class: "field" }, caption(id, "🏦", label), sel),
+    get: () => LOANS.find((l) => l.id === sel.value) || null,
+    set(v) { sel.value = v || ""; },
+  };
+}
+
+/** 이 집에 이 대출 상품을 쓸 수 있는지 보고 계산에 쓸 이자율을 돌려준다. 못 쓰거나 한도를 넘으면 까닭을 notes 에 적는다. */
+function fit(loan, price, area, equity, rate, bank, notes) {
+  if (!loan || !price) return rate;
+  const word = loan.kind === "jeonse" ? "보증금" : "집값";
+  notes.push(`${loan.name}: ${loan.who}, ${loan.income}. ${range(loan.rate)}(소득에 따라 달라 가운데 값을 넣었어요), 한도 ${short(loan.cap)}.`);
+  if (price > loan.maxPrice || area > loan.maxArea) {
+    notes.push(`⚠️ ${loan.name}은 ${word} ${short(loan.maxPrice)} 이하, 전용 ${loan.maxArea}㎡ 이하인 집만 돼요. 이 집은 일반 은행 금리(${pct(bank, 2)})로 계산했어요.`);
+    return bank;
+  }
+  const need = Math.max(0, price - equity);
+  if (need > loan.cap) {
+    notes.push(`⚠️ ${loan.name} 한도는 ${short(loan.cap)}이에요. 넘는 ${short(need - loan.cap)}은 일반 은행 금리(${pct(bank, 2)})로 계산했어요.`);
+    return (loan.cap * rate + (need - loan.cap) * bank) / need;
+  }
+  return rate;
+}
+
+/** 보유 현금 · 대출금 · 이자율 · 한 달에 나가는 돈을 방식별로 한 표에. */
+function loanTable(sc, input) {
+  const { rate } = sc.inputs;
+  const rows = ["buy", "jeonse", "wolse"].filter((k) => sc.costs[k]).map((k) => {
+    const loan = sc.costs[k].loan || 0;
+    const r = k === "buy" ? rate.mortgage : rate.jeonse;
+    const interest = (loan * r) / 12;
+    const monthly = interest + (k === "wolse" ? input.wolseMonthly || 0 : 0);
+    return h("tr", {}, h("th", { scope: "row" }, emo(EMO[k]), NAME[k]),
+      h("td", { text: loan ? `${short(loan)}원` : "없음" }), h("td", { text: loan ? pct(r, 2) : "–" }),
+      h("td", {}, h("b", { text: `${short(monthly)}원` })));
+  });
+  return [h("div", { class: "group loanbox" }, h("b", {}, emo("💳"), `보유 현금 ${won(input.equity)}으로 빌리면`),
+    h("div", { class: "scroll" }, h("table", { class: "num" },
+      h("thead", {}, h("tr", {}, h("th", { text: "방식" }), h("th", { text: "대출금" }), h("th", { text: "이자율" }), h("th", { text: "한 달" }))),
+      h("tbody", {}, rows))))];
+}
+
 /** 전세가 있으면 전세보증금만큼, 없으면 매매가의 절반쯤(pages.py 의 equity_for 와 같다). */
 function defaultEquity(sale, jeonse, wolseDeposit) {
   if (jeonse) return jeonse;
@@ -272,11 +324,13 @@ function initCalc() {
     jeonse: moneyField("🔑", "전세보증금", update),
     wolseDeposit: moneyField("📅", "월세 보증금", update),
     wolseMonthly: moneyField("📅", "월세", update),
-    equity: moneyField("💰", "내 돈(자기자금)", () => { mine.equity = f.equity.get(); update(); }),
+    equity: moneyField("💰", "보유 현금", () => { mine.equity = f.equity.get(); update(); }),
     years: slider("🗓️", "사는 기간", 1, 20, 1, (v) => `${v}년`, update),
     growth: slider("📈", "집값 변동", -5, 10, 0.5, (v) => (v === 0 ? "그대로" : `해마다 ${tidy(v / 100)}`), update),
-    mortgage: rateField(null, "주택담보대출", update),
-    lease: rateField(null, "전세·보증금 대출", update),
+    mortgage: rateField("📊", "매매대출 이자율", update),
+    lease: rateField("📊", "전세대출 이자율", update),
+    jl: loanPick("jeonse", "전세대출 상품", () => { const l = f.jl.get(); f.lease.set(l ? mid(l.rate) : P.rates.jeonse); mine.jl = l && l.id; update(); }),
+    bl: loanPick("buy", "매매대출 상품", () => { const l = f.bl.get(); f.mortgage.set(l ? mid(l.rate) : P.rates.mortgage); mine.bl = l && l.id; update(); }),
     deposit: rateField(null, "예금(세금 뗀 뒤)", update),
   };
   const creditId = nextId();
@@ -315,6 +369,8 @@ function initCalc() {
     f.mortgage.set(mine.mortgage ?? P.rates.mortgage);
     f.lease.set(mine.lease ?? P.rates.jeonse);
     f.deposit.set(mine.deposit ?? P.rates.depositNet);
+    f.jl.set(mine.jl);
+    f.bl.set(mine.bl);
     credit.value = String(mine.credit ?? 0);
     if (type) fill(type);
   }
@@ -322,15 +378,17 @@ function initCalc() {
   // 첫 화면은 집값부터 넣게 펼쳐 두고, 아파트 쪽은 시세가 이미 들어 있으니 내 조건만 보이고 나머지는 접어 둔다.
   const prices = h("div", { class: "fields" }, f.price.node, f.jeonse.node, f.wolseDeposit.node, f.wolseMonthly.node);
   const me = h("div", { class: "fields quick" }, f.equity.node, f.years.node, f.growth.node);
-  const rates = h("details", { class: "panel" }, h("summary", {}, emo("🏦"), "금리·세액공제 바꾸기"),
-    h("div", { class: "fields" }, f.mortgage.node, f.lease.node, f.deposit.node,
+  const loans = h("div", { class: "group" }, h("b", {}, emo("🏦"), "대출과 이자율"),
+    h("div", { class: "fields" }, f.jl.node, f.lease.node, f.bl.node, f.mortgage.node));
+  const rates = h("details", { class: "panel" }, h("summary", {}, emo("🧾"), "예금 금리·세액공제 바꾸기"),
+    h("div", { class: "fields" }, f.deposit.node,
       h("div", { class: "field" }, caption(creditId, null, "월세 세액공제"), credit)),
     h("p", { class: "dim", text: `기본 금리는 ${P.rates.source}, ${P.rates.month} 기준이에요.` }), reset);
   const controls = home
     ? [data && h("p", { class: "dim", text: `${data.name} 아파트의 최근 실거래 중앙값으로 채워 뒀어요. 내가 보는 집의 값으로 바꿔 보세요.` }),
       h("div", { class: "group" }, h("b", {}, emo("🏷️"), "집값과 보증금"), prices),
-      h("div", { class: "group" }, h("b", {}, emo("🙋"), "내 조건"), me), rates]
-    : [seg, me, h("details", { class: "panel" }, h("summary", {}, emo("🏷️"), "집값·보증금 바꾸기"), prices), rates];
+      h("div", { class: "group" }, h("b", {}, emo("🙋"), "내 조건"), me), loans, rates]
+    : [seg, me, loans, h("details", { class: "panel" }, h("summary", {}, emo("🏷️"), "집값·보증금 바꾸기"), prices), rates];
   result.before(...controls.filter(Boolean));
   start();
   render();
@@ -346,8 +404,15 @@ function initCalc() {
     };
     Object.assign(mine, { years, growth: input.growth, mortgage: input.mortgageRate, lease: input.jeonseRate, deposit: input.depositRate, credit: input.taxCreditRate });
     keep(mine);
+    const typed = { mortgage: input.mortgageRate, lease: input.jeonseRate };
+    const notes = [];
+    input.jeonseRate = fit(f.jl.get(), input.jeonse ?? input.wolseDeposit, input.area, input.equity, typed.lease, P.rates.jeonse, notes);
+    input.mortgageRate = fit(f.bl.get(), input.price, input.area, input.equity, typed.mortgage, P.rates.mortgage, notes);
     const sc = scenario(P, input);
-    result.replaceChildren(...view(sc, input, result.clientWidth || 640));
+    const out = view(sc, input, result.clientWidth || 640);
+    if (sc.ranking.length) out.splice(2, 0, ...loanTable(sc, input), ...notes.map((t) => h("p", { class: "dim", text: t })));
+    result.replaceChildren(...out);
+    Object.assign(mine, typed);
   }
 
   // 화면 너비가 바뀌면(휴대전화를 돌리면) 그림을 그 너비로 다시 그린다.

@@ -20,19 +20,32 @@ const el = (tag, cls, text) => {
 };
 
 /** 이 집을 이 방식으로 살 때: 대출, 한 달에 나가는 돈. 조건에 안 맞으면 까닭(why)을 단다. */
-function plan(kind, r, equity) {
+const LOANS = (P.loans && P.loans.items) || [];
+const mid = (x) => (x[0] + x[1]) / 2;
+
+function plan(kind, r, equity, loanId) {
+  const lp = LOANS.find((l) => l.id === loanId && l.kind === (kind === "buy" ? "buy" : "jeonse") && kind !== "wolse");
+  const p = plain(kind, r, equity, lp ? mid(lp.rate) : null);
+  if (p && lp) {
+    p.ok = p.ok && p.price <= lp.maxPrice && r[4] <= lp.maxArea && p.loan <= lp.cap;
+    p.label += ` · ${lp.name}`;
+  }
+  return p;
+}
+
+function plain(kind, r, equity, rate) {
   const [, , , , , sale, jeonse, wDep, wMon] = r;
   if (kind === "buy") {
     if (!sale) return null;
     const need = sale + acquisitionCosts(sale, r[4], P.acquisition, P.brokerage.sale).total;
     const loan = Math.max(0, need - equity);
     const limit = P.mortgage ? mortgageLimit(sale, P.mortgage.ltv, P.mortgage.caps) : Infinity;
-    return { price: sale, loan, monthly: monthlyPayment(loan, P.rates.mortgage), ok: loan <= limit, label: `매매 ${eok(sale)}` };
+    return { price: sale, loan, monthly: monthlyPayment(loan, rate ?? P.rates.mortgage), ok: loan <= limit, label: `매매 ${eok(sale)}` };
   }
   if (kind === "jeonse") {
     if (!jeonse) return null;
     const loan = Math.max(0, jeonse - equity);
-    return { price: jeonse, loan, monthly: (loan * P.rates.jeonse) / 12, ok: loan <= jeonse * JEONSE_LOAN, label: `전세 ${eok(jeonse)}` };
+    return { price: jeonse, loan, monthly: (loan * (rate ?? P.rates.jeonse)) / 12, ok: loan <= jeonse * JEONSE_LOAN, label: `전세 ${eok(jeonse)}` };
   }
   if (wMon == null) return null;
   const loan = Math.max(0, (wDep || 0) - equity);
@@ -53,12 +66,12 @@ if (root) {
 
   const read = () => {
     const f = form.elements;
-    return { kind: f.kind.value, equity: (+f.equity.value || 0) * 1e4, monthly: (+f.monthly.value || 0) * 1e4, gu: f.gu.value, size: f.size.value };
+    return { kind: f.kind.value, equity: (+f.equity.value || 0) * 1e4, monthly: (+f.monthly.value || 0) * 1e4, gu: f.gu.value, size: f.size.value, loan: f.loan ? f.loan.value : "" };
   };
 
   function draw() {
     const q = read();
-    try { localStorage.setItem(KEEP, JSON.stringify({ kind: q.kind, equity: form.elements.equity.value, monthly: form.elements.monthly.value, gu: q.gu, size: q.size })); } catch { /* 넘어간다 */ }
+    try { localStorage.setItem(KEEP, JSON.stringify({ kind: q.kind, equity: form.elements.equity.value, monthly: form.elements.monthly.value, gu: q.gu, size: q.size, loan: q.loan })); } catch { /* 넘어간다 */ }
     for (const o of root.querySelectorAll("output[data-for]")) {
       const v = (+form.elements[o.dataset.for].value || 0) * 1e4;
       o.textContent = v ? eok(v) + "원" : "";
@@ -70,7 +83,7 @@ if (root) {
       if (q.gu && r[2] !== q.gu) continue;
       const a = r[4];
       if (q.size === "s" ? a >= 60 : q.size === "m" ? a < 60 || a > 85 : q.size === "l" ? a <= 85 : false) continue;
-      const p = plan(q.kind, r, q.equity);
+      const p = plan(q.kind, r, q.equity, q.loan);
       if (!p || !p.ok || p.monthly > q.monthly) continue;
       hit.push([r, p]);
     }
