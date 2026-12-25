@@ -43,6 +43,16 @@ export function state(hours, ms, holidays) {
 
 const opened = (close, now) => ({ s: close - now <= 30 ? "soon" : "open", t: `${clock(close)}까지` });
 
+/** "09:00–18:00". 종일이면 "24시간", 자정을 넘겨 닫으면 "22:00–다음 날 02:00". s 는 slot() 이 준 것. */
+export const range = (s) => (s[0] === 0 && s[1] === 1440 ? "24시간" : `${clock(s[0])}–${s[1] > 1440 ? "다음 날 " : ""}${clock(s[1])}`);
+
+/** 오늘(공휴일이면 공휴일 칸) 밤 10시나 그 뒤까지 여는가. 자정을 넘겨 닫는 곳도 든다. build.py LATE 와 같은 시각. */
+export function late(hours, ms, holidays) {
+  const now = kst(ms);
+  const t = slot(hours, holidays[now.day] ? 8 : now.dow);
+  return !!t && t[1] >= 1320;
+}
+
 /** 두 자리 사이 직선거리(km). */
 export function km(a, b, c, d) {
   const r = Math.PI / 180;

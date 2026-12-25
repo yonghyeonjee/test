@@ -12,7 +12,7 @@ build.py — DB 를 읽어 문연약국(약국·병원 찾기) 사이트를 HTML
   /서울/강남구/역삼동/            동네(약국이 있는 읍·면·동)
   /about/                      자료 출처와 쓰는 법
   /data/…                      화면이 부르는 자료: 시·군·구별(area), 0.05도 칸별(p 약국, h 병의원), 응급실(e), 공휴일
-  /a/<해시>/                    app.js·open.js·style.css. 내용이 바뀌면 주소가 바뀌어 오래 캐시해도 된다
+  /a/<해시>/                    app.js·open.js·style.css 와 그림. 내용이 바뀌면 주소가 바뀌어 오래 캐시해도 된다
 
 "지금 영업 중"은 만들 때가 아니라 손님 브라우저에서 센다(site/open.js). 검색에 잡혀야 하는 글(응급실, 일요일·공휴일·
 밤늦게 여는 약국, 동네 약국의 영업시간)은 HTML 에 그대로 적는다 — 네이버는 자바스크립트로 그린 목록을 잘 읽지 못한다.
@@ -63,6 +63,18 @@ GU_SHARE = 0.9  # 구가 있는 시: 약국의 이만큼이 구를 적었을 때
 LATE = 2200  # 밤늦게 여는 약국: 평일에 이 시각 뒤까지
 CAP = 80  # 시·군·구 쪽에 글로 적는 목록의 길이
 CAP_HOSPITAL = 100  # 동네 쪽에 글로 적는 병의원 수
+SHOW = 6  # 글로 적는 목록에서 처음에 펼쳐 두는 수. 나머지는 접어 둔다(글은 HTML 에 그대로 있어 검색에는 읽힌다)
+SHOW_AREAS = 12  # 지역 타일도 이만큼만 펼쳐 둔다
+FAQ = [
+    ("휴일 당번약국(일요일·공휴일 약국)은 어떻게 찾나요?",
+     "‘내 주변에서 찾기’를 누른 뒤 ‘일요일’이나 ‘공휴일’을 고르면 그날 문 여는 약국이 가까운 순서로 나와요. 지역을 고르면 그 지역에서 일요일·공휴일에 여는 약국을 영업시간과 함께 볼 수 있어요."),
+    ("심야약국은 어떻게 찾나요?",
+     "‘심야’를 고르면 오늘 밤 10시 이후까지 여는 약국만 보여요. 지역 쪽에는 밤늦게 여는 약국을 따로 모아 두었어요."),
+    ("설·추석 같은 명절에도 맞나요?",
+     "오늘이 공휴일이면 요일 시간이 아니라 약국·병원이 알린 공휴일 영업시간으로 따져요. 공휴일 시간을 알리지 않은 곳은 ‘확인 필요’로 표시하니 가기 전에 전화로 확인해 주세요."),
+    ("밤에 갑자기 아프면 어디로 가야 하나요?",
+     "응급 상황이면 먼저 119에 전화하세요. ‘응급실’을 누르면 가까운 응급실과 전화번호가 나와요. 119에서는 문 연 병원과 약국도 알려 줘요."),
+]
 
 
 # ── 자료 ──────────────────────────────────────────────────────────────────
@@ -109,6 +121,21 @@ def locate(p: dict) -> tuple[str, str, str, str] | None:
         sgg = other if other and (dong in dongs or (not dong and p.get("lat") is not None and by_xy(p["lat"], p["lng"]))) else base
     city, _, gu = sgg.partition(" ")
     return sido, city, gu, dong
+
+
+def phone(raw: str | None) -> str:
+    """전화번호를 '02-555-0123' 꼴로 고르게. 걸 수 없는 것은 ''.
+
+    자료에는 '031)915-2275', '031 915 2275', 여러 회선을 적은 '031-385-7570~3', 끊는 자리가 틀린 '050-71424-0368',
+    지역번호가 없는 것이 섞여 있다. 숫자만 남겨 그대로 걸면 '~3' 의 3 이 붙어 엉뚱한 번호가 된다."""
+    d = re.sub(r"\D", "", re.split(r"[~,/]", raw or "")[0])
+    if re.fullmatch(r"1[5-8]\d{6}", d):  # 1588-0000 같은 전국 번호
+        return f"{d[:4]}-{d[4:]}"
+    if not d.startswith("0"):
+        return ""
+    cut = 2 if d.startswith("02") else 4 if d.startswith("050") else 3
+    rest = d[cut:]
+    return f"{d[:cut]}-{rest[:-4]}-{rest[-4:]}" if len(rest) in (7, 8) else ""
 
 
 def hours_text(h: dict) -> str:
@@ -184,7 +211,7 @@ def tree(places: list[dict]) -> tuple[list[Node], int]:
         top = tops.setdefault(sido, Node("sido", (short,), shown))
         if (sido, city) not in split:
             gu = ""
-        p = {**p, "gu": gu, "dong": dong, "hours": p.get("hours") or {}}
+        p = {**p, "gu": gu, "dong": dong, "hours": p.get("hours") or {}, "tel": phone(p.get("tel"))}
         top.rows.append(p)
         area = top
         if city:
@@ -219,49 +246,82 @@ def span(v: list[str]) -> str:
     return f"{clock(a)}–{'다음 날 ' if int(b) > 2400 or int(b) <= int(a) else ''}{clock(b)}"
 
 
-def week_text(h: dict) -> str:
-    """'평일 09:00–19:00 · 토 09:00–14:00 · 일 쉼 · 공휴일 정보 없음'. 평일이 날마다 다르면 같은 시간끼리 묶는다."""
-    if not h:
-        return "영업시간 정보 없음"
+def weekdays(h: dict) -> list[tuple[str, list[str] | None]]:
+    """평일을 같은 시간끼리 묶는다: [('평일', ['0900', '1900'])] 또는 [('월·수', […]), ('화', […]), ('목·금', None)]."""
     wk = [h.get(str(d)) for d in range(1, 6)]
     if all(v == wk[0] for v in wk):
-        out = ["평일 " + (span(wk[0]) if wk[0] else "쉼")]
-    else:
-        same: dict = {}
-        for d, v in zip("월화수목금", wk):
-            same.setdefault(tuple(v) if v else None, []).append(d)
-        out = [", ".join(f"{'·'.join(ds)} {span(list(v)) if v else '쉼'}" for v, ds in same.items())]
-    out += [f"{name} {span(h[d]) if h.get(d) else none}" for name, d, none in (("토", "6", "쉼"), ("일", "7", "쉼"), ("공휴일", "8", "정보 없음"))]
-    return " · ".join(out)
+        return [("평일", wk[0])]
+    same: dict = {}
+    for d, v in zip("월화수목금", wk):
+        same.setdefault(tuple(v) if v else None, []).append(d)
+    return [("·".join(ds), list(v) if v else None) for v, ds in same.items()]
+
+
+def week_parts(h: dict) -> list[tuple[str, bool]]:
+    """요일별 영업시간을 알약 하나씩으로: [('평일 09:00–19:00', True), ('토 09:00–14:00', True), ('일 쉼', False), ('공휴일 정보 없음', False)]."""
+    if not h:
+        return [("영업시간 정보 없음", False)]
+    days = [*((name, v, "쉼") for name, v in weekdays(h)), ("토", h.get("6"), "쉼"), ("일", h.get("7"), "쉼"), ("공휴일", h.get("8"), "정보 없음")]
+    return [(f"{name} {span(v) if v else none}", bool(v)) for name, v, none in days]
+
+
+def week_text(h: dict) -> str:
+    """'평일 09:00–19:00 · 토 09:00–14:00 · 일 쉼 · 공휴일 정보 없음'."""
+    return " · ".join(t for t, _ in week_parts(h))
+
+
+def is_late(v: list[str] | None) -> bool:
+    """밤 10시나 그 뒤까지 여는 시간인가(자정을 넘겨 닫는 것 포함)."""
+    return bool(v) and (int(v[1]) >= LATE or int(v[1]) <= int(v[0]))
 
 
 def closes_late(h: dict) -> bool:
-    """평일 가운데 하루라도 밤 10시 넘어까지 여는가(자정을 넘겨 닫는 곳 포함)."""
-    return any(h.get(str(d)) and (int(h[str(d)][1]) >= LATE or int(h[str(d)][1]) <= int(h[str(d)][0])) for d in range(1, 6))
-
-
-def tel(p: dict) -> str:
-    t = p.get("tel")
-    return f' · <a href="tel:{escape(re.sub(r"[^0-9+]", "", t))}">{escape(t)}</a>' if t else ""
+    """평일 가운데 하루라도 밤 10시 넘어까지 여는가."""
+    return any(is_late(h.get(str(d))) for d in range(1, 6))
 
 
 def by_place(p: dict) -> tuple:
     return (p["dong"] or "힣", p["name"])
 
 
-def plain(places: list[dict], text, cap: int | None = None, more: str = "") -> str:
-    """검색에 읽히라고 글로 적는 목록. text(p) 는 이름 옆에 적을 말."""
+def em(icon: str) -> str:
+    """꾸밈 이모지. 화면 읽어 주는 프로그램은 건너뛴다."""
+    return f'<span class="e" aria-hidden="true">{icon}</span>'
+
+
+def h2(icon: str, text: str, anchor: str = "") -> str:
+    """이모지를 앞에 단 작은 제목. anchor 는 쪽 머리의 알약이 건너뛰어 올 이름."""
+    attr = f' id="{anchor}"' if anchor else ""
+    return f"<h2{attr}>{em(icon)}{text}</h2>"
+
+
+def fold(items: list[str], show: int, cls: str) -> str:
+    """처음 show 개만 펼쳐 두고 나머지는 접는다. 두세 개 남은 것은 접지 않는다."""
+    head, tail = (items, []) if len(items) <= show + 3 else (items[:show], items[show:])
+    out = f'<ul class="{cls}">{"".join(head)}</ul>'
+    if tail:
+        out += f'<details class="fold"><summary>나머지 {len(tail):,}곳 더 보기</summary><ul class="{cls}">{"".join(tail)}</ul></details>'
+    return out
+
+
+def rows(places: list[dict], chips, cap: int | None = None, more: str = "", show: int = SHOW) -> str:
+    """검색에 읽히라고 HTML 에 적는 목록: 이름 · 전화 · 영업시간 알약 · 주소. chips(p) 는 [(글, 여는 날인가)]."""
     cut = places if cap is None else places[:cap]
-    li = "".join(
-        f"<li><b>{escape(p['name'])}</b>{' <span>' + escape(t) + '</span>' if (t := text(p)) else ''}"
-        f"<p>{escape(p['addr'] or '')}{tel(p)}</p></li>" for p in cut)
+    off = ' class="off"'
+
+    def li(p: dict) -> str:
+        call = f' <a class="r-call" href="tel:{p["tel"].replace("-", "")}">{em("📞")}{p["tel"]}</a>' if p["tel"] else ""
+        hrs = " ".join(f"<span{'' if on else off}>{escape(t)}</span>" for t, on in chips(p))
+        return (f'<li><div class="r-top"><b>{escape(p["name"])}</b>{call}</div>' + (f'<p class="hrs">{hrs}</p>' if hrs else "")
+                + (f'<p class="r-addr">{escape(p["addr"])}</p>' if p["addr"] else "") + "</li>")
+
     rest = f'<p class="dim">이 밖에 {len(places) - len(cut):,}곳이 더 있어요. {more}</p>' if len(places) > len(cut) else ""
-    return f'<ul class="plain">{li}</ul>{rest}'
+    return fold([li(p) for p in cut], show, "rows") + rest
 
 
-def links(items: list[tuple[str, str, int | None]]) -> str:
-    return '<ul class="areas">' + "".join(
-        f'<li><a href="{url}">{escape(name)}{"" if n is None else f"<span>약국 {n:,}</span>"}</a></li>' for name, url, n in items) + "</ul>"
+def links(items: list[tuple[str, str, int | None]], cls: str = "areas", show: int = 10 ** 6) -> str:
+    """지역 타일."""
+    return fold([f'<li><a href="{url}"><b>{escape(name)}</b>{"" if n is None else f"<span>약국 {n:,}</span>"}</a></li>' for name, url, n in items], show, cls)
 
 
 def n_of(node: Node, kind: str = "pharmacy") -> int:
@@ -270,15 +330,21 @@ def n_of(node: Node, kind: str = "pharmacy") -> int:
 
 # ── 쪽 ────────────────────────────────────────────────────────────────────
 
+ER_NOTE = '<p class="dim">응급실은 24시간 열지만, 가기 전에 전화로 진료가 되는지 확인하세요.</p>'
+
+
 class Site:
     def __init__(self, assets: str, updated: str):
         self.assets, self.updated = assets, updated
 
-    def page(self, title: str, desc: str, url: str, body: str, crumbs: list[tuple[str, str]] = (), noindex: bool = False) -> str:
+    def page(self, title: str, desc: str, url: str, body: str, crumbs: list[tuple[str, str]] = (), noindex: bool = False, ld: list[dict] = ()) -> str:
         e, full = escape, SITE + url
-        nav = "".join(f' › <a href="{u}">{e(n)}</a>' for n, u in crumbs)
-        nav = f'<nav aria-label="현재 위치">{nav}</nav>' if nav else ""
-        ld = []
+        nav = ""
+        if crumbs:
+            trail, cur = [("홈", "/"), *crumbs], ' aria-current="page"'
+            nav = '<nav class="crumbs" aria-label="현재 위치">' + "".join(
+                f'<a href="{u}"{cur if i == len(trail) - 1 else ""}>{e(n)}</a>' for i, (n, u) in enumerate(trail)) + "</nav>"
+        ld = list(ld)
         if url == "/":
             ld.append({"@context": "https://schema.org", "@type": "WebSite", "name": NAME, "alternateName": [f"{NAME} - {TAGLINE}", "문 연 약국"], "url": SITE + "/", "inLanguage": "ko"})
         if crumbs:
@@ -293,30 +359,50 @@ class Site:
 <meta property="og:site_name" content="{NAME}"><meta property="og:type" content="website"><meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{full}">
 <meta property="og:image" content="{SITE}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
-<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#0b6b4f">
+<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#0b7a57">
 <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="{self.assets}/style.css"><script type="module" src="{self.assets}/app.js"></script>{script}</head>
-<body><header><a class="brand" href="/">{NAME}</a>{nav}</header>
-<main>{body}</main>
-<footer><p><b>가기 전에 꼭 전화해 보세요.</b> 실제 영업시간은 자료와 다를 수 있어요. 공휴일과 명절에는 바뀌는 곳이 많아요.</p>
-<p>자료: 국립중앙의료원·한국천문연구원(공공데이터포털), {e(self.updated)} 기준. <a href="/about/">자료와 쓰는 법</a></p></footer></body></html>
+<link rel="stylesheet" href="{self.assets}/style.css"><script type="module" src="{self.assets}/app.js"></script>
+<noscript><style>#finder,.quick,#near,#where{{display:none}}</style></noscript>{script}</head>
+<body><header class="bar"><a class="brand" href="/"><img src="/icon.svg" width="26" height="26" alt="">{NAME}</a><a class="sos" href="tel:119">{em("🚨")}응급 119</a></header>
+<main>{nav}{body}</main>
+<footer><p class="tip">{em("☎️")}<span><b>가기 전에 꼭 전화해 보세요.</b> 실제 영업시간은 자료와 다를 수 있어요. 공휴일과 명절에는 바뀌는 곳이 많아요.</span></p>
+<p>자료: 국립중앙의료원·한국천문연구원(공공데이터포털) · {e(self.updated)} 기준 · <a href="/about/">자료와 쓰는 법</a></p></footer></body></html>
 """
 
-    def finder(self, area: str = "", gu: str = "", dongs: list[tuple[str, str]] = (), picked: str = "") -> str:
-        """지금 문 연 곳 목록(site/app.js 가 그린다). dongs 는 (값, 보이는 이름)."""
+    def finder(self, area: str = "", gu: str = "", dongs: list[tuple[str, str]] = (), picked: str = "", near: bool = True) -> str:
+        """지금 문 연 곳 목록(site/app.js 가 그린다). dongs 는 (값, 보이는 이름).
+
+        near: '내 주변에서 찾기' 단추를 여기 둘까(첫 화면은 위쪽 그림 칸에 있다).
+        지역 자료가 있는 쪽은 받는 동안 빈 카드 셋을 보이고, 없는 쪽(첫 화면·시·도)은 위치를 받을 때까지 고르는 칸을 숨긴다(idle)."""
         dong = ""
         if dongs:
             dong = '<select id="dong" aria-label="동네 고르기" autocomplete="off"><option value="">동네 전체</option>' + "".join(
                 f'<option value="{escape(v)}"{" selected" if v == picked else ""}>{escape(name)}</option>' for v, name in dongs) + "</select>"
-        return f"""<p id="today"></p>
-<a class="sos" href="tel:119"><b>응급 상황이면 119</b> · 문 연 병원·약국도 물어볼 수 있어요</a>
-<section id="finder" data-area="{escape(area)}" data-gu="{escape(gu)}" hidden><h2 class="sr">지금 문 연 곳 찾기</h2>
-<button id="near" type="button">내 주변 찾기</button><p id="where" role="status"></p>
-<div class="tabs"><button type="button" data-kind="p" aria-pressed="true">약국</button><button type="button" data-kind="h" aria-pressed="false">병원·의원</button><button type="button" data-kind="e" aria-pressed="false">응급실</button></div>
-<div class="opts"><label id="open-wrap"><input type="checkbox" id="open-only" checked autocomplete="off">지금 문 연 곳만</label>{dong}
-<span id="subs" hidden><select id="sub" aria-label="병원 종류" autocomplete="off"><option value="">모든 병원</option><option>병원·의원</option><option>치과</option><option>한의원</option><option>요양병원</option></select></span></div>
-<p id="count" role="status"></p><ul id="list"></ul><button id="more" type="button" hidden>더 보기</button></section>
-<noscript><p>지금 문 연 곳만 골라 보려면 자바스크립트를 켜 주세요. 아래 목록은 그대로 볼 수 있어요.</p></noscript>"""
+        tab = lambda kind, icon, name, on="false": f'<button type="button" data-kind="{kind}" aria-pressed="{on}">{em(icon)}{name}</button>'
+        chip = lambda when, label, on="false": f'<button type="button" data-when="{when}" aria-pressed="{on}">{label}</button>'
+        btn = f'<button id="near" type="button">{em("📍")}내 주변에서 찾기</button><p id="where" role="status"></p>' if near else ""
+        idle, wait = ("", ' aria-busy="true">' + '<li class="place skel"></li>' * 3) if area else (' class="idle"', ">")
+        return f"""<section id="finder"{idle} data-area="{escape(area)}" data-gu="{escape(gu)}"><h2 class="sr">지금 문 연 곳 찾기</h2>
+{btn}<div class="ctrl"><div class="tabs" role="group" aria-label="찾는 곳">{tab("p", "💊", "약국", "true")}{tab("h", "🏥", "병원·의원")}{tab("e", "🚑", "응급실")}</div>
+<div class="chips" id="whens" role="group" aria-label="여는 때">{chip("now", '<i class="dot"></i>지금 영업', "true")}{chip("late", em("🌙") + "심야")}{chip("sun", em("☀️") + "일요일")}{chip("hol", em("🗓️") + "공휴일")}{chip("all", "전체")}</div>
+<div class="picks">{dong}<select id="sub" aria-label="병원 종류" autocomplete="off" hidden><option value="">모든 병원</option><option>병원·의원</option><option>치과</option><option>한의원</option><option>요양병원</option></select></div></div>
+<p id="count" role="status"></p><ul id="list"{wait}</ul><button id="more" type="button" hidden>더 보기</button></section>
+<noscript><p class="dim">지금 문 연 곳을 골라 보려면 자바스크립트를 켜 주세요. 아래 목록은 그대로 볼 수 있어요.</p></noscript>"""
+
+    @staticmethod
+    def stats(items: list[tuple[str, str, int, str, str]]) -> str:
+        """쪽 머리의 숫자 알약: (이모지, 이름, 수, 누르면 갈 곳, 색). 갈 곳이 있어도 수가 0 이면 누르지 못하게 글자만 적는다."""
+        out = ""
+        for icon, name, n, to, cls in items:
+            inner = f"{em(icon)}{name} <b>{n:,}</b>"
+            cell = f'<a href="{to}">{inner}</a>' if to and n else f"<span>{inner}</span>"
+            out += f'<li class="{cls}">{cell}</li>' if cls else f"<li>{cell}</li>"
+        return f'<ul class="stats">{out}</ul>'
+
+    @staticmethod
+    def head(h1: str, lead: str, stats: str = "") -> str:
+        """쪽 머리: 오늘 날짜(app.js 가 적는다) · 제목 · 숫자 알약 · 한 줄 설명."""
+        return f'<p id="today" class="eyebrow"></p><h1>{h1}</h1>{stats}<p class="lead">{lead}</p>'
 
     @staticmethod
     def crumbs(node: Node) -> list[tuple[str, str]]:
@@ -328,11 +414,12 @@ class Site:
 
     def sido_page(self, node: Node) -> str:
         """시·군·구를 고르는 쪽. 세종은 시·군·구가 없어 area_page 로 만든다."""
-        name, ph, er = node.label, n_of(node), sorted(node.of("emergency"), key=lambda p: (p["addr"] or "", p["name"]))
-        body = f"<h1>{escape(name)} 약국·병원 찾기</h1><p class=\"lead\">{escape(name)}에서 지금 문 연 약국·병원·응급실을 찾아보세요. 일요일·공휴일·밤늦게 여는 약국은 시·군·구를 고르면 나와요.</p>"
-        body += self.finder() + f"<h2>{escape(name)} 시·군·구</h2>" + links(sorted((k.name, k.url, n_of(k)) for k in node.kids.values()))
+        name, ph, er, e = node.label, n_of(node), sorted(node.of("emergency"), key=lambda p: (p["addr"] or "", p["name"])), escape
+        body = self.head(f"{e(name)} 약국·병원 찾기", f"{e(name)}에서 지금 문 연 약국·병원·응급실을 찾아보세요. 시·군·구를 고르면 일요일·공휴일·밤늦게 여는 약국이 나와요.",
+                         self.stats([("💊", "약국", ph, "", ""), ("🏥", "병원·의원", n_of(node, "hospital"), "", ""), ("🚑", "응급실", len(er), "#er", "s-er")]))
+        body += self.finder() + h2("🗺️", f"{e(name)} 시·군·구") + links(sorted((k.name, k.url, n_of(k)) for k in node.kids.values()))
         if er:
-            body += f"<h2>{escape(name)} 응급실 {len(er)}곳</h2><p class=\"dim\">응급실은 24시간 열지만, 가기 전에 전화로 진료가 되는지 확인하세요.</p>" + plain(er, lambda p: "")
+            body += h2("🚑", f"{e(name)} 응급실 {len(er)}곳", "er") + ER_NOTE + rows(er, lambda p: [])
         title = f"{name} 약국·병원 찾기 · 일요일·공휴일·심야 문 여는 곳 | {NAME}"
         desc = f"{name} 약국 {ph:,}곳, 병원·의원 {n_of(node, 'hospital'):,}곳, 응급실 {len(er)}곳. 지금 영업 중인 곳과 일요일·공휴일·밤늦게 여는 약국을 시·군·구별로 찾아보세요."
         return self.page(title, desc, node.url, body, self.crumbs(node))
@@ -341,6 +428,7 @@ class Site:
         """시·군·구(와 구가 있는 시의 구) 쪽."""
         label, city = node.label, node if node.level != "gu" else node.parent
         ph = sorted(node.of("pharmacy"), key=by_place)
+        ho = sorted(node.of("hospital"), key=by_place)
         er = sorted(city.of("emergency"), key=lambda p: p["name"])
         sun, hol, late = ([p for p in ph if f(p["hours"])] for f in (lambda h: "7" in h, lambda h: "8" in h, closes_late))
         dong_nodes = [d for n in ([node] if node.level != "city" else [node, *(k for k in node.kids.values() if k.level == "gu")])
@@ -351,32 +439,35 @@ class Site:
             dongs = [(v, name.split(" (")[0]) for v, name in dongs]
         more = "동네를 고르면 그 동네 약국을 모두 볼 수 있어요."
         e = escape
-        body = f"<h1>{e(label)} 약국·병원</h1><p class=\"lead\">{e(label)}에서 지금 문 연 약국·병원·응급실이에요. 약국 {len(ph):,}곳 가운데 일요일에 {len(sun):,}곳, 공휴일에 {len(hol):,}곳이 문을 열어요.</p>"
+        stats = self.stats([("💊", "약국", len(ph), "", ""), ("☀️", "일요일", len(sun), "#sun", "s-sun"), ("🗓️", "공휴일", len(hol), "#hol", "s-hol"),
+                            *([("🌙", "심야", len(late), "#late", "s-late")] if late else []),
+                            *([("🏥", "병원·의원", len(ho), "", "")] if ho else []), *([("🚑", "응급실", len(er), "#er", "s-er")] if er else [])])
+        body = self.head(f"{e(label)} 약국·병원", f"{e(label)}에서 지금 문 연 약국·병원·응급실을 찾아보세요.", stats)
         body += self.finder("/".join(city.path), node.path[-1] if node.level == "gu" else "", sorted(dongs, key=lambda x: x[1]))
         if er:
             where = e(city.label) if node.level == "gu" else e(label)
-            body += f"<h2>{where} 응급실 {len(er)}곳</h2><p class=\"dim\">응급실은 24시간 열지만, 가기 전에 전화로 진료가 되는지 확인하세요.</p>" + plain(er, lambda p: "")
-        for name, got, text in (("일요일에 여는 약국", sun, lambda p: "일 " + span(p["hours"]["7"])),
-                                ("공휴일에 여는 약국", hol, lambda p: "공휴일 " + span(p["hours"]["8"])),
-                                ("밤늦게 여는 약국(밤 10시 이후)", late, lambda p: week_text(p["hours"]).split(" · ")[0])):
-            if not got and name.startswith("밤늦게"):
+            body += h2("🚑", f"{where} 응급실 {len(er)}곳", "er") + ER_NOTE + rows(er, lambda p: [])
+        for icon, key, name, got, chips in (
+                ("☀️", "sun", "일요일에 여는 약국", sun, lambda p: [("일 " + span(p["hours"]["7"]), True)]),
+                ("🗓️", "hol", "공휴일에 여는 약국", hol, lambda p: [("공휴일 " + span(p["hours"]["8"]), True)]),
+                ("🌙", "late", "밤늦게 여는 약국(밤 10시 이후)", late, lambda p: [(f"{d} {span(v)}", True) for d, v in weekdays(p["hours"]) if is_late(v)])):
+            if not got and key == "late":
                 continue
-            body += f"<h2>{e(label)} {name} {len(got):,}곳</h2>"
-            body += plain(got, text, CAP, more) if got else "<p class=\"dim\">자료에 알린 곳이 없어요. 가까운 다른 지역을 보거나 119에 물어보세요.</p>"
+            body += h2(icon, f"{e(label)} {name} {len(got):,}곳", key)
+            body += rows(got, chips, CAP, more) if got else '<p class="dim">자료에 알린 곳이 없어요. 가까운 다른 지역을 보거나 119에 물어보세요.</p>'
         # 주말·공휴일에 진료하는 병의원. 없으면 제목도 적지 않는다(약국과 달리 없는 지역이 많다).
-        ho = sorted(node.of("hospital"), key=by_place)
-        for name, d in (("일요일에 진료하는 병원·의원", "7"), ("공휴일에 진료하는 병원·의원", "8")):
+        for name, d, day in (("일요일에 진료하는 병원·의원", "7", "일"), ("공휴일에 진료하는 병원·의원", "8", "공휴일")):
             got = [p for p in ho if d in p["hours"]]
             if got:
-                body += f"<h2>{e(label)} {name} {len(got):,}곳</h2>" + plain(
-                    got, lambda p: span(p["hours"][d]), CAP_HOSPITAL, "위 목록에서 ‘병원·의원’을 누르면 지금 문 연 곳을 모두 볼 수 있어요.")
+                body += h2("🏥", f"{e(label)} {name} {len(got):,}곳") + rows(
+                    got, lambda p, d=d, day=day: [(f"{day} {span(p['hours'][d])}", True)], CAP_HOSPITAL, "위 목록에서 ‘병원·의원’을 누르면 지금 문 연 곳을 모두 볼 수 있어요.")
         if node.level == "city" and any(k.level == "gu" for k in node.kids.values()):
-            body += f"<h2>{e(label)} 구별로 보기</h2>" + links([(k.path[-1], k.url, n_of(k)) for k in node.kids.values() if k.level == "gu"])
+            body += h2("🗺️", f"{e(label)} 구별로 보기") + links([(k.path[-1], k.url, n_of(k)) for k in node.kids.values() if k.level == "gu"])
         if dong_nodes:
-            body += f"<h2>{e(label)} 동네별 약국</h2>" + links(sorted(((n, d.url, n_of(d)) for d, (_, n) in zip(dong_nodes, dongs)), key=lambda x: x[0]))
+            body += h2("📍", f"{e(label)} 동네별 약국") + links(sorted(((n, d.url, n_of(d)) for d, (_, n) in zip(dong_nodes, dongs)), key=lambda x: x[0]), show=SHOW_AREAS)
         sibs = [k for k in node.parent.kids.values() if k is not node and k.level == node.level] if node.parent else []
         if sibs:
-            body += f"<h2>{e(node.parent.label)}의 다른 지역</h2>" + links(sorted((k.name, k.url, n_of(k)) for k in sibs))
+            body += h2("🧭", f"{e(node.parent.label)}의 다른 지역") + links(sorted((k.name, k.url, n_of(k)) for k in sibs), show=SHOW_AREAS)
         title = f"{label} 약국 · 일요일·공휴일·심야 문 여는 약국과 병원 | {NAME}"
         desc = (f"{label} 약국 {len(ph):,}곳 가운데 일요일에 {len(sun):,}곳, 공휴일에 {len(hol):,}곳이 문을 열어요. "
                 f"지금 영업 중인 약국·병원·응급실과 밤늦게 여는 약국을 전화번호·영업시간과 함께 찾아보세요.")
@@ -392,53 +483,63 @@ class Site:
         gu, dong = (up.path[-1] if up.level == "gu" else ""), node.path[-1]
         sibs = [d for d in up.kids.values() if d.level == "dong"]
         opts = [(f"{gu}|{d.path[-1]}" if gu else d.path[-1], d.path[-1]) for d in sibs]
-        body = f"<h1>{e(label)} 약국·병원</h1><p class=\"lead\">{e(label)} 약국 {len(ph):,}곳의 영업시간이에요. 일요일에 {sun:,}곳, 공휴일에 {hol:,}곳이 문을 열어요.</p>"
+        stats = self.stats([("💊", "약국", len(ph), "#ph", ""), ("☀️", "일요일", sun, "", "s-sun"), ("🗓️", "공휴일", hol, "", "s-hol"),
+                            *([("🏥", "병원·의원", len(ho), "#ho", "")] if ho else [])])
+        body = self.head(f"{e(label)} 약국·병원", f"{e(label)} 약국 {len(ph):,}곳의 요일별 영업시간과 지금 문 연 곳이에요.", stats)
         body += self.finder("/".join(city.path), gu, opts, f"{gu}|{dong}" if gu else dong)
-        body += f"<h2>{e(label)} 약국 {len(ph):,}곳 영업시간</h2>" + self.detail(ph)
+        body += h2("💊", f"{e(label)} 약국 {len(ph):,}곳 영업시간", "ph") + rows(ph, lambda p: week_parts(p["hours"]))
         if ho:
-            body += f"<h2>{e(label)} 병원·의원 {len(ho):,}곳</h2>" + self.detail(ho[:CAP_HOSPITAL])
-            if len(ho) > CAP_HOSPITAL:
-                body += f'<p class="dim">이 밖에 {len(ho) - CAP_HOSPITAL:,}곳이 더 있어요. 위 목록에서 ‘병원·의원’을 누르면 모두 볼 수 있어요.</p>'
+            body += h2("🏥", f"{e(label)} 병원·의원 {len(ho):,}곳", "ho") + rows(ho, lambda p: week_parts(p["hours"]), CAP_HOSPITAL, "위 목록에서 ‘병원·의원’을 누르면 모두 볼 수 있어요.")
         others = [d for d in sibs if d is not node]
         if others:
-            body += f"<h2>{e(up.label)}의 다른 동네</h2>" + links([(d.path[-1], d.url, n_of(d)) for d in others])
+            body += h2("📍", f"{e(up.label)}의 다른 동네") + links([(d.path[-1], d.url, n_of(d)) for d in others], show=SHOW_AREAS)
         title = f"{label} 약국 {len(ph):,}곳 영업시간 · 일요일·공휴일 문 여는 곳 | {NAME}"
         desc = (f"{label} 약국 {len(ph):,}곳" + (f"과 병원·의원 {len(ho):,}곳" if ho else "") + f"의 요일별 영업시간과 전화번호. "
                 f"일요일에 {sun:,}곳, 공휴일에 {hol:,}곳이 문을 열어요. 지금 영업 중인 곳을 바로 확인하세요.")
         return self.page(title, desc, node.url, body, self.crumbs(node))
 
-    @staticmethod
-    def detail(places: list[dict]) -> str:
-        """이름 · 주소 · 전화 · 요일별 영업시간."""
-        return '<ul class="plain">' + "".join(
-            f"<li><b>{escape(p['name'])}</b><p>{escape(p['addr'] or '')}{tel(p)}</p><p>{escape(week_text(p['hours']))}</p></li>" for p in places) + "</ul>"
-
     def home(self, tops: list[Node]) -> str:
         n = {k: sum(n_of(t, k) for t in tops) for k in CODE}
-        body = f"""<h1>{NAME} <small>{TAGLINE}</small></h1>
-<p class="lead">일요일·공휴일·밤늦게도 문 연 약국과 병원, 응급실을 바로 찾아보세요. 전국 약국 {n['pharmacy']:,}곳, 병원·의원 {n['hospital']:,}곳의 영업시간을 지금 시각에 맞춰 보여 드려요.</p>
-{self.finder()}
-<h2>지역으로 찾기</h2>{links([(t.label, t.url, n_of(t)) for t in tops])}
-<section class="text"><h2>이렇게 쓰세요</h2>
-<p><b>지금 문 연 약국 찾기</b> — ‘내 주변 찾기’를 누르면 가까운 순서로, 지역을 고르면 그 동네에서 지금 영업 중인 약국만 보여요. 곧 닫는 곳은 따로 표시해요.</p>
-<p><b>일요일·공휴일 약국(휴일 당번약국)</b> — 지역 쪽마다 일요일과 공휴일에 여는 약국을 영업시간과 함께 적어 두었어요. 설·추석 같은 연휴에는 그날이 공휴일인지까지 따져 보여 드려요.</p>
-<p><b>심야약국</b> — 밤 10시 넘어까지 여는 약국을 지역별로 모았어요.</p>
-<p><b>병원·응급실</b> — 주말과 밤에 진료하는 병원·의원·치과·한의원, 그리고 응급실 전화번호를 찾을 수 있어요. 응급 상황이면 먼저 119에 전화하세요.</p></section>"""
+        # 바로 찾기: 누르면 갈래·때를 고르고 내 주변에서 찾는다(site/app.js 의 data-go)
+        tile = lambda go, cls, icon, name: f'<li><button type="button" data-go="{go}"><span class="q {cls}" aria-hidden="true">{icon}</span>{name}</button></li>'
+        tiles = (tile("p,now", "q-now", "💊", "문 연 약국") + tile("p,late", "q-late", "🌙", "심야 약국") + tile("p,sun", "q-sun", "☀️", "일요일 약국")
+                 + tile("p,hol", "q-hol", "🗓️", "공휴일 약국") + tile("h,now", "q-hos", "🏥", "문 연 병원") + tile("e,now", "q-er", "🚑", "응급실"))
+        faq = "".join(f"<details><summary>{escape(q)}</summary><p>{escape(a)}</p></details>" for q, a in FAQ)
+        body = f"""<section class="hero"><img class="hero-art" src="{self.assets}/hero.svg" width="220" height="170" alt="" fetchpriority="high">
+<p id="today" class="eyebrow"></p><h1><span class="h1-brand">{NAME}</span> 지금 문 연 <span class="nb">약국·병원 찾기</span></h1>
+<p class="hero-sub">일요일·공휴일·밤늦게도, 지금 여는 곳만 골라 보여 드려요.</p>
+<button id="near" type="button">{em("📍")}내 주변에서 찾기</button><p id="where" role="status"></p></section>
+<h2 class="sr">바로 찾기</h2><ul class="quick">{tiles}</ul>
+{self.finder(near=False)}
+<ul class="counts"><li><b>{n['pharmacy']:,}</b><span>전국 약국</span></li><li><b>{n['hospital']:,}</b><span>병원·의원</span></li><li><b>{n['emergency']:,}</b><span>응급실</span></li></ul>
+{h2("🗺️", "지역으로 찾기", "regions")}{links([(t.label, t.url, n_of(t)) for t in tops], "areas sido")}
+{h2("💬", "자주 묻는 것")}<div class="faq">{faq}</div>"""
+        ld = [{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}]
         return self.page(f"{NAME} - {TAGLINE} (일요일·공휴일·심야)",
-                         "지금 영업 중인 약국과 병원, 응급실을 내 주변과 동네별로 찾아보세요. 일요일·공휴일·심야에 문 여는 약국의 영업시간과 전화번호를 함께 보여 드려요.", "/", body)
+                         "지금 영업 중인 약국과 병원, 응급실을 내 주변과 동네별로 찾아보세요. 일요일·공휴일·심야에 문 여는 약국의 영업시간과 전화번호를 함께 보여 드려요.", "/", body, ld=ld)
 
     def about(self) -> str:
-        body = f"""<h1>{NAME} 자료와 쓰는 법</h1><section class="text">
-<p>{NAME}은 휴일이나 밤에 약국·병원을 찾을 때 <b>지금 문 연 곳</b>을 바로 볼 수 있게 만든 사이트예요. 가입이나 앱 설치 없이 쓸 수 있어요.</p>
-<h2>어떤 자료인가요</h2>
-<p>국립중앙의료원이 공공데이터포털에 공개하는 전국 약국 정보, 전국 병·의원 찾기, 전국 응급의료기관 정보와 한국천문연구원의 특일 정보(공휴일)를 받아 보여 드려요. 지금 화면의 자료는 {escape(self.updated)}에 받은 것이에요.</p>
-<h2>‘지금 문 연 곳’은 어떻게 정하나요</h2>
-<p>약국과 병원이 알린 요일별 영업시간을 지금 시각(한국 시간)과 맞춰 봐요. 오늘이 공휴일이면 요일 시간이 아니라 공휴일 영업시간으로 따져요. 공휴일 시간을 알리지 않은 곳은 ‘확인 필요’로 표시해요. 30분 안에 닫는 곳은 ‘곧 닫음’으로 보여요.</p>
-<h2>꼭 알아 두세요</h2>
-<p>영업시간은 기관이 알린 것이라 실제와 다를 수 있어요. 임시 휴무나 명절 연휴의 변경은 바로 반영되지 않아요. <b>가기 전에 전화로 확인</b>해 주세요. 응급 상황이면 119에 전화하세요. 119에서는 문 연 병원과 약국도 알려 줘요.</p>
-<h2>내 위치</h2>
-<p>‘내 주변 찾기’를 누르면 브라우저가 위치를 물어봐요. 위치는 가까운 순서로 줄 세우는 데만 쓰고, 정확한 위치는 기기 밖으로 보내거나 저장하지 않아요. 가까운 구역의 목록을 받아 와 기기 안에서 거리를 재요.</p></section>"""
+        badge = lambda cls, name, text: f'<li><span class="badge {cls}">{name}</span>{text}</li>'
+        body = f"""<h1>{NAME} 자료와 쓰는 법</h1>
+<p class="lead">{NAME}은 휴일이나 밤에 약국·병원을 찾을 때 <b>지금 문 연 곳</b>을 바로 볼 수 있게 만든 사이트예요. 가입이나 앱 설치 없이 쓸 수 있어요.</p>
+<div class="notes">
+<section>{h2("🗂️", "어떤 자료인가요")}
+<p>국립중앙의료원이 공공데이터포털에 공개하는 전국 약국 정보, 전국 병·의원 찾기, 전국 응급의료기관 정보와 한국천문연구원의 특일 정보(공휴일)를 받아 보여 드려요. 지금 화면의 자료는 {escape(self.updated)}에 받은 것이에요.</p></section>
+<section>{h2("⏰", "‘지금 문 연 곳’은 어떻게 정하나요")}
+<p>약국과 병원이 알린 요일별 영업시간을 지금 시각(한국 시간)과 맞춰 봐요. 오늘이 공휴일이면 요일 시간이 아니라 공휴일 영업시간으로 따져요.</p>
+<ul class="legend">{badge("b-open", "영업 중", "지금 영업시간 안이에요")}{badge("b-soon", "곧 닫음", "30분 안에 닫아요")}{badge("", "닫힘", "오늘 영업이 끝났거나 쉬는 날이에요")}{badge("b-soon", "확인 필요", "공휴일 시간을 알리지 않은 곳이에요")}</ul></section>
+<section>{h2("☎️", "꼭 알아 두세요")}
+<p>영업시간은 기관이 알린 것이라 실제와 다를 수 있어요. 임시 휴무나 명절 연휴의 변경은 바로 반영되지 않아요. <b>가기 전에 전화로 확인</b>해 주세요. 응급 상황이면 119에 전화하세요. 119에서는 문 연 병원과 약국도 알려 줘요.</p></section>
+<section>{h2("📍", "내 위치")}
+<p>‘내 주변에서 찾기’를 누르면 브라우저가 위치를 물어봐요. 위치는 가까운 순서로 줄 세우는 데만 쓰고, 정확한 위치는 기기 밖으로 보내거나 저장하지 않아요. 가까운 구역의 목록을 받아 와 기기 안에서 거리를 재요.</p></section>
+</div><p><a class="btn" href="/">지금 문 연 곳 찾으러 가기</a></p>"""
         return self.page(f"자료와 쓰는 법 | {NAME}", f"{NAME}이 쓰는 자료(국립중앙의료원·한국천문연구원)와 ‘지금 문 연 곳’을 정하는 방법, 알아 둘 점.", "/about/", body, [("자료와 쓰는 법", "/about/")])
+
+    def lost(self) -> str:
+        body = f"""<div class="lost"><img src="{self.assets}/empty.svg" width="160" height="120" alt=""><h1>쪽을 찾지 못했어요</h1>
+<p class="dim">주소가 바뀌었거나 없는 쪽이에요.</p><p><a class="btn" href="/">첫 화면에서 다시 찾기</a></p></div>"""
+        return self.page(f"쪽을 찾지 못했어요 | {NAME}", "주소를 다시 확인해 주세요.", "/404.html", body, noindex=True)
 
 
 # ── 만들기 ────────────────────────────────────────────────────────────────
@@ -458,7 +559,7 @@ def build(places: list[dict], holidays: list[dict], out: Path) -> dict:
 
     js = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
     src = HERE / "site"
-    code = ("app.js", "open.js", "style.css")
+    code = ("app.js", "open.js", "style.css", "hero.svg", "empty.svg")
     assets = "/a/" + hashlib.sha256(b"".join((src / f).read_bytes() for f in code)).hexdigest()[:12]
     for f in code:
         (out / assets[1:]).mkdir(parents=True, exist_ok=True)
@@ -496,8 +597,7 @@ def build(places: list[dict], holidays: list[dict], out: Path) -> dict:
 
     put("index.html", site.home(tops))
     put("about/index.html", site.about())
-    put("404.html", site.page(f"쪽을 찾지 못했어요 | {NAME}", "주소를 다시 확인해 주세요.", "/404.html",
-                              '<h1>쪽을 찾지 못했어요</h1><p>주소가 바뀌었거나 없는 쪽이에요. <a href="/">첫 화면에서 다시 찾기</a></p>', noindex=True))
+    put("404.html", site.lost())
     put("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
         f"<url><loc>{SITE}{u}</loc><lastmod>{at.date()}</lastmod></url>\n" for u in urls) + "</urlset>\n")
     put("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")

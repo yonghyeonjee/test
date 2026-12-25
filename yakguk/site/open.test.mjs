@@ -1,6 +1,6 @@
 // node yakguk/site/open.test.mjs
 import assert from "node:assert/strict";
-import { state, slot, sort, km, clock } from "./open.js";
+import { state, slot, sort, km, clock, range, late } from "./open.js";
 
 const at = (s) => Date.parse(`${s}:00+09:00`);
 const hol = { "2026-12-25": "기독탄신일" };
@@ -34,6 +34,18 @@ assert.equal(state(week, Date.parse("2026-12-21T01:00:00Z"), hol).t, "18:00까�
 assert.deepEqual(slot("2200-0600|||||||", 1), [1320, 1800]);
 assert.equal(slot("0900-1800|||||||", 2), null);
 assert.equal(clock(1560), "02:00");
+assert.equal(range([540, 1080]), "09:00–18:00");
+assert.equal(range([0, 1440]), "24시간");
+assert.equal(range([1320, 1560]), "22:00–다음 날 02:00");
+// 심야: 오늘 밤 10시나 그 뒤까지. 공휴일에는 공휴일 칸으로 본다
+const lt = (h, t) => late(h, at(t), hol);
+assert.equal(lt(week, "2026-12-21T10:00"), false); // 월요일 18시까지
+assert.equal(lt(week, "2026-12-18T10:00"), true); // 금요일은 새벽 2시까지
+assert.equal(lt("0900-2200|||||||", "2026-12-21T10:00"), true);
+assert.equal(lt("0900-2130|||||||", "2026-12-21T10:00"), false);
+assert.equal(lt(week, "2026-12-25T10:00"), false); // 공휴일인 금요일은 14시까지
+assert.equal(lt(week, "2026-12-20T10:00"), false); // 쉬는 날
+assert.equal(lt("0000-2359|||||||", "2026-12-21T10:00"), true);
 assert.equal(sort("서울밝은치과의원"), "치과");
 assert.equal(sort("가나한의원"), "한의원");
 assert.equal(sort("효요양병원"), "요양병원");
