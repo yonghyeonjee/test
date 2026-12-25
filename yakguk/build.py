@@ -381,7 +381,8 @@ class Site:
 <body><header class="bar"><a class="brand" href="/"><img src="/icon.svg" width="26" height="26" alt="">{NAME}</a><span class="bar-r"><button class="share" type="button" data-share hidden>{em("📤")}공유</button><a class="sos" href="tel:119">{em("🚨")}응급 119</a></span></header>
 <main>{nav}{body}{ad("bottom") if not noindex else ""}</main>
 <footer><p class="tip">{em("☎️")}<span><b>가기 전에 꼭 전화해 보세요.</b> 실제 영업시간은 자료와 다를 수 있어요. 공휴일과 명절에는 바뀌는 곳이 많아요.</span></p>
-<p>자료: 국립중앙의료원·한국천문연구원(공공데이터포털) · {e(self.updated)} 기준 · <a href="/about/">자료와 쓰는 법</a></p></footer></body></html>
+<p>자료: 국립중앙의료원·한국천문연구원(공공데이터포털) · {e(self.updated)} 기준 · <a href="/about/">자료와 쓰는 법</a></p>
+<nav class="family" aria-label="함께 보면 좋은 곳"><a href="https://jiwon.knowhow-it.com/">{em("🎁")}<span><b>나라지원</b><small>받을 수 있는 정부지원금 찾기</small></span></a><a href="https://jip.knowhow-it.com/">{em("🏠")}<span><b>내집셈</b><small>매매·전세·월세 뭐가 나을까</small></span></a></nav></footer></body></html>
 """
 
     def finder(self, area: str = "", gu: str = "", dongs: list[tuple[str, str]] = (), picked: str = "", near: bool = True) -> str:
@@ -401,7 +402,7 @@ class Site:
 {btn}<div class="ctrl"><div class="tabs" role="group" aria-label="찾는 곳">{tab("p", "💊", "약국", "true")}{tab("h", "🏥", "병원·의원")}{tab("e", "🚑", "응급실")}</div>
 <div class="chips" id="whens" role="group" aria-label="여는 때">{chip("now", '<i class="dot"></i>지금 영업', "true")}{chip("late", em("🌙") + "심야")}{chip("sun", em("☀️") + "일요일")}{chip("hol", em("🗓️") + "공휴일")}{chip("all", "전체")}</div>
 <div class="picks">{dong}<select id="sub" aria-label="병원 종류" autocomplete="off" hidden><option value="">모든 병원</option><option>병원·의원</option><option>치과</option><option>한의원</option><option>요양병원</option></select></div></div>
-<p id="count" role="status"></p><ul id="list"{wait}</ul><button id="more" type="button" hidden>더 보기</button></section>
+<p id="count" role="status"></p><div id="map" class="map" hidden></div><ul id="list"{wait}</ul><button id="more" type="button" hidden>더 보기</button></section>
 <noscript><p class="dim">지금 문 연 곳을 골라 보려면 자바스크립트를 켜 주세요. 아래 목록은 그대로 볼 수 있어요.</p></noscript>"""
 
     @staticmethod
@@ -584,7 +585,7 @@ def build(places: list[dict], holidays: list[dict], out: Path, settings: dict | 
 
     js = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
     src = HERE / "site"
-    code = ("app.js", "open.js", "admin.js", "style.css", "hero.svg", "empty.svg")
+    code = ("app.js", "open.js", "map.js", "admin.js", "style.css", "hero.svg", "empty.svg")
     assets = "/a/" + hashlib.sha256(b"".join((src / f).read_bytes() for f in code)).hexdigest()[:12]
     for f in code:
         (out / assets[1:]).mkdir(parents=True, exist_ok=True)

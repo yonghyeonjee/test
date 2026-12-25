@@ -1,5 +1,6 @@
 // 목록 그리기(문연약국). 자료 한 줄: [갈래(p 약국·h 병의원·e 응급실), 이름, 주소, 전화, 구, 동, 위도, 경도, 시간표]
 import { state, km, sort, kst, slot, clock, range, late } from "./open.js";
+import { makeMap } from "./map.js";
 
 const $ = (s) => document.querySelector(s);
 const box = $("#finder");
@@ -141,6 +142,7 @@ function draw() {
   box.classList.toggle("idle", !rows && !failed); // 첫 화면: 위치를 받기 전에는 고르는 칸을 숨긴다
   more.hidden = true;
   count.textContent = "";
+  if ($("#map") && !view.pos) $("#map").hidden = true;
   if (failed) return void list.replaceChildren(note("목록을 불러오지 못했어요", hint("인터넷 연결을 확인하고 다시 시도해 주세요."), button("다시 시도", load)));
   if (!rows) return void list.replaceChildren();
   // 지역 쪽에서는 그 쪽의 구·고른 동네만. 내 주변일 때는 거리로만 보고, 응급실은 드물어 그 시·군·구 것을 모두 보인다.
@@ -165,7 +167,9 @@ function draw() {
   const label = view.kind === "e" ? "응급실" : `${WHEN[view.when]} ${view.sub || WHAT[view.kind]}`.trim();
   count.replaceChildren(`${label} `, el("b", { textContent: `${num(got.length)}곳` }),
     view.pos ? el("small", { textContent: `가까운 순${reach ? ` · ${reach}km 안` : ""}` }) : "");
-  list.replaceChildren(...got.slice(0, view.shown).map((r) => card(r, far && far.get(r), today)));
+  const cards = got.slice(0, view.shown).map((r, i) => card(r, far && far.get(r), today, view.pos ? i + 1 : 0));
+  list.replaceChildren(...cards);
+  pinMap(got.slice(0, view.shown), cards, today);
   // 응급실은 카드마다 되풀이하지 않고 맨 위에 한 번만 알린다.
   if (view.kind === "e" && got.length) list.prepend(el("li", { className: "caution" }, ico("🚨"), "가기 전에 전화로 진료가 되는지 확인하세요. 위급하면 119에 전화하세요."));
   if (!got.length) list.append(empty(all.length, !loose && view.dong ? rows.filter((r) => inGu(r) && wanted(r)).length : 0));
@@ -176,6 +180,25 @@ function draw() {
     const wider = () => { view.least = next; load(); };
     list.append(el("li", { className: "wider" }, button(`더 멀리까지 찾기 (${next}km 안)`, wider)));
   }
+}
+
+/** 내 주변일 때 목록 위 지도에 카드 번호대로 점을 찍는다. 점을 누르면 그 카드로 간다. */
+let map = null;
+function pinMap(rows, cards, today) {
+  const host = $("#map");
+  if (!host) return;
+  host.hidden = !view.pos || !rows.length;
+  if (host.hidden) return;
+  map ||= makeMap(host);
+  map.show(rows.map((r, i) => ({
+    lat: r[6], lng: r[7], n: i + 1, name: r[1], tone: tone(r[0], r[8], today)[0],
+    go: () => {
+      cards[i].scrollIntoView({ block: "center", behavior: SMOOTH });
+      cards[i].classList.remove("hit");
+      void cards[i].offsetWidth;
+      cards[i].classList.add("hit");
+    },
+  })), view.pos);
 }
 
 const link = (href, icon, text) => el("a", { href, target: "_blank", rel: "noopener" }, ico(icon), text);
@@ -267,7 +290,7 @@ function tone(kind, hours, today) {
   return [st.s, { open: "영업 중", soon: "곧 닫음", closed: "닫힘", unknown: "확인 필요" }[st.s], t ? `오늘 ${range(t)}` : st.t];
 }
 
-function card(r, dist, today) {
+function card(r, dist, today, n = 0) {
   const [kind, name, addr, tel, , , lat, lng, hours] = r;
   const [cls, badge, text] = tone(kind, hours, today);
   const far = dist == null ? "" : dist < 1 ? `${Math.round(dist * 100) * 10}m` : `${dist.toFixed(1)}km`;
@@ -294,7 +317,7 @@ function card(r, dist, today) {
   sh.onclick = () => share(name, [name, text && `${badge} ${text}`, addr, tel && `☎ ${tel}`].filter(Boolean).join("\n"), location.href, sh);
   const li = el("li", { className: `place ${cls}` },
     el("div", { className: "top" },
-      ico(FACE[kind === "h" ? sort(name) : kind], "ava"),
+      n ? el("span", { className: `ava num ${cls}`, textContent: String(n), title: "지도의 번호" }) : ico(FACE[kind === "h" ? sort(name) : kind], "ava"),
       el("div", { className: "who" }, el("h3", { textContent: name }), el("p", { className: "when" }, el("span", { className: "badge", textContent: badge }), text)),
       far && el("span", { className: "far", textContent: far }), sh),
     addr && el("p", { className: "addr", textContent: addr }),
@@ -312,7 +335,7 @@ function pick(kind, when = view.when) {
 
 const reveal = () => box.scrollIntoView({ block: "start", behavior: SMOOTH });
 
-function locate() {
+function locate(auto = false) {
   const msg = $("#where");
   const fail = (text) => {
     msg.textContent = text;
@@ -328,7 +351,7 @@ function locate() {
     view.shown = MORE;
     msg.textContent = "내 위치에서 가까운 순서예요. 위치는 기기 밖으로 보내지 않아요.";
     await load();
-    reveal();
+    if (!auto) reveal();
   }, () => fail("위치를 가져오지 못했어요. 위치 권한을 켜거나 지역을 골라 주세요."), { timeout: 10000, maximumAge: 60000 });
 }
 
@@ -358,12 +381,14 @@ async function start() {
     };
   }
   $("#sub").onchange = (e) => { view.sub = e.target.value; again(); };
-  $("#near").onclick = locate;
+  $("#near").onclick = () => locate();
   $("#more").onclick = () => { view.shown += MORE; draw(); };
   // 시간이 지나면 영업 중·닫힘이 바뀐다
   setInterval(() => { if (!document.hidden) draw(); }, 5 * 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) draw(); });
   load();
+  // 첫 화면: 위치를 이미 허락한 손님에게는 바로 내 주변을 보인다(허락을 묻는 창은 먼저 띄우지 않는다)
+  if (!box.dataset.area && navigator.permissions) navigator.permissions.query({ name: "geolocation" }).then((p) => { if (p.state === "granted") locate(true); }, () => {});
 }
 
 /** 광고 자리(build.py ad)를 관리자가 켠 광고로 채운다. 켠 것이 없으면 자리는 숨긴 채 둔다. 설정은 5분 동안 기억한다. */
