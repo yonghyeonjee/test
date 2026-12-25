@@ -67,7 +67,7 @@ export default async function AgencyEvents({ searchParams }: { searchParams: SP 
         art={<IllusAgency />}
       />
       <AgencyList
-        base="/agency/events" kind="event" items={items} ok={res.ok} reason={res.ok ? null : res.reason}
+        base="/agency/events" kind="event" items={items} ok={res.ok}
         facets={[
           { name: "sido", label: "지역", options: SIDO_SHORT.map((s) => ({ code: s, label: s })) },
           { name: "cate", label: "유형", options: EVT_CATE },
@@ -77,8 +77,7 @@ export default async function AgencyEvents({ searchParams }: { searchParams: SP 
         external={{ href: "https://www.alioplus.go.kr", label: "알리오 플러스에서 직접 보기" }}
       />
       <p className="mt-3 text-xs leading-relaxed text-muted">
-        기획재정부 알리오 플러스 공개 자료를 여섯 시간마다 받아 옵니다. 신청 방법과 기간은
-        각 기관 안내에서 확인하세요.
+        출처: 알리오 플러스. 신청 방법과 기간은 각 기관 안내에서 확인하세요.
       </p>
       <section className="mt-14">
         <h2 className="sec-title text-[1.0625rem] font-extrabold">공공기관 행사, 이렇게 고르세요</h2>

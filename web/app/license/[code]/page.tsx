@@ -16,7 +16,7 @@ import ExamRoundsFor from "@/components/ExamRoundsFor";
 import LicenseJobs from "@/components/LicenseJobs";
 import { getLicenseJobs } from "@/lib/licenseJobs";
 import { licenseIntro, seriesEligibility } from "@/lib/licenseText";
-import { difficulty, getExamSite, upcomingEvents } from "@/lib/examInsight";
+import { difficulty, getExamSite, peopleText, upcomingEvents, type ExamEvent } from "@/lib/examInsight";
 import { getExamRounds, gradeOfSeries, upcomingForSeries } from "@/lib/qnetExam";
 import { getLicenses, licenseApplicants, licenseIndexable, type License } from "@/lib/qnet";
 import { GOOGLE_LICENSE_MIN, googleOnly } from "@/lib/googleIndex";
@@ -120,6 +120,57 @@ export default async function LicensePage({ params }: { params: { code: string }
   const siteOnly = !gradeOfSeries(l.series) && site.sched.length > 0;
   const path = `/license/${encodeURIComponent(l.code)}`;
 
+  // ── 첫 화면 요약(2026-12-26) ──
+  // 검색에서 이 쪽으로 들어온 방문 열 가운데 아홉이 한 쪽만 보고 나갔다(11~12월 1,068건). 휴대폰에서는 찾던 답
+  // (다음 접수·시험일·합격률)이 머리 띠와 소개 글 아래, 첫 화면 밖에 있었다. 이미 읽어 둔 값으로 답부터 보여 주고,
+  // 아래 칸과 이웃 쪽(전체 일정·같은 분야 종목·채용)으로 건너가는 고리를 단다.
+  const dot = (v: string) => v.slice(0, 10).replaceAll("-", ".");
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const nextExam = upcomingEvents(site.sched)[0] ?? null;
+  const diff = difficulty(site.stats);
+  const reg = siteOnly ? null : rounds[0] ?? null;
+  const evName = (e: ExamEvent) => `${e.label}${/필기|실기|면접|차$/.test(e.label) ? "" : ` ${e.stageName}`}`;
+  const glance: { k: string; v: string; s?: string; href: string }[] = [];
+  if (reg) {
+    glance.push({
+      k: reg.state === "open" ? "지금 접수 중" : "다음 접수",
+      v: reg.state === "open" ? `${dot(reg.stage.to)}까지` : `${dot(reg.stage.from)}부터`,
+      s: `${reg.round.round} ${reg.stage.label}`, href: "#schedule",
+    });
+  } else if (nextExam?.regStart && (nextExam.regEnd ?? nextExam.regStart).slice(0, 10) >= today) {
+    const open = nextExam.regStart.slice(0, 10) <= today;
+    glance.push({
+      k: open ? "지금 접수 중" : "다음 접수",
+      v: open ? `${dot(nextExam.regEnd ?? nextExam.regStart)}까지` : `${dot(nextExam.regStart)}부터`,
+      s: evName(nextExam), href: "#exam",
+    });
+  }
+  if (nextExam) {
+    // 시험 기간이 여러 날인 실기는 시작일이 지나도 끝날 때까지 남는다. 그때는 끝나는 날을 적는다(제목과 같은 규칙).
+    const running = nextExam.examStart.slice(0, 10) < today && !!nextExam.examEnd;
+    glance.push({
+      k: running ? "시험 기간" : "다음 시험",
+      v: running ? `${dot(nextExam.examEnd!)}까지` : dot(nextExam.examStart),
+      s: evName(nextExam), href: "#exam",
+    });
+  }
+  if (diff) {
+    const rates = [
+      diff.rate.필기 !== null ? `필기 ${diff.rate.필기}%` : null,
+      diff.rate.실기 !== null ? `실기 ${diff.rate.실기}%` : null,
+    ].filter(Boolean).join(" · ");
+    if (rates) glance.push({ k: "합격률", v: rates, s: `최근 ${diff.years.length}년 · ${diff.level}`, href: "#exam" });
+    if (diff.applicantsPerYear) glance.push({ k: "한 해 접수", v: peopleText(diff.applicantsPerYear), href: "#exam" });
+  }
+  const jumps = [
+    !siteOnly && rounds.length > 0 ? { href: "#schedule", label: "시험 일정" }
+      : site.sched.length > 0 ? { href: "#exam", label: "시험 일정" } : null,
+    diff ? { href: "#exam", label: "난이도" } : null,
+    { href: "#eligibility", label: "응시 자격" },
+    jobs && jobs.total >= 3 ? { href: "#jobs", label: `채용 ${jobs.total.toLocaleString("ko-KR")}건` } : null,
+    same.length > 0 ? { href: "#same", label: "같은 분야 종목" } : null,
+  ].filter(Boolean) as { href: string; label: string }[];
+
   return (
     <div className="pb-4">
       <JsonLd
@@ -153,21 +204,45 @@ export default async function LicensePage({ params }: { params: { code: string }
       <PageBanner tone="orange"
         eyebrow={`${kindLabel(l)} · ${l.series}`}
         title={`${l.name} 자격증`}
-        sub={`${l.field}${l.subField ? ` › ${l.subField}` : ""} 분야. 응시 자격과 준비 방법, 비용을 줄여 주는 제도까지 한 화면에.`}
+        sub={`${l.field}${l.subField ? ` › ${l.subField}` : ""} 분야`}
         art={<IllusLicense />}
       />
 
-      <p className="mt-8 text-[15.5px] leading-[1.85] text-ink2">{licenseIntro(l)}</p>
+      {glance.length > 0 && (
+        <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {glance.slice(0, 4).map((g) => (
+            <li key={g.k}>
+              <a href={g.href} className="card card-link block h-full px-3.5 py-3">
+                <span className="block text-[12px] font-bold text-muted">{g.k}</span>
+                <span className="num mt-0.5 block text-[15px] font-extrabold leading-snug text-ink">{g.v}</span>
+                {g.s && <span className="mt-0.5 block truncate text-[12px] text-muted">{g.s}</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      <nav aria-label="이 화면에서 바로 가기" className="mt-3 flex flex-wrap gap-2">
+        {jumps.map((j) => <a key={j.label} href={j.href} className="chip">{j.label}</a>)}
+        <Link href="/license/schedule" className="chip">전체 시험 일정</Link>
+      </nav>
+
+      <p className="mt-6 text-[15.5px] leading-[1.85] text-ink2">{licenseIntro(l)}</p>
 
       {/* 종목 API 에는 날짜가 없고 일정 API 에는 종목이 없다. 등급으로 이어
           "내가 볼 자격증의 다음 접수일" 을 여기서 보여 준다. */}
-      {!siteOnly && <ExamRoundsFor series={l.series} name={l.name} list={rounds} />}
-      <ExamInsight name={l.name} code={l.code} site={site} title={siteOnly ? "시험 일정과 난이도" : undefined} />
+      <div id="schedule" className="scroll-mt-28">
+        {!siteOnly && <ExamRoundsFor series={l.series} name={l.name} list={rounds} />}
+      </div>
+      <div id="exam" className="scroll-mt-28">
+        <ExamInsight name={l.name} code={l.code} site={site} title={siteOnly ? "시험 일정과 난이도" : undefined} />
+      </div>
       <LicenseRank name={l.name} data={rank} />
       <LicenseStudy name={l.name} />
-      <LicenseJobs name={l.name} data={jobs} />
+      <div id="jobs" className="scroll-mt-28">
+        <LicenseJobs name={l.name} data={jobs} />
+      </div>
 
-      <section className="mt-10 rounded-card border border-line bg-surface2 p-5">
+      <section id="eligibility" className="mt-10 scroll-mt-28 rounded-card border border-line bg-surface2 p-5">
         <h2 className="text-sm font-bold">응시 자격 (일반 기준)</h2>
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {seriesEligibility(l.series).map((e) => (
@@ -200,7 +275,7 @@ export default async function LicensePage({ params }: { params: { code: string }
       </div>
 
       {same.length > 0 && (
-        <section className="mt-14">
+        <section id="same" className="mt-14 scroll-mt-28">
           <h2 className="sec-title text-[1.0625rem] font-extrabold">같은 분야의 다른 종목</h2>
           <div className="mt-4 flex flex-wrap gap-2">
             {same.map((x) => (

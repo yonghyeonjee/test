@@ -24,14 +24,13 @@ function href(base: string, cur: Record<string, string | undefined>, patch: Reco
 const PER_PAGE = 24;
 
 export default function AgencyList({
-  base, kind, items, ok, reason, facets, current, qName, empty, external, page = 1,
+  base, kind, items, ok, facets, current, qName, empty, external, page = 1,
 }: {
   base: string;
   /** 사업·행사·시설 중 무엇인지. 카드가 우리 상세 쪽(/agency/{slug})으로 잇는 데 쓴다. */
   kind: AgencyKind;
   items: AlioItem[];
   ok: boolean;
-  reason: string | null;
   facets: Facet[];
   current: Record<string, string | undefined>;
   /** 검색어 파라미터 이름. 없으면 검색창을 그리지 않는다. */
@@ -93,17 +92,9 @@ export default function AgencyList({
         <div className="card mt-6 p-8 text-center">
           <p className="leading-relaxed text-muted">
             지금은 자료를 불러오지 못했습니다.
-            {reason?.includes("인증키") ? (
-              <>
-                <br />
-                알리오 플러스 인증키가 아직 연결되지 않았습니다.
-              </>
-            ) : (
-              <>
-                <br />
-                잠시 뒤 다시 들어오시면 보입니다.
-              </>
-            )}
+            {/* 2026-12-26 인증키 안내는 운영자만 알면 되는 말이라 뺐다. 까닭이 무엇이든 같은 말을 보인다. */}
+            <br />
+            잠시 뒤 다시 들어오시면 보입니다.
           </p>
           <a href={external.href} target="_blank" rel="noopener noreferrer" className="btn btn-ghost mt-5">
             {external.label}

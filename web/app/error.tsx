@@ -42,10 +42,9 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
   return (
     <div className="py-16">
       <p className="text-xs font-bold text-brand">K나라지원</p>
-      <h1 className="mt-2 text-display font-extrabold">이 쪽을 그리다 멈췄습니다</h1>
+      <h1 className="mt-2 text-display font-extrabold">화면을 불러오지 못했습니다</h1>
       <p className="mt-4 leading-relaxed text-muted">
-        지원사업·채용 자료를 읽어 오는 중에 서버가 잠시 답을 못 했습니다. 자료는 그대로 있으니 몇 초 뒤 다시
-        열면 대개 보입니다. 계속 안 되면 첫 화면에서 다시 찾아 주세요.
+        잠시 뒤 다시 열어 주세요. 계속 안 되면 첫 화면에서 다시 찾아 주세요.
       </p>
       <div className="mt-8 flex flex-wrap gap-3">
         <button type="button" onClick={reset} className="btn btn-primary">다시 열기</button>

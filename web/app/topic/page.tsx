@@ -34,9 +34,7 @@ export default async function TopicIndex() {
       />
       <p className="eyebrow mt-4">분야별</p>
       <h1 className="display mt-2 text-[1.9rem] leading-tight">무엇이 필요한지로 고르세요</h1>
-      <p className="mt-3 max-w-[36rem] text-[15.5px] leading-relaxed text-muted">
-        지원은 대상보다 분야로 찾는 편이 빠를 때가 있습니다. 집, 일, 배움, 건강, 아이, 돌봄 — 지금 급한 것부터.
-      </p>
+      {/* 2026-12-26 제목과 같은 말을 되풀이하던 소개 문장은 뺐다. */}
       <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {TOPICS.map((t) => (
           <Link key={t.slug} href={`/topic/${t.slug}`} className="card card-link flex gap-4 p-5">

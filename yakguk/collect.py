@@ -38,6 +38,8 @@ KINDS = [*PLACES, "holidays"]
 PAGE = 1000
 CHUNK = 500
 TRIES = 10
+EMPTY_TRIES = 5  # 빈 쪽을 다시 부르는 횟수
+EMPTY_WAIT = 5   # 그 사이 쉬는 초(번째마다 곱해 늘린다)
 KST = dt.timezone(dt.timedelta(hours=9))
 
 # web/lib/geo.ts SIDO_ALIAS 와 같게. 시·도 이름이 어긋나면 지역 쪽에서 빠진다.
@@ -182,13 +184,21 @@ def fetch(key: str, path: str, **params) -> tuple[list[dict], int]:
 
 def fetch_all(key: str, path: str) -> list[dict]:
     """끝 쪽까지. 받은 수가 전체 건수에 못 미치면 멈춘다(덜 받은 자료로 없는 기관을 지우지 않게)."""
-    rows, total, page = [], 1, 1
-    while len(rows) < total:
+    rows, total, page, empty = [], 0, 1, 0
+    while not total or len(rows) < total:
         t0 = time.monotonic()
-        got, total = fetch(key, path, pageNo=page, numOfRows=PAGE)
+        got, n = fetch(key, path, pageNo=page, numOfRows=PAGE)
         print(f"  {page}쪽 {len(got)}건 {time.monotonic() - t0:.1f}초")
+        # 포털이 가끔 "0건, 전체 0건"으로 답한다(2026-12-26 병의원 12쪽: 그 값을 믿어 79,029곳 가운데 11,000곳만 넣고
+        # 성공으로 끝났다). 전체 건수는 본 것 가운데 가장 큰 값으로 두고, 빈 쪽은 같은 쪽을 다시 부른다.
+        total = max(total, n)
         if not got:
-            break
+            empty += 1
+            if empty > EMPTY_TRIES:
+                break
+            time.sleep(EMPTY_WAIT * empty)
+            continue
+        empty = 0
         rows += got
         page += 1
         time.sleep(0.1)

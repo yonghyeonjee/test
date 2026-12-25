@@ -287,14 +287,14 @@ export default function SearchView({
 
               {r.failed.length > 0 && (
                 <p className="mt-4 rounded-card bg-brandSoft px-4 py-3 text-sm text-brand">
-                  {r.failed.join("·")} 쪽은 지금 읽지 못했습니다. 잠시 뒤 다시 찾아 주세요.
+                  {r.failed.join("·")} 결과를 불러오지 못했습니다. 잠시 뒤 다시 찾아 주세요.
                 </p>
               )}
 
               {grand === 0 && r.failed.length === 0 && (
                 <div className="card mt-6 p-8 text-center">
                   <p className="leading-relaxed text-muted">
-                    ‘{q}’ 에 걸리는 것이 없습니다. 다른 말로 바꾸거나 더 짧게 적어 보세요.
+                    ‘{q}’에 맞는 결과가 없습니다. 다른 말로 바꾸거나 더 짧게 적어 보세요.
                   </p>
                   {r.related.length > 0 && (
                     <p className="mt-2 text-[13.5px] text-muted">
@@ -311,6 +311,17 @@ export default function SearchView({
                   <div className="mt-4 flex flex-wrap justify-center gap-1.5">
                     {(biz ? hot : SEARCH_SUGGEST).map((s) => (
                       <Link key={s} href={`${base}?q=${encodeURIComponent(s)}`} className="chip">{s}</Link>
+                    ))}
+                  </div>
+                  {/* 2026-12-26 결과가 없을 때 갈 곳. 지원금 검색의 절반, 기업 검색의 셋 중 하나가 0건으로 끝났다(11~12월).
+                      낱말이 안 맞아도 조건을 눌러 고르는 목록에서는 찾을 수 있다. */}
+                  <p className="mt-6 text-[12.5px] font-semibold text-muted">목록에서 직접 찾기</p>
+                  <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                    {(biz
+                      ? [["기업·창업 지원 전체", "/business"], ["공공기관 사업", "/agency"], ["분야별 지원사업", "/topic"]]
+                      : [["내 조건으로 지원금 찾기", "/#find"], ["분야별 지원사업", "/topic"], ["공공기관 채용", "/jobs"], ["자격증 종목", "/license"], ["AI 정책 도우미", "/ai-helper"]]
+                    ).map(([label, href]) => (
+                      <Link key={href} href={href} className="chip">{label}</Link>
                     ))}
                   </div>
                 </div>

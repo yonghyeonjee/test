@@ -96,11 +96,10 @@ export default async function HousingPage({ kind, who, sido }: { kind: KindKey; 
 
       <header className="mt-3">
         <h1 className="display text-[1.6rem] leading-tight">{title}</h1>
-        <p className="num mt-2 text-xs text-faint">{CHECKED} 확인 · 지자체 사업은 매일 갱신</p>
+        <p className="num mt-2 text-xs text-faint">{CHECKED} 기준</p>
         <p className="mt-3 text-[15.5px] leading-[1.85] text-ink2">
-          {w.label}({w.desc})이 {sido ? `${sido}에서 ` : ""}받을 수 있는 {k.noun} 지원은 두 층입니다.
-          나라가 주택도시기금으로 운영하는 <b className="font-bold">대출</b>이 바닥이고, 그 위에
-          시·군이 <b className="font-bold">이자나 월세를 대신 내주는 사업</b>이 얹힙니다. 둘 다 챙겨야 손해가 없습니다.
+          {w.label}({w.desc})이 {sido ? `${sido}에서 ` : ""}받을 수 있는 {k.noun} 지원입니다.
+          정부 대출과 시·군의 이자·월세 지원을 함께 받을 수 있는지 확인하세요.
         </p>
       </header>
 
@@ -132,7 +131,7 @@ export default async function HousingPage({ kind, who, sido }: { kind: KindKey; 
           ))}
         </div>
         <p className="mt-2 text-xs leading-relaxed text-muted">
-          금리와 최대 한도는 정부 대책에 따라 바뀝니다. 위 숫자는 {CHECKED} 기준이고, 신청 전 원문에서 다시 확인하세요.
+          금리와 최대 한도는 정부 대책에 따라 바뀝니다. 위 숫자는 {CHECKED} 기준입니다.
         </p>
       </section>
 
@@ -154,8 +153,7 @@ export default async function HousingPage({ kind, who, sido }: { kind: KindKey; 
           <span className="num text-sm text-muted">{list.length}건{list.length >= 60 && "+"}</span>
         </div>
         <p className="mt-2 text-[14.5px] leading-relaxed text-muted">
-          복지로·기업마당 공고 가운데 ‘{w.q}’와 ‘{k.q}’가 함께 적힌 것만 골랐습니다.
-          {sido ? ` ${sido} 사업과 전국 사업이 같이 나옵니다.` : " 시·도를 고르면 우리 동네 것만 남습니다."}
+          {sido ? `${sido} 사업과 전국 사업이 같이 나옵니다.` : "시·도를 고르면 우리 동네 것만 남습니다."}
         </p>
         {list.length === 0 ? (
           <div className="card mt-4 p-6 text-center text-muted">
@@ -237,7 +235,7 @@ export default async function HousingPage({ kind, who, sido }: { kind: KindKey; 
           ))}
         </ul>
         <p className="mt-3 text-xs leading-relaxed text-muted">
-          지자체 사업 목록은 공고 본문의 낱말로 고른 것이라 빠지거나 섞일 수 있습니다. 신청 자격과 기간은 각 공고 원문이 기준입니다.
+          목록에 없는 사업이 있을 수 있습니다. 자격과 기간은 공고 원문에서 확인하세요.
         </p>
       </section>
 

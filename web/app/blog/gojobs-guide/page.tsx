@@ -33,7 +33,7 @@ const UPDATED = "2026-09-28";
 // 공식 사이트 대용처럼 읽힐 수 있다. 나라일터는 자료의 출처로만 적는다.
 const TITLE = "공공 채용공고 3만 2천 건 분석 — 절반이 7일 안에 마감, 놓치지 않고 찾는 법";
 const DESC =
-  "K나라지원이 최근 1년 동안 받아 둔 나라일터 공고 3만 2천 건을 세어 보니 절반이 접수 시작 일주일 안에 마감됐습니다. " +
+  "최근 1년 나라일터 공고 3만 2천 건을 세어 보니 절반이 접수 시작 일주일 안에 마감됐습니다. " +
   "공무직·기간제·임기제 공고가 언제 올라오고 어디서 지원하는지, 오늘 접수 중인 공고까지 한 번에 확인하세요.";
 
 export const metadata: Metadata = withOg({
@@ -185,11 +185,10 @@ export default function GojobsGuidePage() {
         <p className="mt-5 rounded-card border-l-[3px] border-brand bg-brandSoft/40 px-5 py-4 text-[16px] leading-[1.85] text-ink">
           <a href="https://www.gojobs.go.kr" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 decoration-brand/40 hover:text-brand"><strong>나라일터</strong>(gojobs.go.kr)</a>는
           인사혁신처가 운영하는 공직 채용 공고 사이트입니다. 중앙부처와 지자체, 교육청과 학교,
-          공공기관이 뽑는 <strong>공무직·기간제·임기제</strong> 자리가 여기 올라옵니다. K나라지원은 이 공고를
-          매일 새로 받아{" "}
+          공공기관이 뽑는 <strong>공무직·기간제·임기제</strong> 자리가 여기 올라옵니다. K나라지원은 이 공고를{" "}
           <Link href="/jobs/region" className="underline underline-offset-4 decoration-brand/40 hover:text-brand">지역</Link>·
           <Link href="/jobs/org" className="underline underline-offset-4 decoration-brand/40 hover:text-brand">기관</Link>·직무로
-          묶어 보여 주는데, 그렇게 쌓인 최근 1년치 <strong>{YEAR_TOTAL.toLocaleString("ko-KR")}건</strong>을 세어
+          묶어 보여 주는데, 최근 1년치 <strong>{YEAR_TOTAL.toLocaleString("ko-KR")}건</strong>을 세어
           보니 처음 쓰는 사람이 알아 두면 좋은 것이 몇 가지 보였습니다. <strong>절반이 일주일 안에 마감</strong>된다는
           것이 그 첫째입니다(<a href="#deadline" className="underline underline-offset-4 decoration-brand/40 hover:text-brand">접수 기간</a>).
         </p>
@@ -264,7 +263,7 @@ export default function GojobsGuidePage() {
         </p>
         <div className="card mt-4 p-4">
           <HBars bars={ROLES} ariaLabel="직무별 공고 수. 공무직 5,322건, 기간제 교사·교원 4,971건, 임기제 공무원 4,550건, 시설·경비·안전 2,046건, 인턴 1,511건, 연구원 1,470건, 경력경쟁채용 787건, 상담·복지 603건, 조리·급식 490건, 청소·환경미화 410건" />
-          <p className="mt-2 text-xs text-muted">공고 제목의 낱말로 가른 것이라 어느 갈래에도 안 든 공고가 따로 8천여 건 있습니다.</p>
+          <p className="mt-2 text-xs text-muted">제목 기준 분류라 실제와 차이가 있을 수 있습니다.</p>
         </div>
         <div className="card mt-3 p-4">
           <h3 className="text-[14px] font-bold">누가 뽑나</h3>
@@ -351,9 +350,8 @@ export default function GojobsGuidePage() {
           ))}
         </ul>
         <p className="mt-3 text-xs leading-relaxed text-muted">
-          건수와 비율은 K나라지원이 {UPDATED} 기준 최근 1년 동안 받아 둔 나라일터 공고에서 센 것입니다.
-          공고 제목으로 직무를 가른 것이라 오차가 있습니다. 지원 자격과 접수 방법은 반드시 각 공고문에서
-          확인하세요.
+          건수와 비율은 {UPDATED} 기준 최근 1년 나라일터 공고에서 센 것입니다.
+          지원 자격과 접수 방법은 반드시 각 공고문에서 확인하세요.
         </p>
       </section>
 

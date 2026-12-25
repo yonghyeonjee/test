@@ -130,7 +130,7 @@ export default function JobInsights({ job, history, pay }: { job: Job; history: 
             ))}
           </ol>
           <p className="mt-2 text-[12px] leading-relaxed text-faint">
-            제목에서 연도·회차·절차 낱말을 뺀 나머지가 같은 공고를 같은 자리로 셌습니다. 기관이 제목을 다르게 쓴 모집은 빠져 있을 수 있습니다.
+            제목이 비슷한 지난 공고 기준이며, 빠진 공고가 있을 수 있습니다.
           </p>
         </section>
       )}
@@ -168,7 +168,7 @@ export default function JobInsights({ job, history, pay }: { job: Job; history: 
             </>
           )}
           <p className="mt-2 text-[12px] leading-relaxed text-faint">
-            나라일터에 올라온 발표 공고의 등록일로 센 실적입니다. 발표를 누리집에만 올리는 기관은 잡히지 않고, 이번 일정은 공고문에 적힌 날짜가 기준입니다.
+            지난 발표일 기준입니다. 정확한 일정은 공고문을 따르세요.
           </p>
         </section>
       )}
@@ -178,12 +178,12 @@ export default function JobInsights({ job, history, pay }: { job: Job; history: 
           <h2 id="job-pay-h" className="sec-title text-[1.0625rem] font-extrabold">보수는 어느 정도인가</h2>
           <p className="mt-3 text-[15px] leading-[1.85] text-ink2">
             공고문에 적힌 보수를 월로 치면 <strong className="num">{manwon(pay.mine.won)}</strong>{payNote ? `(${payNote})` : ""}입니다.
-            {" "}지금 접수 중인 {pay.group} 가운데 보수가 월 금액으로 읽히는 <strong className="num">{pay.n}건</strong>에서 <strong className="num">{pay.rank}번째</strong>로 높고,
+            {" "}지금 접수 중인 {pay.group} 가운데 월 보수를 알 수 있는 <strong className="num">{pay.n}건</strong> 중 <strong className="num">{pay.rank}번째</strong>로 높고,
             가운데 값은 {manwon(pay.median)}입니다.
           </p>
           <PayChart p={pay} />
           <p className="mt-1 text-[12px] leading-relaxed text-faint">
-            큰 점이 이 공고, 점선이 가운데 값입니다. 전일제(주 35시간 이상)·모집 분야가 하나인 공고만 견줬고, 수당·상여는 공고마다 달라 뺐습니다.
+            큰 점이 이 공고, 점선이 가운데 값입니다. 전일제 공고 기준이며 수당·상여는 빠져 있습니다.
           </p>
         </section>
       )}

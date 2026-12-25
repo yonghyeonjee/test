@@ -290,7 +290,7 @@ export default async function AgencyItemPage({ params }: P) {
       <section className="card mt-10 p-5">
         <h2 className="text-[1.0625rem] font-bold leading-snug">{avail ? "신청·예약은 기관에서 합니다" : "자격과 기간의 최종 확인은 기관에서"}</h2>
         <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
-          여기 내용은 기획재정부 알리오 플러스에 기관이 올린 그대로입니다. 대상·기간이 바뀌었을 수 있으니 신청 전에 기관 안내를 확인하세요.
+          출처: 알리오 플러스. 신청 전에 기관 안내를 확인하세요.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {it.url ? (

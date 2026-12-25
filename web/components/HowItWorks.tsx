@@ -10,7 +10,7 @@ export default function HowItWorks({ total, closing, areas, className = "" }: {
   total: number; closing: number; areas: number; className?: string;
 }) {
   const steps = [
-    { n: 1, icon: "find", title: "사는 곳·나이를 고릅니다", sub: "회원가입 없이 네 번만 누르면 됩니다. 주민등록번호도 받지 않습니다." },
+    { n: 1, icon: "find", title: "사는 곳·나이를 고릅니다", sub: "네 번만 누르면 됩니다." },
     { n: 2, icon: "check", title: "맞는 사업만 남습니다", sub: "지역·나이·상태로 걸러 마감일 순으로 보여 줍니다. 저장해 두고 다시 볼 수 있습니다." },
     { n: 3, icon: "agency", title: "원문에서 바로 신청합니다", sub: "모든 공고에 기관 원문 링크가 있습니다. 신청은 기관 쪽에서 합니다." },
   ] as const;
@@ -40,7 +40,7 @@ export default function HowItWorks({ total, closing, areas, className = "" }: {
               ))}
             </dl>
           )}
-          <Link href="/about" className="mt-4 inline-block text-[13px] font-semibold text-muted hover:text-ink">어떻게 모으는지 보기 ›</Link>
+          <Link href="/about" className="mt-4 inline-block text-[13px] font-semibold text-muted hover:text-ink">서비스 소개 ›</Link>
         </div>
         <ol className="step-line relative space-y-4 pl-14 sm:space-y-10 sm:py-4">
           {steps.map((s) => (

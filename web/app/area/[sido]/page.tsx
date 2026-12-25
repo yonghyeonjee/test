@@ -163,9 +163,8 @@ export default async function AreaPage({ params }: { params: { sido: string } })
       </h1>
 
       <p className="mt-5 max-w-[34rem] leading-relaxed">
-        {sido}의 시·군·구와 중앙부처가 제공하는 복지서비스 가운데 신청 조건을
-        확인할 수 있는 <span className="num font-bold">{area.n}건</span>을
-        정리했습니다. 조건을 넣으면 해당될 만한 것만 추려 보여드립니다.
+        {sido}의 시·군·구와 중앙부처가 제공하는 복지서비스가 지금{" "}
+        <span className="num font-bold">{area.n}건</span> 있습니다. 조건을 넣어 좁혀 보세요.
       </p>
 
       <div className="mt-8 flex flex-wrap gap-1.5">
@@ -220,9 +219,10 @@ export default async function AreaPage({ params }: { params: { sido: string } })
         </div>
       </section>
 
+      {/* 2026-12-26 "왜 여기서 찾나"에서 만든 쪽 이야기는 빼고, 이 지역의 사실(두 갈래·건수)만 남겼다. */}
       <section className="mt-16">
         <h2 className="border-b-2 border-line2 pb-2 text-[1.0625rem] font-bold">
-          {sido} 정부 복지, 왜 여기서 찾나
+          {sido} 정부 복지는 두 갈래입니다
         </h2>
         <div className="mt-4 space-y-3 leading-relaxed text-ink2">
           <Paras text={govWelfare(sido, area.n, stats.map((s) => ({ label: s.label, n: s.n })))} />

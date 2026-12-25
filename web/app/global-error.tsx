@@ -10,9 +10,9 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
       </head>
       <body style={{ fontFamily: "system-ui, sans-serif", padding: "64px 24px", maxWidth: 640, margin: "0 auto", lineHeight: 1.7 }}>
         <p style={{ fontSize: 12, fontWeight: 700, color: "#2563eb" }}>K나라지원</p>
-        <h1 style={{ fontSize: 24, fontWeight: 800, margin: "8px 0 16px" }}>이 쪽을 그리다 멈췄습니다</h1>
+        <h1 style={{ fontSize: 24, fontWeight: 800, margin: "8px 0 16px" }}>화면을 불러오지 못했습니다</h1>
         <p style={{ color: "#555" }}>
-          정부 지원사업·공공기관 채용 자료를 읽어 오는 중에 서버가 잠시 답을 못 했습니다. 몇 초 뒤 다시 열어 주세요.
+          잠시 뒤 다시 열어 주세요. 계속 안 되면 첫 화면에서 다시 찾아 주세요.
         </p>
         <p style={{ marginTop: 24 }}>
           <button type="button" onClick={reset} style={{ padding: "10px 16px", fontWeight: 700 }}>다시 열기</button>{" "}

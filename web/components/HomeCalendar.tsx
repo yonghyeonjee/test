@@ -29,7 +29,7 @@ export default async function HomeCalendar({ className = "" }: { className?: str
           </li>
         ))}
       </ol>
-      <p className="mt-2 text-[12px] text-faint">숫자는 그날 마감되는 지원사업·채용·시험 수. 달력에서 내 위치나 지역을 고르면 줄어듭니다.</p>
+      <p className="mt-2 text-[12px] text-faint">숫자는 그날 마감 건수입니다.</p>
     </Box>
   );
 }

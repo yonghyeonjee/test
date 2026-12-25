@@ -55,17 +55,15 @@ const ITEMS = [
 ];
 
 export default function GuideBanner({
-  title = "지원금 옆에 붙어 다니는 것들",
+  title = "함께 보면 좋은 정보",
 }: {
   title?: string;
 }) {
   return (
     <Reveal as="section" className="mt-14">
       <h2 className="text-[1.0625rem] font-bold">{title}</h2>
-      <p className="mb-3 mt-1 text-sm text-muted">
-        받는 돈만 보면 절반입니다. 나가는 돈을 줄이고, 자격과 일자리로 이어지는 자료를 같이 둡니다.
-      </p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      {/* 2026-12-26 왜 같이 두는지 설명하던 문장은 방문자에게 필요 없어 뺐다. */}
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {ITEMS.map((it) => (
           <Link key={it.href} href={it.href} className="card card-link block p-5">
             <div className="h-16 w-24">

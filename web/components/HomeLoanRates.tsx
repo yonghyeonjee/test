@@ -19,8 +19,8 @@ export function RatesView({ r, compact }: { r: Rates; compact: boolean }) {
         <section className="card p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-[15px] font-extrabold">디딤돌대출 금리{monthLabel(d.month) && <span className="text-muted"> — {monthLabel(d.month)}</span>}</h3>
-            {/* 2026-12-25 주택도시기금 쪽에는 공시일이 없다. 그때는 읽은 날을 적는다. */}
-            <span className="num text-xs text-muted">{d.notice ? `공시 ${d.notice.replaceAll("-", ".")}` : `확인 ${r.checked.replaceAll("-", ".")}`}</span>
+            {/* 2026-12-25 주택도시기금 쪽에는 공시일이 없다. 그때는 표를 읽은 날을 "기준"으로 적는다(쪽별 날짜가 있으면 그것). */}
+            <span className="num text-xs text-muted">{d.notice ? `공시 ${d.notice.replaceAll("-", ".")}` : `${(d.checked ?? r.checked).replaceAll("-", ".")} 기준`}</span>
           </div>
           <p className="mt-1 text-[13px] text-muted">부부합산 소득 구간 × 만기. 고정금리 또는 5년 단위 변동금리.</p>
           <Table terms={d.general.terms} rows={d.general.rows.map((x) => ({ name: x.band, rates: x.rates }))} head="소득(부부합산)" />
@@ -72,7 +72,7 @@ export function RatesView({ r, compact }: { r: Rates; compact: boolean }) {
       )}
 
       <p className="text-xs leading-relaxed text-muted">
-        한국주택금융공사(보금자리론)와 주택도시기금(디딤돌) 누리집을 {r.checked.replaceAll("-", ".")}에 읽은 것입니다. 실제 적용 금리는 심사 결과와 우대 조건에 따라 다릅니다.
+        출처: 한국주택금융공사(보금자리론), 주택도시기금(디딤돌). 실제 적용 금리는 심사 결과와 우대 조건에 따라 다릅니다.
         {compact && (
           <> 우대금리와 조건은 <Link href="/money/home-loan" className="underline underline-offset-4 hover:text-brand">구입자금 대출 금리</Link>에서 봅니다.</>
         )}

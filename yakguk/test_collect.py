@@ -77,7 +77,27 @@ pages = {1: [{"a": 1}] * 2, 2: [{"a": 1}]}
 y.fetch = lambda key, path, pageNo, numOfRows: (pages.get(pageNo, []), 3)
 eq(len(y.fetch_all("k", "p")), 3, "두 쪽 모으기")
 pages.pop(2)
+y.EMPTY_WAIT = 0
 fails(lambda: y.fetch_all("k", "p"), RuntimeError, "덜 받음")
+# 포털이 중간에 "0건, 전체 0건"으로 답해도 끝난 줄 알지 않는다: 같은 쪽을 다시 부른다
+calls = []
+
+
+def flaky(key, path, pageNo, numOfRows):
+    calls.append(pageNo)
+    if pageNo == 2 and calls.count(2) < 3:
+        return [], 0
+    return {1: [{"a": 1}] * 2, 2: [{"a": 1}]}.get(pageNo, []), 3
+
+
+y.fetch = flaky
+eq(len(y.fetch_all("k", "p")), 3, "빈 답 뒤에 다시 불러 모으기")
+eq(calls, [1, 2, 2, 2], "빈 쪽은 같은 쪽을 다시")
+# 끝내 비어 있으면 덜 받은 것으로 보고 멈춘다(11,000곳만 넣고 성공으로 끝나던 일)
+y.fetch = lambda key, path, pageNo, numOfRows: ([{"a": 1}] * 2, 5) if pageNo == 1 else ([], 0)
+fails(lambda: y.fetch_all("k", "p"), RuntimeError, "빈 답이 이어지면 실패")
+y.fetch = lambda key, path, pageNo, numOfRows: ([], 0)
+fails(lambda: y.fetch_all("k", "p"), RuntimeError, "처음부터 0건이면 실패")
 y.fetch = lambda *a, **k: ([], 0)
 fails(lambda: y.fetch_holidays("k", dt.date(2026, 12, 25)), RuntimeError, "올해 공휴일 없음")
 y.fetch = real

@@ -94,9 +94,7 @@ export default function IncomePage() {
       {year === null ? (
         <div className="card mt-6 p-6">
           <p className="leading-relaxed text-muted">
-            올해 기준 중위소득 표가 아직 들어와 있지 않습니다. 낡은 금액을 보여
-            드리는 것보다 안 보여 드리는 편이 낫다고 보아 비워 둡니다. 아래 복지로
-            모의계산에서 확인해 주세요.
+            올해 기준 금액은 아래 복지로 모의계산에서 확인해 주세요.
           </p>
         </div>
       ) : (
