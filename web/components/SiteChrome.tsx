@@ -187,7 +187,27 @@ export function SiteFooter() {
             </div>
           ))}
         </div>
-        <p className="mt-8 border-t border-line pt-5 text-[12px] leading-relaxed text-faint">
+        {/* 함께 쓰는 사이트(2026-12-26). 같은 주인이 만든 두 사이트로 가는 길. 문연약국·내집셈 꼬리말에도 서로 같은 카드가 있다.
+            같은 도메인의 하위 주소라 새 탭으로 열고 follow 그대로 둔다. */}
+        <div className="mt-8 border-t border-line pt-5">
+          <p className="text-[12.5px] font-bold text-ink">함께 쓰는 사이트</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {([
+              ["💊", "문연약국", "지금 문 연 약국·병원 찾기", "https://yakguk.knowhow-it.com/"],
+              ["🏠", "내집셈", "매매·전세·월세 뭐가 나을까", "https://jip.knowhow-it.com/"],
+            ] as const).map(([icon, name, desc, href]) => (
+              <a key={href} href={href} target="_blank" rel="noopener"
+                 className="flex items-center gap-3 rounded-card border border-line bg-ground/40 px-4 py-3 transition-colors hover:border-brand hover:bg-brandSoft">
+                <span aria-hidden className="text-[1.4rem] leading-none">{icon}</span>
+                <span className="min-w-0">
+                  <b className="block text-[13.5px] text-ink">{name}</b>
+                  <span className="block text-[12.5px] text-muted">{desc}</span>
+                </span>
+              </a>
+            ))}
+          </div>
+        </div>
+        <p className="mt-6 text-[12px] leading-relaxed text-faint">
           화면의 조건은 실제와 다를 수 있습니다. 신청 자격의 최종
           확인과 접수는 원문 또는 관할 주민센터를 통해 하시기 바랍니다. 정부 공식 서비스가 아닙니다.
         </p>
