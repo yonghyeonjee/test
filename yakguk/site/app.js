@@ -10,7 +10,7 @@ const HEAVY = 5000; // 이만큼 받았으면 문 연 곳이 적어도 더 넓�
 const MORE = 30;
 const WHAT = { p: "약국", h: "병원·의원", e: "응급실" };
 const DAYS = ["월", "화", "수", "목", "금", "토", "일", "공휴일"];
-const view = { kind: "p", open: true, sub: "", dong: "", pos: null, shown: MORE };
+const view = { kind: "p", open: true, sub: "", dong: "", pos: null, shown: MORE, least: 0 }; // least: 손님이 "더 멀리"를 눌러 청한 거리(km)
 const cache = new Map();
 let holidays = {}, rows = null, failed = false, turn = 0, reach = 0;
 
@@ -60,7 +60,8 @@ async function nearby(file, lat, lng) {
     out = out.concat(...(await Promise.all(keys.map((k) => get(`/data/${file}/${k}.json`)))));
     // 받은 칸은 네모라 모서리 쪽이 더 멀다. 찾은 거리 안의 것만 돌려줘 "가까운 순서"가 어긋나지 않게 한다.
     const near = out.filter((r) => km(lat, lng, r[6], r[7]) <= far);
-    if (far === RADII[RADII.length - 1] || out.length >= HEAVY || near.filter(wanted).length >= ENOUGH) return { rows: near, reach: far };
+    const enough = out.length >= HEAVY || near.filter(wanted).length >= ENOUGH;
+    if (far === RADII[RADII.length - 1] || (enough && far >= view.least)) return { rows: near, reach: far };
   }
 }
 
@@ -133,6 +134,12 @@ function draw() {
   list.replaceChildren(...got.slice(0, view.shown).map((r) => card(r, far && far.get(r), today)));
   if (!got.length) list.append(empty(all.length, !loose && view.dong ? rows.filter((r) => inGu(r) && wanted(r)).length : 0));
   more.hidden = got.length <= view.shown;
+  // 내 주변: 목록을 끝까지 봤으면 다음 거리까지 넓혀 찾게 한다(밤의 도심은 가까운 데서 멈춰 문 연 곳이 몇 안 된다).
+  const next = RADII[RADII.indexOf(reach) + 1];
+  if (view.pos && view.kind !== "e" && next && more.hidden) {
+    const wider = () => { view.least = next; load(); };
+    list.append(el("li", { className: "wider" }, el("button", { type: "button", textContent: `더 멀리까지 찾기 (${next}km 안)`, onclick: wider })));
+  }
 }
 
 const link = (href, text) => el("a", { href, target: "_blank", rel: "noopener", textContent: text });
@@ -176,6 +183,7 @@ function locate() {
   msg.textContent = "위치를 찾는 중…";
   navigator.geolocation.getCurrentPosition((p) => {
     view.pos = [p.coords.latitude, p.coords.longitude];
+    view.least = 0;
     view.dong = "";
     if ($("#dong")) $("#dong").value = "";
     view.shown = MORE;
@@ -205,6 +213,7 @@ async function start() {
   for (const b of box.querySelectorAll("[data-kind]")) {
     b.onclick = () => {
       view.kind = b.dataset.kind;
+      view.least = 0;
       for (const o of box.querySelectorAll("[data-kind]")) o.setAttribute("aria-pressed", String(o === b));
       again();
     };

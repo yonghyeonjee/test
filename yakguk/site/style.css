@@ -45,7 +45,9 @@ summary { cursor: pointer; padding: 10px 0 0; color: var(--dim); }
 .week { display: grid; grid-template-columns: max-content 1fr; gap: 2px 16px; margin: 6px 0 0; }
 .week dd { margin: 0; font-variant-numeric: tabular-nums; }
 .week .today { font-weight: 700; color: var(--main); }
-#more { width: 100%; }
+#more, .wider button { width: 100%; }
+.wider { margin-bottom: 10px; }
+.wider button { border-color: var(--main); color: var(--main); font-weight: 700; }
 .areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .areas a { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 48px; padding: 6px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: var(--ink); }
 .areas span { flex: none; color: var(--dim); font-size: .88rem; }
