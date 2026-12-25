@@ -1,5 +1,5 @@
 """
-jip_deals.py — 서울 아파트 매매·전월세 실거래가를 받아 jip_complexes·jip_sales·jip_rents 에 넣는다(2026-12-25).
+jip_deals.py — 서울·경기·인천 아파트 매매·전월세 실거래가를 받아 jip_complexes·jip_sales·jip_rents 에 넣는다(2026-12-25).
 
 국토교통부 실거래가 API(공공데이터포털, 키는 DATA_GO_KR_KEY, API 마다 활용신청 필요). 구 하나·계약월 하나씩 부른다.
   매매 상세  https://www.data.go.kr/data/15126468/openapi.do
@@ -14,8 +14,8 @@ jip_deals.py — 서울 아파트 매매·전월세 실거래가를 받아 jip_c
 신고 내용이 고쳐져 옛 줄이 API 에서 사라져도 우리 표에는 남는다.
 
   python jip/jip_deals.py --gu 11110 --months 1 --dry   # DB 없이 모양만
-  python jip/jip_deals.py --months 3                    # 서울 전체, 이번 달까지 석 달
-  python jip/jip_deals.py --months 25                   # 처음 한 번, 2년치
+  python jip/jip_deals.py --months 3                    # 모든 지역, 이번 달까지 석 달
+  python jip/jip_deals.py --gu 경기 --months 25          # 처음 한 번, 2년치(시·도 이름이나 코드를 쉼표로 여럿)
 """
 from __future__ import annotations
 
@@ -52,6 +52,47 @@ SEOUL = {
     "11500": "강서구", "11530": "구로구", "11545": "금천구", "11560": "영등포구", "11590": "동작구",
     "11620": "관악구", "11650": "서초구", "11680": "강남구", "11710": "송파구", "11740": "강동구",
 }
+# 경기는 시·군, 구가 있는 시는 구 단위로 부른다. 부천(2024-01 구 부활)·화성(2026-02 구 신설)은 옛 코드와 새 코드를
+# 모두 부르고 화면에서는 시 하나로 묶는다(이름이 같은 코드는 한 지역이다). 자료가 없는 코드는 빈 채로 지나간다.
+GYEONGGI = {
+    "41111": "수원시 장안구", "41113": "수원시 권선구", "41115": "수원시 팔달구", "41117": "수원시 영통구",
+    "41131": "성남시 수정구", "41133": "성남시 중원구", "41135": "성남시 분당구", "41150": "의정부시",
+    "41171": "안양시 만안구", "41173": "안양시 동안구",
+    "41190": "부천시", "41192": "부천시", "41194": "부천시", "41196": "부천시",
+    "41210": "광명시", "41220": "평택시", "41250": "동두천시", "41271": "안산시 상록구", "41273": "안산시 단원구",
+    "41281": "고양시 덕양구", "41285": "고양시 일산동구", "41287": "고양시 일산서구", "41290": "과천시", "41310": "구리시",
+    "41360": "남양주시", "41370": "오산시", "41390": "시흥시", "41410": "군포시", "41430": "의왕시", "41450": "하남시",
+    "41461": "용인시 처인구", "41463": "용인시 기흥구", "41465": "용인시 수지구", "41480": "파주시", "41500": "이천시",
+    "41550": "안성시", "41570": "김포시",
+    "41590": "화성시", "41591": "화성시", "41593": "화성시", "41595": "화성시", "41597": "화성시",
+    "41610": "광주시", "41630": "양주시", "41650": "포천시", "41670": "여주시", "41800": "연천군", "41820": "가평군",
+    "41830": "양평군",
+}
+# 인천은 2026-07-01 에 중구·동구가 제물포구·영종구로, 서구가 서해구·검단구로 바뀌었다. 옛 코드도 함께 부른다(지난 거래).
+INCHEON = {
+    "28110": "중구", "28140": "동구", "28177": "미추홀구", "28185": "연수구", "28200": "남동구", "28237": "부평구",
+    "28245": "계양구", "28260": "서구", "28710": "강화군", "28720": "옹진군",
+    "28125": "제물포구", "28155": "영종구", "28275": "서해구", "28290": "검단구",
+}
+SIDOS = {"서울": SEOUL, "경기": GYEONGGI, "인천": INCHEON}
+REGIONS = {code: (sido, name) for sido, codes in SIDOS.items() for code, name in codes.items()}  # 코드 → (시·도, 이름)
+
+
+def label(code: str) -> str:
+    return " ".join(REGIONS[code]) if code in REGIONS else code
+
+
+def pick_codes(text: str, any_code: bool = False) -> list[str]:
+    """--gu 값 → 코드들. 시·도 이름(서울)과 코드를 섞어 쓸 수 있다. 비면 모든 지역."""
+    out: list[str] = []
+    for g in (x.strip() for x in text.split(",")):
+        if g in SIDOS:
+            out += list(SIDOS[g])
+        elif g in REGIONS or (any_code and len(g) == 5 and g.isdigit()):
+            out.append(g)
+        elif g:
+            raise ValueError(f"모르는 지역: {g}")
+    return list(dict.fromkeys(out)) or list(REGIONS)
 
 
 class Denied(Exception):
@@ -274,21 +315,26 @@ def show(sales: list[dict], rents: list[dict], gu: str) -> None:
           "해제", dict(Counter(r.get("cdealType") for r in sales)),
           "계약구분", dict(Counter(r.get("contractType") for r in rents)))
     both = {seq_of(r) for r in sales} & {seq_of(r) for r in rents} - {None}
+    print("  단지 번호 앞자리", dict(Counter((seq_of(r) or "-").split("-")[0] for r in sales + rents).most_common(4)),
+          "동", ", ".join(d for d, _ in Counter(r.get("umdNm") for r in sales + rents).most_common(5)))
     print(f"  단지 {len(plan_complexes(sales + rents, [], gu))}곳(매매·전월세가 다 있는 곳 {len(both)})")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--gu", default="", help="시군구 코드(쉼표로 여럿). 비우면 서울 25개 구")
+    ap.add_argument("--gu", default="", help="시군구 코드나 시·도 이름(쉼표로 여럿). 비우면 서울·경기·인천 모두")
+    ap.add_argument("--any", action="store_true", help="표에 없는 코드도 받아 본다(--dry 와 함께. 새 행정구역 코드를 알아볼 때)")
     ap.add_argument("--months", type=int, default=3, help="이번 달부터 거꾸로 몇 달")
     ap.add_argument("--dry", action="store_true", help="DB 를 건드리지 않고 받은 모양만 본다")
     # probe.yml(script=../jip/jip_deals.py)은 인자를 한 덩어리로 넘긴다("--gu 11110 --months 1 --dry"). 그럴 때는 나눠 읽는다.
     argv = sys.argv[1].split() if len(sys.argv) == 2 and " " in sys.argv[1] else sys.argv[1:]
     a = ap.parse_args(argv)
-    gus = [g.strip() for g in a.gu.split(",") if g.strip()] or list(SEOUL)
-    bad = [g for g in gus if g not in SEOUL]
-    if bad:
-        sys.exit(f"서울 구 코드가 아니다: {bad}")
+    if a.any and not a.dry:
+        sys.exit("--any 는 --dry 와 함께만 쓴다")
+    try:
+        gus = pick_codes(a.gu, a.any)
+    except ValueError as e:
+        sys.exit(str(e))
     if a.months < 1:
         sys.exit("--months 는 1 이상")
     key = os.environ.get("DATA_GO_KR_KEY", "").strip()
@@ -317,17 +363,17 @@ def main() -> None:
                     streak = 0
                 except Denied as e:
                     pool.shutdown(wait=False, cancel_futures=True)
-                    sys.exit(f"멈춤: {kind} {e}")
+                    sys.exit(f"멈춤: {kind} {e} — {label(gu)}({gu})부터 다시 돌릴 것(앞의 지역은 저장됐다)")
                 except Broken as e:
-                    failed.append(f"{SEOUL[gu]} {ym} {kind}")
+                    failed.append(f"{label(gu)} {ym} {kind}")
                     print(f"  {failed[-1]} 실패: {e}", flush=True)
                     streak += 1
                     if streak >= GIVE_UP:
                         pool.shutdown(wait=False, cancel_futures=True)
-                        sys.exit(f"멈춤: {streak}번 잇달아 받지 못했다. {SEOUL[gu]}부터 다시 돌릴 것(앞의 구는 저장됐다)")
+                        sys.exit(f"멈춤: {streak}번 잇달아 받지 못했다. {label(gu)}({gu})부터 다시 돌릴 것(앞의 지역은 저장됐다)")
         n_sale += len(got["sale"])
         n_rent += len(got["rent"])
-        print(f"{SEOUL[gu]} {yms[-1]}~{yms[0]}: 매매 {len(got['sale'])}, 전월세 {len(got['rent'])}, "
+        print(f"{label(gu)}({gu}) {yms[-1]}~{yms[0]}: 매매 {len(got['sale'])}, 전월세 {len(got['rent'])}, "
               f"단지 번호 없음 {sum(1 for r in got['sale'] + got['rent'] if not seq_of(r))}", flush=True)
         odd = [r for kind, conv in (("sale", to_sale), ("rent", to_rent)) for r in got[kind] if not conv(r)]
         if odd:

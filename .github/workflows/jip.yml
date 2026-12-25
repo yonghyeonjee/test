@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       gu:
-        description: "시군구 코드(쉼표로 여럿). 비우면 서울 전체"
+        description: "시군구 코드나 시·도 이름(서울·경기·인천, 쉼표로 여럿). 비우면 모두"
         default: ""   # 기본값이 있으면 칸을 비워도 그 값이 들어간다
         type: string
       months:
@@ -79,7 +79,7 @@ jobs:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.site_only)
     needs: test
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

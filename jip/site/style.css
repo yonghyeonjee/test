@@ -184,6 +184,22 @@ table.num thead th:not(:first-child) { text-align: right; }
 .loanbox { margin-top: 14px; }
 .loanbox small { color: var(--text2); font-weight: 400; }
 .loans td { white-space: normal; }
+.loans tbody th a { color: inherit; }
+.src { margin-bottom: 0; }
+.chips.go a[aria-current] { background: var(--accent); color: #fff; }
+.chips.go a b { margin-left: .35em; }
+.sidos { margin: 0 0 14px; }
+.quick.in { margin-top: 12px; }
+.quick.in a { box-shadow: none; }
+.supports { margin: 12px 0 0; gap: 0; }
+.supports > li { padding: 14px 0; border-top: 1px solid var(--grid); }
+.supports > li > div { flex: 1; min-width: 0; }
+.supports h3 { margin: 0; font-size: 1rem; }
+.supports h3 small { margin-left: .5em; color: var(--text2); font-weight: 400; font-size: .8rem; }
+.gov { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; }
+.gov li { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: .9rem; }
+.gov span { color: var(--text2); font-variant-numeric: tabular-nums; }
+section[id] { scroll-margin-top: 72px; }
 .loans tbody th small { display: block; color: var(--text2); font-weight: 400; font-size: .8rem; }
 
 /* 내 조건으로 집 찾기 */

@@ -25,6 +25,7 @@ def ok(cond, name):
 
 TODAY = dt.date(2026, 12, 26)
 P = json.loads((Path(__file__).parent / "cases.json").read_text(encoding="utf-8"))["params"]
+P["loans"] = json.loads(re.search(r"\('loans', '[\d-]+', '(\{.*\})',", (Path(__file__).parent / "002_params.sql").read_text(encoding="utf-8")).group(1))
 day = lambda n: TODAY - dt.timedelta(days=n)
 
 # ── stats ──
@@ -50,7 +51,8 @@ def deals(price, jeonse, n=4, units=1):
     return sales, rents
 
 
-GU = {"11680": "강남구", "11440": "마포구"}
+GU = {"11680": ("서울", "강남구"), "11440": ("서울", "마포구"), "11140": ("서울", "중구"),
+      "41190": ("경기", "부천시"), "41192": ("경기", "부천시"), "41117": ("경기", "수원시 영통구"), "28110": ("인천", "중구")}
 comp = [
     {"id": 1, "apt_seq": "11680-1", "name": "은마", "sigungu_code": "11680", "dong": "대치동", "jibun": "316", "build_year": 1979},
     {"id": 2, "apt_seq": "11680-2", "name": "래미안<b>&'\"", "sigungu_code": "11680", "dong": "대치동", "jibun": "1", "build_year": 2015},
@@ -58,16 +60,34 @@ comp = [
     {"id": 4, "apt_seq": "11440-4", "name": "한 건뿐", "sigungu_code": "11440", "dong": "아현동", "jibun": "7", "build_year": 2001},
     {"id": 5, "apt_seq": "11440-5", "name": "마포자이", "sigungu_code": "11440", "dong": "아현동", "jibun": "8", "build_year": 2010},
     {"id": 6, "apt_seq": "99999-6", "name": "서울 밖", "sigungu_code": "99999", "dong": "어디동", "jibun": "", "build_year": None},
+    {"id": 7, "apt_seq": "11140-7", "name": "남산타운", "sigungu_code": "11140", "dong": "신당동", "jibun": "1", "build_year": 2002},
+    {"id": 8, "apt_seq": "28110-8", "name": "남산타운", "sigungu_code": "28110", "dong": "신당동", "jibun": "1", "build_year": 2002},
+    {"id": 9, "apt_seq": "41190-9", "name": "옛 코드", "sigungu_code": "41190", "dong": "중동", "jibun": "1", "build_year": 1994},
+    {"id": 10, "apt_seq": "41192-10", "name": "새 코드", "sigungu_code": "41192", "dong": "중동", "jibun": "2", "build_year": 1995},
+    {"id": 11, "apt_seq": "41117-11", "name": "영통자이", "sigungu_code": "41117", "dong": "영통동", "jibun": "3", "build_year": 2005},
 ]
+SUPPORT = [{"who": "youth", "kind": "jeonse", "sido": "경기도", "n": 29}, {"who": "youth", "kind": "jeonse", "sido": None, "n": 5},
+           {"who": "youth", "kind": "wolse", "sido": "부산광역시", "n": 3}]
 data = {1: deals(25_0000_0000, 9_0000_0000), 2: deals(30_0000_0000, 12_0000_0000), 3: deals(26_0000_0000, 9_5000_0000),
-        4: ([Sale(59.9, 3, day(30), 8_0000_0000, False, False, 1)], []), 5: deals(15_0000_0000, 13_0000_0000), 6: deals(1, 1)}
-out = {path: (text, info) for path, text, info in pages.render_all(comp, data, P, GU, TODAY)}
+        4: ([Sale(59.9, 3, day(30), 8_0000_0000, False, False, 1)], []), 5: deals(15_0000_0000, 13_0000_0000), 6: deals(1, 1),
+        7: deals(14_0000_0000, 7_0000_0000), 8: deals(4_0000_0000, 2_5000_0000), 9: deals(6_0000_0000, 3_0000_0000),
+        10: deals(7_0000_0000, 3_5000_0000), 11: deals(8_0000_0000, 4_0000_0000)}
+out = {path: (text, info) for path, text, info in pages.render_all(comp, data, P, GU, TODAY, SUPPORT)}
 html = {k: v for k, v in out.items() if k.endswith(".html")}
 
 ok({"index.html", "404.html", "search.json", "match.json", "서울/index.html", "서울/강남구/index.html", "서울/강남구/대치동/index.html",
-    "apt/11680-1/index.html", "전세가율/index.html", "전월세전환율-계산기/index.html", "계산-방법/index.html", "조건-검색/index.html"} <= set(out), "쪽이 모두 나온다")
+    "apt/11680-1/index.html", "전세가율/index.html", "전월세전환율-계산기/index.html", "계산-방법/index.html", "조건-검색/index.html",
+    "주거-지원/index.html", "경기/index.html", "인천/index.html", "인천/중구/index.html", "서울/중구/신당동/index.html", "인천/중구/신당동/index.html",
+    "경기/부천시/중동/index.html", "경기/수원시-영통구/영통동/index.html"} <= set(out), "쪽이 모두 나온다")
+ok("옛 코드" in out["경기/부천시/중동/index.html"][0] and "새 코드" in out["경기/부천시/중동/index.html"][0], "이름이 같은 코드는 한 지역이다")
+ok("인천 중구 아파트 실거래가" in out["인천/중구/index.html"][0] and "(인천 중구 신당동)" in out["apt/28110-8/index.html"][0], "인천은 제목에 시 이름을 단다")
+sup = out["주거-지원/index.html"][0]
+ok("housing/jeonse/youth/%EA%B2%BD%EA%B8%B0%EB%8F%84" in sup and "<b>29건</b>" in sup and "<b>5건</b>" in sup and "부산" not in sup, "지원사업 건수와 나라지원 고리")
+ok("청년 전용 버팀목" in sup and "nhuf.molit.go.kr" in sup and "2026년 12월 26일에 확인" in sup, "대출 출처와 확인한 날")
+ok('<option value="인천 중구">' in out["조건-검색/index.html"][0] and ["28110-8", "남산타운", "인천 중구", "신당동"] in json.loads(out["search.json"][0]), "집 찾기의 지역")
+ok("서울·경기·인천 아파트 10곳" in out["index.html"][0], "첫 화면의 지역과 단지 수")
 ok("apt/99999-6/index.html" not in out, "서울 밖 단지는 만들지 않는다")
-ok(len(json.loads(out["search.json"][0])) == 5 and len(json.loads(out["match.json"][0])) == 5, "찾기 자료")
+ok(len(json.loads(out["search.json"][0])) == 10 and len(json.loads(out["match.json"][0])) == 10, "찾기 자료")
 
 VOID = {"meta", "link", "img", "input", "br", "hr"}
 
@@ -109,7 +129,7 @@ for path, (text, info) in html.items():
     for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>', text):
         json.loads(block)
     for h in c.links:
-        ok(unquote(h) in known, f"{path}: 끊긴 고리 {unquote(h)}")
+        ok(unquote(h).split("#")[0] in known, f"{path}: 끊긴 고리 {unquote(h)}")
     if path.endswith("index.html"):
         canon = re.search(r'rel="canonical" href="(.*?)"', text).group(1)
         ok(unquote(canon) == pages.SITE + "/" + path[: -len("index.html")] and "%" in canon or path == "index.html" or path.startswith("apt/"), f"{path}: canonical")
