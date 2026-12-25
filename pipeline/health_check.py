@@ -176,7 +176,7 @@ def send_mail(subject: str, text: str) -> str:
         text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")) + "</pre>"
     try:
         if os.environ.get("BREVO_API_KEY") and frm:
-            name, email = "K나라지원", frm
+            name, email = "나라지원", frm
             if "<" in frm and frm.rstrip().endswith(">"):
                 name, email = frm.split("<", 1)[0].strip().strip('"') or name, frm.split("<", 1)[1].rstrip("> ").strip()
             r = requests.post("https://api.brevo.com/v3/smtp/email", timeout=20,
@@ -187,7 +187,7 @@ def send_mail(subject: str, text: str) -> str:
         if os.environ.get("RESEND_API_KEY"):
             r = requests.post("https://api.resend.com/emails", timeout=20,
                               headers={"authorization": f"Bearer {os.environ['RESEND_API_KEY']}"},
-                              json={"from": frm or "K나라지원 <onboarding@resend.dev>", "to": [to],
+                              json={"from": frm or "나라지원 <onboarding@resend.dev>", "to": [to],
                                     "subject": subject, "html": html, "text": text})
             return "메일 보냄(Resend)" if r.ok else f"메일 실패(Resend {r.status_code})"
     except requests.RequestException as e:
@@ -236,9 +236,9 @@ def main():
             pass
     if not dry and (fails or was_bad):
         lines = [f"{MARK[i['level']]} · {i['name']} — {i['detail']}" for i in fails + warns]
-        body = (f"K나라지원 운영 상태 점검 {when} (KST)\n{head}\n\n" + ("\n".join(lines) if lines else "모든 항목이 정상으로 돌아왔습니다.")
+        body = (f"나라지원 운영 상태 점검 {when} (KST)\n{head}\n\n" + ("\n".join(lines) if lines else "모든 항목이 정상으로 돌아왔습니다.")
                 + f"\n\n자세히: {SITE}/admin")
-        subject = f"[K나라지원 점검] 실패 {len(fails)}개: {', '.join(i['name'] for i in fails)[:80]}" if fails else "[K나라지원 점검] 정상으로 돌아왔습니다"
+        subject = f"[나라지원 점검] 실패 {len(fails)}개: {', '.join(i['name'] for i in fails)[:80]}" if fails else "[나라지원 점검] 정상으로 돌아왔습니다"
         print(send_mail(subject, body))
 
     if sb and not dry:

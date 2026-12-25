@@ -24,7 +24,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
     w.__kErr = w.__kErr ?? {};
     w.__kErr[key] = (w.__kErr[key] ?? 0) + 1;
     if (w.__kErr[key] === 1) {
-      console.error("[K나라지원] 화면을 그리다 멈춤, 다시 그림:", error?.digest ?? error?.message);
+      console.error("[나라지원] 화면을 그리다 멈춤, 다시 그림:", error?.digest ?? error?.message);
       // 서버에서 받은 조각까지 다시 받으려면 refresh 와 reset 을 함께 부른다(Next 14 권장 방식).
       const t = window.setTimeout(() => startTransition(() => { router.refresh(); reset(); }), 800);
       return () => window.clearTimeout(t);
@@ -34,14 +34,14 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
     m.name = "robots";
     m.content = "noindex";
     document.head.appendChild(m);
-    document.title = "잠시 뒤 다시 열어 주세요 | K나라지원";
-    console.error("[K나라지원] 화면을 그리다 멈춤:", error?.digest ?? error?.message);
+    document.title = "잠시 뒤 다시 열어 주세요 | 나라지원";
+    console.error("[나라지원] 화면을 그리다 멈춤:", error?.digest ?? error?.message);
     return () => { m.remove(); };
   }, [error, reset, router]);
 
   return (
     <div className="py-16">
-      <p className="text-xs font-bold text-brand">K나라지원</p>
+      <p className="text-xs font-bold text-brand">나라지원</p>
       <h1 className="mt-2 text-display font-extrabold">화면을 불러오지 못했습니다</h1>
       <p className="mt-4 leading-relaxed text-muted">
         잠시 뒤 다시 열어 주세요. 계속 안 되면 첫 화면에서 다시 찾아 주세요.

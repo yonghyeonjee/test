@@ -46,7 +46,7 @@ export default function FreePage() {
       />
 
       <p className="mt-8 text-[15px] leading-[1.85] text-ink2">
-        K나라지원과 같은 곳에서 만드는 서비스입니다. 심리 테스트는 답을 브라우저에서 계산하고
+        나라지원과 같은 곳에서 만드는 서비스입니다. 심리 테스트는 답을 브라우저에서 계산하고
         서버로 보내지 않습니다.
       </p>
 

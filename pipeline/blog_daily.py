@@ -42,7 +42,7 @@ ROTATION = ["org", "role", "license"]
 DAILY = "daily"                                                     # 날마다 반드시 쓰는 갈래(채용 브리핑)
 ALL_KINDS = KINDS + [DAILY]
 SITE = "https://jiwon.knowhow-it.com"
-BRAND = "K나라지원"
+BRAND = "나라지원"
 
 # ── 글감 목록 ────────────────────────────────────────────
 TOPICS = [

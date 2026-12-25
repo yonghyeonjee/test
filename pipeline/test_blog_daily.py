@@ -122,7 +122,7 @@ ok("None" not in text and "nan" not in text.lower(), "빈 값 없음")
 ok(b.kinds_today(1, 0) == ["org"] and b.kinds_today(1, 1) == ["role"] and b.kinds_today(1, 2) == ["license"], "기관·직무·자격증만 돈다")
 ok(b.kinds_today(2, 0) == ["org", "role"] and b.kinds_today(2, 2) == ["license", "org"], "두 갈래")
 ok(len(b.kinds_today(9, 0)) == 3, "갈래 수 한도")
-ok(b.BRAND == "K나라지원", "이름")
+ok(b.BRAND == "나라지원", "이름")
 
 ok(b.josa("공단", "은는") == "공단은" and b.josa("공사", "이가") == "공사가", "조사")
 p = b.write_license({**LICENSE, "name": "지게차운전기능사", "code": "7875", "rounds": []})

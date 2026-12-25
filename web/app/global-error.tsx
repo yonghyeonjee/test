@@ -6,10 +6,10 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
     <html lang="ko">
       <head>
         <meta name="robots" content="noindex" />
-        <title>잠시 뒤 다시 열어 주세요 | K나라지원</title>
+        <title>잠시 뒤 다시 열어 주세요 | 나라지원</title>
       </head>
       <body style={{ fontFamily: "system-ui, sans-serif", padding: "64px 24px", maxWidth: 640, margin: "0 auto", lineHeight: 1.7 }}>
-        <p style={{ fontSize: 12, fontWeight: 700, color: "#2563eb" }}>K나라지원</p>
+        <p style={{ fontSize: 12, fontWeight: 700, color: "#2563eb" }}>나라지원</p>
         <h1 style={{ fontSize: 24, fontWeight: 800, margin: "8px 0 16px" }}>화면을 불러오지 못했습니다</h1>
         <p style={{ color: "#555" }}>
           잠시 뒤 다시 열어 주세요. 계속 안 되면 첫 화면에서 다시 찾아 주세요.

@@ -1,6 +1,9 @@
-export const SITE_NAME = "K나라지원";
-/** 2026-10-08 까지 쓰던 이름. 검색어·alternateName 으로 남겨 옛 이름으로 찾는 사람도 걸리게 한다. */
-export const OLD_NAME = "나라지원";
+// 2026-12-26 사이트 이름을 다시 "나라지원"으로(주인 결정). 2026-10-08 에 "나라지원"이 흔한 말이라 정부24 같은 데에
+// 묻힌다고 K 를 붙였었다. 이름을 바꿔도 그 사정은 그대로라, 이름만으로 찾는 검색은 기대하지 않는다.
+export const SITE_NAME = "나라지원";
+/** 2026-10-08 ~ 2026-12-26 에 쓰던 이름. 검색어·alternateName 으로 남겨 그 이름으로 찾는 사람도 걸리게 한다.
+ *  서버 지킴이(deploy/lightsail/jiwon-watchdog.sh)는 첫 화면에 "나라지원" 글자가 있는지로 살아 있는지 본다. */
+export const OLD_NAME = "K나라지원";
 export const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL || "https://jiwon.knowhow-it.com";
 
@@ -17,7 +20,7 @@ export const YEAR = new Date().getFullYear();
 export const HOOK = "회원가입도 주민등록번호도 없이";
 
 /**
- * 사이트 이름과 갈래 이름을 조합한 검색어. "K나라지원 채용", "K나라지원 전세대출".
+ * 사이트 이름과 갈래 이름을 조합한 검색어. "나라지원 채용", "나라지원 전세대출".
  * 이름을 아는 사람이 갈래 이름을 붙여 찾을 때 그 쪽이 걸리게 한다.
  */
 export const brandKeys = (...words: string[]) =>
@@ -56,7 +59,7 @@ function kindOf(path: string | undefined): string {
 }
 
 /**
- * 쪽마다 다른 공유 그림(app/og). 제목에서 " | K나라지원"(옛 " | 나라지원" 도) 을 떼고, " — " 뒤는 작은 줄로 내린다.
+ * 쪽마다 다른 공유 그림(app/og). 제목에서 " | 나라지원"(옛 " | K나라지원" 도) 을 떼고, " — " 뒤는 작은 줄로 내린다.
  * 작은 줄이 없으면 설명의 첫 마디.
  */
 export function ogImageFor(title: string | undefined, description: string | undefined, path: string | undefined): string {

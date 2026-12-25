@@ -143,9 +143,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         {/*
-          검색엔진에 "이 사이트의 이름은 K나라지원"이라고 알려 준다.
-          옛 이름(나라지원)이 흔한 말이라(나라 + 지원) 정부24 같은 데에
-          묻혔고, 그래서 K 를 붙였다(2026-10-08). 옛 이름은 alternateName 으로 남긴다. 검색창 표시(SearchAction)도 같이 신청해 둔다.
+          검색엔진에 "이 사이트의 이름은 나라지원"이라고 알려 준다.
+          이름이 흔한 말이라(나라 + 지원) 정부24 같은 데에 묻혀 2026-10-08 에 K 를 붙였다가, 2026-12-26 에 다시
+          "나라지원"으로 돌렸다(주인 결정). 그사이 쓰던 "K나라지원"은 alternateName 으로 남긴다. 검색창 표시(SearchAction)도 같이 신청해 둔다.
         */}
         <script
           type="application/ld+json"

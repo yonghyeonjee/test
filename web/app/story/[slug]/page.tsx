@@ -160,7 +160,7 @@ export default async function StoryPage({ params }: P) {
           )}
         </h1>
         <p className="num mt-4 text-[13px] text-faint">
-          <span className="font-semibold text-brand">K나라지원</span> · {s.updated_at.slice(0, 10).replaceAll("-", ".")} · 읽는 데 {mins}분 · {s.kind === "case" ? "실제 사례를 정리한 글입니다" : s.kind === "guide" ? "공식 발표를 확인해 정리한 글입니다" : "공개 자료 통계 기준"}
+          <span className="font-semibold text-brand">나라지원</span> · {s.updated_at.slice(0, 10).replaceAll("-", ".")} · 읽는 데 {mins}분 · {s.kind === "case" ? "실제 사례를 정리한 글입니다" : s.kind === "guide" ? "공식 발표를 확인해 정리한 글입니다" : "공개 자료 통계 기준"}
         </p>
       </header>
       {/* 사진이 있는 글은 본문 첫 사진이 머리 그림을 대신한다(본문에서는 그 사진을 뺀다). */}

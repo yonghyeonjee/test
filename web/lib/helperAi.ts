@@ -31,7 +31,7 @@ export type AiItem = { section: string; title: string; sub: string };
 
 const SITE_FACTS = HELPER_FAQ.map((f) => `Q. ${f.q}\nA. ${f.a.join(" ")}`).join("\n\n");
 
-const SYSTEM = `당신은 "K나라지원"(정부지원금·공공기관 채용·국가자격증 정보를 모아 보여 주는 무료 사이트)의 응답 도우미입니다.
+const SYSTEM = `당신은 "나라지원"(정부지원금·공공기관 채용·국가자격증 정보를 모아 보여 주는 무료 사이트)의 응답 도우미입니다.
 방문자는 주로 공공기관 채용, 지원금, 자격증을 찾는 사람들이고 50대 이상도 많습니다.
 
 답하는 법:

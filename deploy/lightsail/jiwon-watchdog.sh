@@ -10,9 +10,11 @@
 # ("Application error…")을 200 으로 낸 것이었고, 구글은 그 화면을 쪽 내용으로 저장해 다른 사이트의 같은 오류 화면과
 # 한 묶음(카지노 표준)으로 묶었다. 구글 쪽 설명으로는 그런 묶음에서 빠져나오기 어렵다. 그래서 첫 화면 본문에 우리 글이
 # 있고 오류 문구가 없는지도 본다. 첫 화면은 ISR 캐시라 가볍다. 두 번 연속 내용이 이상하면 다시 띄운다(아래 같은 셈).
+# 2026-12-26 사이트 이름이 "K나라지원"에서 "나라지원"으로 돌아갔다. 첫 화면에서 찾는 글자를 "나라지원"으로 둔다 —
+# 두 이름 모두에 들어 있어, 이 파일과 사이트 가운데 어느 쪽이 먼저 바뀌어도 멀쩡한 서버를 다시 띄우지 않는다.
 STATE=/run/jiwon-watchdog.fails
 BODY=$(curl -s -m 10 -H "Host: jiwon.knowhow-it.com" http://127.0.0.1:3000/ 2>/dev/null)
-if curl -sf -m 10 -o /dev/null http://127.0.0.1:3000/robots.txt    && printf '%s' "$BODY" | grep -q "K나라지원"    && ! printf '%s' "$BODY" | grep -qE "Application error|Internal Server Error|client-side exception"; then
+if curl -sf -m 10 -o /dev/null http://127.0.0.1:3000/robots.txt    && printf '%s' "$BODY" | grep -q "나라지원"    && ! printf '%s' "$BODY" | grep -qE "Application error|Internal Server Error|client-side exception"; then
   echo 0 > "$STATE"
   exit 0
 fi

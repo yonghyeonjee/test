@@ -52,13 +52,13 @@ import {
 } from "@/lib/db";
 
 
-const BIZ_TITLE = "K나라지원 — 중소기업·소상공인 지원사업 조회, 지역·업종·업력으로";
+const BIZ_TITLE = "나라지원 — 중소기업·소상공인 지원사업 조회, 지역·업종·업력으로";
 const BIZ_DESC =
   "지역과 사업체 형태만 고르면 신청할 수 있는 정부 지원사업 공고를 " +
   "찾아드립니다. 자금·기술·인력·수출·판로 분야를 마감일 순으로 정리했습니다.";
-const HOME_TITLE = "K나라지원 — 정부지원금·청년지원금 조회, 사는 곳과 나이만 넣으면 됩니다";
+const HOME_TITLE = "나라지원 — 정부지원금·청년지원금 조회, 사는 곳과 나이만 넣으면 됩니다";
 const HOME_DESC =
-  "K나라지원은 전국 지자체와 중앙부처의 정부지원금·복지서비스를 한자리에 모은 곳입니다. " +
+  "나라지원은 전국 지자체와 중앙부처의 정부지원금·복지서비스를 한자리에 모은 곳입니다. " +
   "사는 곳과 나이를 넣으면 해당될 만한 것만 남습니다. " +
   "회원가입도 주민등록번호도 필요 없습니다.";
 
@@ -79,9 +79,9 @@ export async function businessMetadata(): Promise<Metadata> {
   const n = await getCoverage().then((c) => c.business).catch(() => 0);
   const count = n > 0 ? n.toLocaleString("ko-KR") : null;
   return withOg({
-    title: { absolute: count ? `K나라지원 — 중소기업·소상공인 지원사업 ${count}건 조회, 지역·업종·업력으로` : BIZ_TITLE },
+    title: { absolute: count ? `나라지원 — 중소기업·소상공인 지원사업 ${count}건 조회, 지역·업종·업력으로` : BIZ_TITLE },
     description: count ? `지금 신청할 수 있는 기업·소상공인 지원사업 ${count}건. ${BIZ_DESC}` : BIZ_DESC,
-    keywords: ["K나라지원", "나라지원", "소상공인 지원사업", "중소기업 지원사업", "창업 지원사업", "정부 지원사업 조회"],
+    keywords: ["나라지원", "K나라지원", "소상공인 지원사업", "중소기업 지원사업", "창업 지원사업", "정부 지원사업 조회"],
     // 물음표 주소(/?tab=business)는 Next 가 정본 주소에서 물음표 뒤를 떼어 버려
     // 첫 화면과 같은 쪽으로 보였다. 그래서 /business 라는 제 길을 줬다.
     alternates: { canonical: "/business" },
@@ -93,15 +93,15 @@ export async function homeMetadata({ searchParams }: { searchParams: SP }):
   const biz = (Array.isArray(searchParams.tab) ? searchParams.tab[0] : searchParams.tab)
     === "business";
   if (biz) return businessMetadata();
-  // 사이트 이름이 제목에 없으면 "K나라지원"으로 검색해도 첫 화면이 안 걸린다.
+  // 사이트 이름이 제목에 없으면 "나라지원"으로 검색해도 첫 화면이 안 걸린다.
   // 이름을 맨 앞에 두고, 설명문도 이름으로 시작한다.
   return withOg({
     title: { absolute: HOME_TITLE },
     description: HOME_DESC,
     keywords: [
-      "K나라지원",
       "나라지원",
-      "K나라지원 사이트",
+      "K나라지원",
+      "나라지원 사이트",
       "정부지원금 조회",
       "청년지원금",
       "복지서비스",

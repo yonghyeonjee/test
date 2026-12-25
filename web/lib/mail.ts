@@ -8,7 +8,7 @@ import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
  *              onboarding@resend.dev 로, 가입한 주소에만 보낼 수 있다.
  *  3. AWS SES — AWS_REGION·AWS_ACCESS_KEY_ID·AWS_SECRET_ACCESS_KEY. 1,000통에 $0.10. 샌드박스면 받는 주소도 확인해야 한다.
  *
- * 공통: MAIL_FROM(예: K나라지원 <noreply@jiwon.knowhow-it.com>). 없으면 Resend 만 onboarding 주소로 대신한다.
+ * 공통: MAIL_FROM(예: 나라지원 <noreply@jiwon.knowhow-it.com>). 없으면 Resend 만 onboarding 주소로 대신한다.
  * 어느 열쇠든 서버 .env·GitHub Secrets 에만 둔다. 2026-10-16 무료 길(Brevo·Resend)을 더했다.
  */
 export type Provider = "brevo" | "resend" | "ses";
@@ -29,8 +29,8 @@ export const MAIL_HOWTO = "메일 설정 없음(BREVO_API_KEY+MAIL_FROM, 또는 
 function fromParts(): { name: string; email: string } {
   const raw = env("MAIL_FROM");
   const m = raw.match(/^\s*(?:"?([^"<]*?)"?\s*)?<([^>]+)>\s*$/);
-  if (m) return { name: (m[1] || "K나라지원").trim(), email: m[2].trim() };
-  return { name: "K나라지원", email: raw };
+  if (m) return { name: (m[1] || "나라지원").trim(), email: m[2].trim() };
+  return { name: "나라지원", email: raw };
 }
 
 type Msg = { to: string; subject: string; html: string; text: string };
@@ -48,7 +48,7 @@ async function viaBrevo(m: Msg): Promise<Result> {
 }
 
 async function viaResend(m: Msg): Promise<Result> {
-  const from = env("MAIL_FROM") || "K나라지원 <onboarding@resend.dev>";
+  const from = env("MAIL_FROM") || "나라지원 <onboarding@resend.dev>";
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${env("RESEND_API_KEY")}`, "content-type": "application/json" },

@@ -160,7 +160,7 @@ export default function YouthFutureSavingsPage() {
             : ph === "done" ? "청년미래적금 2차 정리 — 조건, 정부기여금, 3년 뒤 받는 돈"
             : "청년미래적금 2차, 신청 마감 뒤 계좌 개설까지"}
         </h1>
-        <p className="num mt-4 text-[13px] text-faint"><span className="font-semibold text-brand">K나라지원</span> · {UPDATED} 기준 · 읽는 데 6분</p>
+        <p className="num mt-4 text-[13px] text-faint"><span className="font-semibold text-brand">나라지원</span> · {UPDATED} 기준 · 읽는 데 6분</p>
         <div className="mt-6"><SavingsHero /></div>
         <p className="mt-5 rounded-card border-l-[3px] border-brand bg-brandSoft/40 px-5 py-4 text-[16px] leading-[1.85] text-ink">
           매달 최대 50만원을 3년 동안 넣으면 정부가 낸 돈의 <strong>6%나 12%</strong>를 얹어 주고(<a href="#types" className="underline underline-offset-4 decoration-brand/40 hover:text-brand">일반형과 우대형</a>),
