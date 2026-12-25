@@ -236,7 +236,7 @@ function dongCardHtml(p: Pin, items: MapItem[] | null, opts: { close?: boolean }
     ? "시·군·구 사업의 담당 부서가 있는 청사입니다."
     : p.hall
       ? "복지 신청·상담은 주소지 행정복지센터에서 하는 경우가 많습니다."
-      : "행정복지센터 위치 자료가 없어 동 경계의 가운데에 놓았습니다. 찾아가기 전에 지도 앱에서 확인하세요.";
+      : "대략적인 위치입니다. 찾아가기 전에 지도 앱에서 확인하세요.";
   // 거리는 "기준"(내 위치나 고른 동)에서 잰다. 기준이 바로 그 센터면(고른 동) 적지 않는다.
   const dist = p.km !== null && p.km >= 0.05 ? `<div class="pm-dist">기준에서 <b>${fmtKm(p.km)}</b> (직선거리)</div>` : "";
   const btn = sgg && p.sggN
@@ -278,7 +278,7 @@ export function cardHtml(p: Pin, items: MapItem[] | null, opts: { close?: boolea
   if (p.level === "dong") return dongCardHtml(p, items, opts);
   const list = items === null
     ? '<li class="pm-wait">불러오는 중…</li>'
-    : items.length === 0 ? '<li class="pm-wait">요약을 못 받았습니다. 모두 보기로 가 주세요.</li>'
+    : items.length === 0 ? '<li class="pm-wait">요약을 불러오지 못했습니다. 아래 ‘모두 보기’를 눌러 주세요.</li>'
     : items.slice(0, 4).map((it) => `<li><a href="${itemHref(it)}">${esc(it.t)}</a><span>${esc(itemWhen(it))}</span></li>`).join("") +
       (p.n > 4 ? `<li class="pm-wait">외 ${fmtN(p.n - 4)}건 — 아래 단추로 전부 보기</li>` : "");
   const links = mapLinks(`${p.sigungu ?? p.sido}청`);

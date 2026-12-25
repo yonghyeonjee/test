@@ -27,7 +27,7 @@ const SOURCES = ["복지로", "기업마당", "나라일터", "잡알리오", "�
  */
 export default function HomeHero({
   index, hot, scope = "all", h1, sub, trust, placeholder, placeholderNarrow,
-  eyebrow = "전국 공공 공고 · 매일 새벽 갱신", sources = SOURCES, picks = [],
+  eyebrow = "전국 지원금·채용 공고", sources = SOURCES, picks = [],
 }: {
   index: Idx; hot: string[]; scope?: "all" | "business";
   /** 보이는 H1. 한 문장, 두 줄 안. 강조는 <em>. */

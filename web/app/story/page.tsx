@@ -78,8 +78,7 @@ export default async function StoryIndex() {
         <p className="eyebrow">블로그</p>
         <h1 className="article-title mt-2 text-[1.75rem] leading-tight sm:text-[2.125rem]">자료가 말해 주는 것, 그리고 실제 사례</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted">
-          모아 둔 자료를 세어 나온 것을 매주 적습니다. 채용 브리핑은 월요일에 한 번. 어느 기관이 언제 뽑는지, 어떤 지원이 어느 지역에 몇 건 있는지,
-          자격증 합격률은 어떤지. 사례 글은 여러 경우를 섞어 각색합니다.
+          기관별 채용 시기, 지역별 지원 현황, 자격증 합격률을 숫자로 정리합니다. 사례 글은 여러 경우를 섞어 각색합니다.
         </p>
       </header>
 

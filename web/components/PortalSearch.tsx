@@ -185,7 +185,7 @@ export default function PortalSearch({
         // 휴대폰에서는 한 줄로 두고 옆으로 밀어 본다(열 개 모두). 넓은 화면은 한 줄에 드는 여덟 개까지.
         <div className={`mt-3 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden
                          sm:flex-wrap sm:overflow-visible ${center ? "sm:justify-center" : ""} -mx-5 px-5 sm:mx-0 sm:px-0`}>
-          <span className={`shrink-0 text-[12.5px] font-bold ${tone === "dark" ? "text-white/75" : "text-ink2"}`} title="지난 7일 동안 많이 찾은 말. 매일 새로 셉니다.">
+          <span className={`shrink-0 text-[12.5px] font-bold ${tone === "dark" ? "text-white/75" : "text-ink2"}`} title="최근 7일 많이 찾은 말">
             많이 찾는 말
           </span>
           {hot.map((h, i) => (

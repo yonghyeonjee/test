@@ -14,8 +14,8 @@ robots.txt 도 막지 않으므로, 한 달에 한 번 바뀌는 표를 하루 �
 2026-12-01 주택금융공사가 누리집을 나누면서 옛 주소(www.hf.go.kr/ko/sub01/...)가 모두 새 첫 화면으로 넘어가
 한 달 가까이 11월 표가 남아 있었다. 디딤돌 표는 새 누리집에서 찾지 못해 상품을 운영하는 주택도시기금에서 읽는다.
 
-표를 하나도 못 읽으면 저장하지 않고 실패로 끝낸다 — 빈 표를 덮어쓰는 것보다
-지난달 표가 낫다.
+못 읽은 표는 덮어쓰지 않는다 — 빈 표보다 지난달 표가 낫다. 한쪽만 읽히면 그쪽만 새로 저장하고
+실패로 끝낸다(assemble).
 """
 
 import html as htmlmod
@@ -37,6 +37,14 @@ UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/126.0 Safari/537.36 narajiwon-collect/1.0 (+https://jiwon.knowhow-it.com)")
 KEY = "home_loan_rates"
 KST = timezone(timedelta(hours=9))
+
+# 2026-12-26 주택도시기금(nhuf.molit.go.kr)은 외국 IP 를 406 으로 돌려보내 GitHub Actions 러너에서는 못 읽는다
+# (같은 표가 있는 마이홈포털은 아예 연결이 안 된다). 바로 못 읽은 누리집은 서울 서버가 대신 읽어 준다.
+# 둘 다 있어야 켜진다. 없으면(이 PC 처럼 국내에서 돌릴 때) 바로 읽기만 한다.
+RELAY = os.environ.get("RATES_RELAY", "").rstrip("/")
+RELAY_SECRET = os.environ.get("CRON_SECRET", "")
+_blocked: set[str] = set()   # 한 번 막힌 누리집은 다시 두드리지 않고 바로 서울 서버로
+_waits_left = 8              # 새 서버가 올라오기를 기다리는 횟수(45초씩, 모든 주소를 합쳐 6분)
 
 
 def text(html: str) -> str:
@@ -167,51 +175,143 @@ def parse_didimdol(page: str, answer: str, newlywed_page: str = "", newlywed_ans
             "notes": notes, "prefs": prefs, "floor": find("최종금리가", "미만인 경우")}
 
 
-def fetch(url: str, data: dict | None = None) -> str:
-    """data 가 있으면 POST. 잠깐의 접속 오류는 두 번까지 다시 한다."""
+def direct(url: str) -> str:
+    """잠깐의 접속 오류는 두 번까지 다시 한다. 거절(4xx)은 다시 해도 같으므로 바로 끝낸다."""
     for attempt in range(3):
         try:
-            r = requests.request("POST" if data else "GET", url, data=data, timeout=30,
-                                 headers={"User-Agent": UA, "Accept-Language": "ko-KR,ko;q=0.9"})
+            r = requests.get(url, timeout=(10, 30), headers={"User-Agent": UA, "Accept-Language": "ko-KR,ko;q=0.9"})
             r.raise_for_status()
             return r.text
-        except requests.RequestException:
-            if attempt == 2:
+        except requests.RequestException as e:
+            refused = isinstance(e, requests.HTTPError) and e.response is not None and e.response.status_code < 500
+            if refused or attempt == 2:
                 raise
             time.sleep(5)
 
 
+def relay(url: str) -> str:
+    """서울 서버(/api/cron/probe?full=1)가 대신 읽은 본문.
+    고친 코드가 main 에 들어온 직후에는 새 서버가 아직 안 올라와(배포 3~4분) 답에 body 가 없다. 그때는 기다렸다 다시 묻는다."""
+    global _waits_left
+    last = "답 없음"
+    for n in range(10):
+        old_server = True
+        try:
+            r = requests.get(f"{RELAY}/api/cron/probe", params={"url": url, "full": "1"},
+                             headers={"Authorization": f"Bearer {RELAY_SECRET}"}, timeout=90)
+            if r.status_code == 401:
+                raise RuntimeError("서울 서버가 인증을 거절했다(CRON_SECRET 을 확인한다)")
+            o = ((r.json().get("out") or [{}])[0]) if r.ok else {}
+            if o.get("status") == 200 and o.get("body"):
+                return o["body"]
+            old_server = "body" not in o
+            last = f"서버 {r.status_code}, 누리집 {o.get('status')}"
+        except (requests.RequestException, ValueError) as e:
+            last = type(e).__name__
+        if old_server:
+            if _waits_left <= 0:
+                break
+            _waits_left -= 1
+            time.sleep(45)
+        elif n >= 2:   # 서버는 새것인데 누리집이 안 열린다 — 더 기다려도 같다
+            break
+        else:
+            time.sleep(10)
+    raise RuntimeError(f"서울 서버로도 못 읽었다({last}): {url}")
+
+
+def fetch(url: str) -> str:
+    host = url.split("/")[2]
+    if host not in _blocked:
+        try:
+            return direct(url)
+        except requests.RequestException as e:
+            if not (RELAY and RELAY_SECRET):
+                raise
+            _blocked.add(host)
+            print(f"  {host}: 바로 읽지 못했다({type(e).__name__}) — 서울 서버를 거쳐 읽는다")
+    return relay(url)
+
+
 def fund_rates(product: str) -> str:
-    return fetch(FUND_RATES, {"newBabyGetBuySelect": "newMearryHouse", "productgb": product})
+    # 화면은 POST 로 묻지만 GET 으로도 같은 답을 준다(2026-12-26 확인). 서울 서버는 GET 만 대신 읽어 준다.
+    return fetch(f"{FUND_RATES}?newBabyGetBuySelect=newMearryHouse&productgb={product}")
 
 
-def build(bog_text: str, d: dict) -> dict:
-    b = parse_bogeumjari(bog_text)
-    ok = bool(b["rows"]) and bool(d["general"])
-    return {"ok": ok, "checked": datetime.now(KST).date().isoformat(),
-            "sources": {"bogeumjari": BOGEUM, "didimdol": DIDIM},
-            "bogeumjari": b, "didimdol": d}
+def read_bogeumjari():
+    b = parse_bogeumjari(text(fetch(BOGEUM)))
+    return b if b["rows"] else None
+
+
+def read_didimdol():
+    d = parse_didimdol(fetch(DIDIM), fund_rates("F"), fetch(NEWLYWED), fund_rates("H"))
+    return d if d["general"] else None
+
+
+def try_read(name: str, read):
+    try:
+        v = read()
+        if v is None:
+            print(f"{name}: 표를 읽지 못했다")
+        return v
+    except Exception as e:  # noqa: BLE001 — 한쪽이 죽어도 다른 쪽은 읽는다
+        print(f"{name}: 읽기 실패 — {type(e).__name__}: {e}")
+        return None
+
+
+def assemble(b, d, prev, today: str):
+    """새로 읽은 표(b, d)와 지난 저장분(prev)으로 저장할 값을 만든다. (값 또는 None, 못 읽은 쪽 이름들)
+
+    2026-12-25 디딤돌 누리집이 막히자 멀쩡히 읽힌 보금자리론까지 저장되지 않았다. 한쪽을 못 읽으면
+    그쪽만 지난 표를 그대로 두고, 그 표를 읽은 날은 쪽마다 checked 에 따로 적는다(화면의 '기준' 날짜).
+    둘 다 못 읽었거나, 못 읽은 쪽의 지난 표가 없으면 저장하지 않는다."""
+    prev = prev or {}
+    out, stale = {}, []
+    for key, name, new, must in (("bogeumjari", "보금자리론", b, "rows"), ("didimdol", "디딤돌", d, "general")):
+        if new:
+            out[key] = {**new, "checked": today}
+            continue
+        stale.append(name)
+        old = prev.get(key) or {}
+        if not old.get(must):
+            return None, stale
+        out[key] = {"checked": prev.get("checked"), **old}   # 예전 저장분에는 쪽별 날짜가 없다
+    if len(stale) == 2:
+        return None, stale
+    return {"ok": True, "checked": today, "sources": {"bogeumjari": BOGEUM, "didimdol": DIDIM}, **out}, stale
 
 
 def main():
     dry = "--dry" in sys.argv
-    d = parse_didimdol(fetch(DIDIM), fund_rates("F"), fetch(NEWLYWED), fund_rates("H"))
-    data = build(text(fetch(BOGEUM)), d)
-    b, d = data["bogeumjari"], data["didimdol"]
-    print(f"보금자리론 {b['month']} 공시 {b['notice']}: {len(b['rows'])}행 × {len(b['terms'])}만기, 우대 {len(b['prefs'])}개")
-    for r in b["rows"]:
-        print("  ", r["name"], r["rates"])
-    print(f"디딤돌: 일반 {len((d['general'] or {}).get('rows', []))}행, 생애최초신혼 {len((d['first_newlywed'] or {}).get('rows', []))}행")
-    if not data["ok"]:
-        print("표를 읽지 못했다 — 저장하지 않는다")
+    today = datetime.now(KST).date().isoformat()
+    b = try_read("보금자리론", read_bogeumjari)
+    d = try_read("디딤돌", read_didimdol)
+    if b:
+        print(f"보금자리론 {b['month']} 공시 {b['notice']}: {len(b['rows'])}행 × {len(b['terms'])}만기, 우대 {len(b['prefs'])}개")
+        for r in b["rows"]:
+            print("  ", r["name"], r["rates"])
+    if d:
+        print(f"디딤돌: 일반 {len(d['general']['rows'])}행, 생애최초신혼 {len((d['first_newlywed'] or {}).get('rows', []))}행")
+    sb = prev = None
+    if not dry:
+        from supabase import create_client
+        sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
+        if bool(b) != bool(d):   # 한쪽만 읽혔다 — 못 읽은 쪽은 지난 표를 가져온다
+            got = sb.table("site_settings").select("value").eq("key", KEY).limit(1).execute().data
+            prev = got[0]["value"] if got else None
+    data, stale = assemble(b, d, prev, today)
+    if not data:
+        print("저장하지 않는다 — 못 읽은 표: " + ", ".join(stale))
         sys.exit(1)
     if dry:
         print(json.dumps(data, ensure_ascii=False)[:800])
         return
-    from supabase import create_client
-    sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
     sb.table("site_settings").upsert({"key": KEY, "value": data, "updated_at": "now()"}, on_conflict="key").execute()
     print("저장:", KEY)
+    if stale:
+        # 읽힌 쪽은 저장했다. 못 읽은 쪽이 있다는 것은 실패로 남겨 상태 점검에 보이게 한다.
+        print(f"::error::{', '.join(stale)} 표를 못 읽어 지난 표를 그대로 뒀다")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

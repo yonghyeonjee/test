@@ -71,7 +71,7 @@ export default function CoverLetterSample({ jobId, roleName, orgName }: { jobId:
         <p className="mt-4 rounded-card bg-surface2 px-4 py-3 text-[14px] leading-relaxed text-ink2" aria-live="polite">
           {st.waited < 6000
             ? "불러오는 중입니다…"
-            : "이 기관의 누리집에서 하는 일을 찾아 읽고 예시를 쓰고 있습니다. 1~2분 걸립니다. 한 번 만들면 같은 기관의 같은 직무 공고에서는 바로 보입니다."}
+            : "예시를 쓰고 있습니다. 1~2분 걸립니다."}
         </p>
       )}
       {st.s === "unavailable" && <p className="mt-4 text-[14px] text-muted">지금은 예시를 볼 수 없습니다.</p>}

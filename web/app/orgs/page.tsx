@@ -152,8 +152,7 @@ export default async function OrgsPage({ searchParams }: { searchParams: SP }) {
         </ul>
       )}
       <p className="mt-3 text-xs leading-relaxed text-muted">
-        재정경제부 잡알리오의 2026년 공공기관 지정현황을 매주 받아 옵니다. 소재지 좌표는 OpenStreetMap(Nominatim) 자료로 찾았으며
-        길 단위까지만 맞는 곳이 있습니다. 찾아가기 전에 기관 홈페이지의 오시는 길을 확인하세요.
+        출처: 잡알리오 2026년 공공기관 지정현황 · 지도 위치 © OpenStreetMap 기여자. 찾아가기 전에 기관 홈페이지의 오시는 길을 확인하세요.
       </p>
 
       <section className="mt-14">
@@ -176,7 +175,7 @@ export default async function OrgsPage({ searchParams }: { searchParams: SP }) {
       <AdSlot name="page_bottom" />
       <Faq items={[
         { q: "지자체 산하 공단·재단은 왜 없나요?", a: "이 목록은 중앙정부가 공공기관운영법으로 지정한 기관만 담습니다. 시설관리공단이나 지역 문화재단 같은 지방공기업·출자출연기관은 지방공기업법으로 따로 관리되어 여기 없습니다." },
-        { q: "소재지가 실제와 다른 것 같아요.", a: "잡알리오의 소재지는 시·도 없이 적힌 곳이 많아 OpenStreetMap 에서 길 이름으로 찾았습니다. 같은 길 이름이 여러 도시에 있으면 틀릴 수 있습니다. 기관 홈페이지의 오시는 길이 정확합니다." },
+        { q: "소재지가 실제와 다른 것 같아요.", a: "표시된 지역이나 지도 위치는 실제와 다를 수 있습니다. 기관 홈페이지의 오시는 길을 확인하세요." },
         { q: "이 기관의 채용 공고를 보려면?", a: "기관 상세의 '채용 이력' 단추를 누르면 나라일터·잡알리오에 낸 공고가 등록일순으로 나옵니다. 접수 중인 것이 앞에 옵니다." },
       ]} />
       <GuideBanner />

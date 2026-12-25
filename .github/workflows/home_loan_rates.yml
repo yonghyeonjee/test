@@ -14,7 +14,7 @@ on:
 jobs:
   rates:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -26,4 +26,8 @@ jobs:
         env:
           SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          # 2026-12-26 주택도시기금(디딤돌)은 외국 IP 를 거절한다. 바로 못 읽은 누리집은 서울 서버가 대신 읽는다.
+          # CloudFront(원본 응답 60초 한도)를 거치지 않고 서버를 바로 부른다.
+          RATES_RELAY: https://origin.jiwon.knowhow-it.com
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: python -u pipeline/home_loan_rates.py

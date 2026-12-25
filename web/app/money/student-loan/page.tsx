@@ -70,7 +70,7 @@ export default function StudentLoan() {
         q="학자금"
         via="student-loan"
         title="지금 접수 중인 학자금 지원 공고 찾기"
-        sub="협약 목록은 '있다/없다'만 알려 줍니다. 올해 공고가 실제로 열려 있는지는 조회 화면에서 시·도를 고르면 바로 나옵니다. 나이와 상황도 덧붙일 수 있습니다."
+        sub="시·도를 고르면 지금 접수 중인 공고를 봅니다."
         sidos={groups.map((g) => g.sido)}
       />
 

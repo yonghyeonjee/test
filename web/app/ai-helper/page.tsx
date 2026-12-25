@@ -32,7 +32,7 @@ export const metadata: Metadata = withOg({
 
 const STEPS: { t: string; d: string }[] = [
   { t: "찾는 것을 말하듯 적습니다", d: "직무·기관·지역이나 지원금 이름, 나이 같은 조건을 한 줄로 적고 보내기를 누릅니다. 아래 예시 단추를 눌러도 됩니다." },
-  { t: "AI가 사이트의 공고를 찾아 읽습니다", d: "적은 말에서 지역·나이·분야를 알아듣고, K나라지원에 모인 지원사업·채용·자격증에서 맞는 것을 찾아 몇 초 안에 짧게 답합니다." },
+  { t: "AI가 사이트의 공고를 찾아 읽습니다", d: "질문에 맞는 공고를 찾아 짧게 답합니다." },
   { t: "답 아래 공고를 눌러 확인합니다", d: "찾은 공고가 답 아래에 카드로 나옵니다. 누르면 상세로 가고, 자격과 금액·접수 방법은 공고 원문에서 확인합니다." },
 ];
 
@@ -46,7 +46,7 @@ const EXAMPLES: { q: string; why: string }[] = [
 
 const QA = [
   { q: "AI 정책 도우미는 무엇인가요?",
-    a: "K나라지원에 모아 둔 정부 지원사업·공공기관 채용·국가자격증 정보를, 말로 물어보면 찾아서 답해 주는 기능입니다. 질문으로 사이트를 검색하고, 찾은 공고를 AI가 읽고 2~5문장으로 정리합니다." },
+    a: "K나라지원에 모아 둔 정부 지원사업·공공기관 채용·국가자격증 정보를, 말로 물어보면 찾아서 답해 주는 기능입니다." },
   { q: "돈이 들거나 가입해야 하나요?",
     a: "아닙니다. 가입·로그인 없이 무료로 씁니다. 오른쪽 아래 말풍선 단추를 누르면 어느 화면에서든 같은 도우미가 열립니다." },
   { q: "AI 답을 그대로 믿어도 되나요?",
@@ -102,11 +102,9 @@ export default function AiHelperPage() {
       <section className="mt-14" aria-labelledby="care">
         <h2 id="care" className="sec-title text-[1.0625rem] font-extrabold">꼭 알아 두세요</h2>
         <ul className="mt-4 list-disc space-y-2 pl-5 text-[14.5px] leading-[1.8] text-ink2">
-          <li>AI 답은 안내입니다. <b>자격 요건·금액·마감일은 공고 원문</b>이 기준입니다.</li>
-          <li>이 사이트에서 직접 신청할 수는 없습니다. 신청은 공고 원문의 방법을 따릅니다.</li>
+          {/* 2026-12-26 아래 질문과 답에 이미 있는 말(원문이 기준·직접 신청 불가·말풍선 단추)은 뺐다. */}
           <li><b>이름·전화번호·주민번호 같은 개인정보는 적지 마세요.</b> 질문은 답을 만들기 위해 Anthropic(미국)으로 보내집니다. 자세한 것은{" "}
             <Link href="/privacy" className="font-semibold text-brand underline underline-offset-4">개인정보 처리방침</Link>에 있습니다.</li>
-          <li>오른쪽 아래 말풍선 단추를 누르면 다른 화면에서도 같은 도우미를 열 수 있습니다.</li>
           <li>원하는 것이 안 나오면{" "}
             <Link href="/search" className="font-semibold text-brand underline underline-offset-4">통합 검색</Link>,{" "}
             <Link href="/#find" className="font-semibold text-brand underline underline-offset-4">내 조건으로 찾기</Link>,{" "}

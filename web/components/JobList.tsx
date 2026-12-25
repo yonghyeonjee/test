@@ -73,9 +73,9 @@ export default function JobList({ board, route }: { board: JobBoard; route: JobR
     return (
       <div className="card mt-6 p-8 text-center">
         <p className="leading-relaxed text-muted">
-          공고 목록을 새로 정리하는 중입니다.
+          지금은 공고 목록을 볼 수 없습니다.
           <br />
-          잠시 뒤 다시 들어오시면 보입니다. 급하시면 나라일터에서 바로 보셔도 됩니다.
+          잠시 뒤 다시 확인해 주세요. 급하시면 나라일터에서 바로 보셔도 됩니다.
         </p>
         <a href="https://www.gojobs.go.kr" target="_blank" rel="noopener noreferrer"
            className="btn btn-ghost mt-5">
@@ -301,7 +301,7 @@ export default function JobList({ board, route }: { board: JobBoard; route: JobR
             {list.length.toLocaleString()}건{last > 1 && ` · ${cur}/${last}쪽`}
           </span>
         </div>
-        {route.kind && <p className="mt-1 text-[12.5px] text-muted">서류전형 합격자, 면접·시험 일정, 최종 합격자처럼 이미 진행 중인 채용의 소식입니다. 제목으로 가려 몇 건은 잘못 들어올 수 있습니다.</p>}
+        {route.kind && <p className="mt-1 text-[12.5px] text-muted">서류전형 합격자, 면접·시험 일정, 최종 합격자처럼 이미 진행 중인 채용의 소식입니다.</p>}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <Link scroll={false} href={pick({ open: !route.open }).href} rel="nofollow" role="switch" aria-checked={Boolean(route.open)}
                 className="flex items-center gap-2 text-[13.5px] font-semibold text-ink2">

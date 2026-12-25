@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { STATUS_LABEL, applyStatus, daysLeft, type ApplyStatus } from "@/lib/consts";
 
@@ -30,15 +31,26 @@ export function StatusBadge(d: Dates) {
   return <span className={`badge ${BADGE[status]}`}>{STATUS_LABEL[status]}</span>;
 }
 
-/** quiet: 마감일이 사업 기간일 수 있는 공고(lib/consts deadlineCaveat) — "마감까지 ○일"로 재촉하지 않는다. */
-export function StatusNotice(d: Dates & { startLabel: string; quiet?: boolean }) {
+/**
+ * quiet: 마감일이 사업 기간일 수 있는 공고(lib/consts deadlineCaveat) — "마감까지 ○일"로 재촉하지 않는다.
+ * alt: 마감한 공고에서 대신 볼 곳(같은 지역·같은 분야 목록). 2026-12-26 지원사업 상세로 들어온 방문의 89%가 한 쪽만
+ * 보고 나갔다. 끝난 공고라는 말만 있고 갈 곳이 없으면 검색으로 돌아간다.
+ */
+export function StatusNotice(d: Dates & { startLabel: string; quiet?: boolean; alt?: { href: string; label: string }[] }) {
   const { status, left } = useLive(d);
   if (status === "closed") {
     return (
-      <p className="mt-5 inline-block border-l-[3px] border-line2 pl-3 text-sm font-bold text-muted">
-        접수가 끝난 공고입니다. 내년에 다시 열리는 사업일 수 있으니 원문에서
-        확인하세요.
-      </p>
+      <div className="mt-5 border-l-[3px] border-line2 pl-3">
+        <p className="text-sm font-bold text-muted">
+          접수가 끝난 공고입니다. 내년에 다시 열리는 사업일 수 있으니 원문에서
+          확인하세요.
+        </p>
+        {!!d.alt?.length && (
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {d.alt.map((a) => <Link key={a.href} href={a.href} className="chip">{a.label}</Link>)}
+          </div>
+        )}
+      </div>
     );
   }
   if (status === "upcoming" && d.apply_start) {

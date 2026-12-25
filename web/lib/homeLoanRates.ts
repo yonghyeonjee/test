@@ -13,14 +13,18 @@ export type RateRow = { name: string; rates: number[] };
 export type BandRow = { band: string; rates: number[] };
 export type Pref = { item: string; cond: string; pct: number };
 
+// checked 는 표를 읽은 날. 한쪽 누리집을 못 읽으면 그쪽만 지난 표가 남으므로 쪽마다 따로 적는다
+// (2026-12-26 이전 저장분에는 맨 위의 checked 하나뿐이다).
 export type HomeLoanRates = {
   ok: boolean;
   checked: string;
   bogeumjari: {
+    checked?: string | null;
     month: string | null; notice: string | null; terms: string[]; rows: RateRow[];
     notes: string[]; prefs: Pref[]; extras: Pref[];
   };
   didimdol: {
+    checked?: string | null;
     month: string | null; notice: string | null;
     general: { terms: string[]; rows: BandRow[] } | null;
     first_newlywed: { terms: string[]; rows: BandRow[] } | null;

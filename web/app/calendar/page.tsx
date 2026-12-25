@@ -158,7 +158,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: SP 
             {kinds.has(k) ? "✓ " : ""}{kLabel[k]}
           </Link>
         ))}
-        {hasCond && !kinds.has("b") && <span className="text-[12px] text-faint">기업 지원은 내 조건과 무관해 꺼 두었습니다. 사업자라면 켜세요.</span>}
+        {hasCond && !kinds.has("b") && <span className="text-[12px] text-faint">사업자라면 &lsquo;기업 지원&rsquo;을 켜세요.</span>}
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start">
@@ -250,7 +250,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: SP 
           {jobs.length > 0 && (
             <Group title="채용" n={jobs.length} tone="bg-cat-blueSoft text-cat-blue">{jobs.map((i) => <Row key={`j${i.id}`} it={i} />)}</Group>
           )}
-          {items.length >= 150 && <p className="mt-3 text-[12px] text-faint">갈래마다 150건까지만 보입니다. 지역을 고르면 줄어듭니다.</p>}
+          {items.length >= 150 && <p className="mt-3 text-[12px] text-faint">일부만 보입니다. 지역을 고르면 더 좁혀 볼 수 있습니다.</p>}
         </section>
       </div>
 

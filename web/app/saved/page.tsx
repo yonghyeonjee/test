@@ -41,7 +41,7 @@ export default async function SavedPage() {
           <p><b>{me.account.username}</b> 님 계정에 저장돼 있습니다. 다른 기기에서도 같은 사용자명으로 불러오면 그대로 보입니다. <Link href="/account" className="underline underline-offset-4">내 계정</Link></p>
         ) : (
           <p>
-            지금은 이 브라우저에만 매여 있습니다. 사용자명과 비밀번호를 정해두면 휴대폰과 컴퓨터 어디서든 같은 목록을 불러옵니다.
+            지금은 이 브라우저에서만 보입니다. 사용자명과 비밀번호를 정해두면 휴대폰과 컴퓨터 어디서든 같은 목록을 불러옵니다.
             이름이나 연락처는 받지 않습니다. <Link href="/account" className="font-semibold text-brand underline underline-offset-4">계정 만들기 · 불러오기</Link>
           </p>
         )}

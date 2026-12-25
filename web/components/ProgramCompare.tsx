@@ -44,9 +44,9 @@ export default function ProgramCompare({ p, data }: { p: Detail; data: Data | nu
         ))}
       </ul>
       {areas - 1 > peers.length && (
-        <p className="mt-2 text-[12px] text-muted">이 밖에 {areas - 1 - peers.length}개 지역이 더 있습니다. 같은 시·도를 먼저 실었습니다.</p>
+        <p className="mt-2 text-[12px] text-muted">이 밖에 {areas - 1 - peers.length}개 지역이 더 있습니다.</p>
       )}
-      <p className="mt-2 text-[11px] text-faint">복지로·소상공인24에서 접수 중인 사업을 이름으로 묶은 것입니다. 지원내용은 각 지역 원문의 앞부분입니다.</p>
+      <p className="mt-2 text-[11px] text-faint">복지로·소상공인24 공고 기준입니다. 자세한 내용은 각 지역 공고에서 확인하세요.</p>
     </section>
   );
 }

@@ -56,5 +56,79 @@ check(d["floor"] and "1.5%" in d["floor"], f"최저금리 {d['floor']}")
 check(parse_didimdol(gen_page, answer(GEN[:15]))["general"] is None, "빈 칸이 있으면 None")
 check(parse_didimdol("<html></html>", answer(GEN))["general"] is None, "표가 없으면 None")
 
+# ── 저장할 값 짜기: 한쪽을 못 읽으면 그쪽만 지난 표를 둔다(2026-12-26) ──
+import home_loan_rates as h  # noqa: E402
+
+B = {"month": "2026-12", "rows": [{"name": "u-보금자리론", "rates": [5.1]}]}
+D = {"general": {"terms": ["10년"], "rows": [{"band": "2천만원 이하", "rates": [2.85]}]}, "first_newlywed": None}
+PREV = {"ok": True, "checked": "2026-11-24",
+        "bogeumjari": {"month": "2026-11", "rows": [{"name": "u-보금자리론", "rates": [5.0]}]},
+        "didimdol": {"general": {"terms": ["10년"], "rows": [{"band": "20백만원 이하", "rates": [3.85]}]}}}
+v, stale = h.assemble(B, D, None, "2026-12-26")
+check(v and stale == [] and v["ok"] and v["checked"] == "2026-12-26", f"둘 다 읽힘 {stale}")
+check(v and v["bogeumjari"]["checked"] == "2026-12-26" and v["didimdol"]["checked"] == "2026-12-26", "쪽별 읽은 날")
+v, stale = h.assemble(B, None, PREV, "2026-12-26")
+check(v and stale == ["디딤돌"], f"디딤돌만 못 읽음 {stale}")
+check(v and v["bogeumjari"]["month"] == "2026-12" and v["bogeumjari"]["checked"] == "2026-12-26", "읽힌 쪽은 새 표")
+check(v and v["didimdol"]["general"]["rows"][0]["rates"] == [3.85], "못 읽은 쪽은 지난 표 그대로")
+check(v and v["didimdol"]["checked"] == "2026-11-24", f"지난 표의 날짜는 지난 저장분의 것 {v and v['didimdol'].get('checked')}")
+v2, _ = h.assemble(B, None, v, "2026-12-27")
+check(v2 and v2["didimdol"]["checked"] == "2026-11-24" and v2["bogeumjari"]["checked"] == "2026-12-27", "거듭 못 읽어도 읽은 날은 그대로")
+v, stale = h.assemble(None, D, PREV, "2026-12-26")
+check(v and stale == ["보금자리론"] and v["bogeumjari"]["month"] == "2026-11", f"보금자리론만 못 읽음 {stale}")
+check(h.assemble(None, None, PREV, "2026-12-26")[0] is None, "둘 다 못 읽으면 저장하지 않는다")
+check(h.assemble(B, None, None, "2026-12-26")[0] is None, "지난 표가 없으면 저장하지 않는다")
+check(h.assemble(B, None, {"checked": "2026-11-24", "didimdol": {"general": None}}, "2026-12-26")[0] is None, "지난 표가 비었으면 저장하지 않는다")
+
+# ── 바로 못 읽으면 서울 서버로, 한 번 막힌 누리집은 다시 두드리지 않는다 ──
+asked = []
+real_relay = h.relay
+
+
+def refuse(url):
+    raise h.requests.ConnectionError("막힘")
+
+
+h.direct, h.relay = refuse, lambda url: asked.append(url) or "서울에서 읽음"
+h.RELAY, h.RELAY_SECRET = "", ""
+try:
+    h.fetch("https://a.go.kr/x")
+    check(False, "서울 서버 설정이 없으면 실패가 그대로 나와야 한다")
+except h.requests.RequestException:
+    pass
+h.RELAY, h.RELAY_SECRET = "https://seoul.example", "k"
+check(h.fetch("https://a.go.kr/x") == "서울에서 읽음" and asked == ["https://a.go.kr/x"], f"서울 서버로 넘김 {asked}")
+h.direct = lambda url: check(False, "막힌 누리집을 다시 두드렸다") or ""
+check(h.fetch("https://a.go.kr/y") == "서울에서 읽음" and len(asked) == 2, "막힌 누리집은 바로 서울 서버로")
+h.direct = refuse
+check("productgb=H" in (h.fund_rates("H") and asked[-1]), f"금리 칸 주소 {asked[-1]}")
+
+
+# ── 서울 서버의 답 읽기: 옛 서버(body 없음)면 기다렸다 다시, 누리집이 안 열리면 실패 ──
+class Answer:
+    def __init__(self, code, out):
+        self.status_code, self.ok, self._out = code, code < 400, out
+
+    def json(self):
+        return {"out": self._out}
+
+
+def relay_with(answers):
+    left = list(answers)
+    h.requests.get = lambda *a, **k: left.pop(0) if left else Answer(200, [{"status": 0, "body": ""}])
+    h.time.sleep = lambda s: None
+    h._waits_left = 8
+    try:
+        return real_relay("https://a.go.kr/x")
+    except RuntimeError as e:
+        return e
+
+
+check(relay_with([Answer(200, [{"status": 200, "body": "본문"}])]) == "본문", "서울 서버가 읽은 본문")
+check(relay_with([Answer(200, [{"status": 200}])] * 3 + [Answer(200, [{"status": 200, "body": "본문"}])]) == "본문", "옛 서버면 기다렸다 다시 묻는다")
+check(isinstance(relay_with([Answer(200, [{"status": 200}])] * 20), RuntimeError) and h._waits_left == 0, "옛 서버를 끝없이 기다리지 않는다")
+check(isinstance(relay_with([Answer(200, [{"status": 406, "body": "Not Acceptable"}])] * 5), RuntimeError), "서울에서도 거절이면 실패")
+check("인증" in str(relay_with([Answer(401, [])])), "인증 거절은 바로 알린다")
+
 print("home_loan_rates 파서: " + ("모두 통과" if bad == 0 else f"{bad}건 실패"))
 sys.exit(1 if bad else 0)

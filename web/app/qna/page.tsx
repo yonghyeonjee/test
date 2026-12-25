@@ -11,7 +11,7 @@ import { svcConfigured, svcDb } from "@/lib/svcDb";
 /** 질문과 답 목록(2026-12-03). 공개된 것만, 최근 고친 순. */
 export const revalidate = 3600;
 
-const DESC = "지원금·공공기관 채용·자격증을 두고 자주 묻는 질문과 답을 모았습니다. 질문마다 따로 답이 있어 필요한 것만 찾아볼 수 있습니다.";
+const DESC = "지원금·공공기관 채용·자격증을 두고 자주 묻는 질문과 답을 모았습니다.";
 
 async function load(): Promise<{ slug: string; question: string }[]> {
   if (!svcConfigured()) return [];

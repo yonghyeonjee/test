@@ -16,9 +16,9 @@ export default function LicenseList({ board, picked, footer }: {
     return (
       <div className="card mt-6 p-8 text-center">
         <p className="leading-relaxed text-muted">
-          지금은 종목 목록을 불러오지 못했습니다.
+          지금은 종목 목록을 볼 수 없습니다.
           <br />
-          공공데이터 쪽이 잠시 응답하지 않는 경우가 있어, 잠시 뒤 다시 들어오시면 보입니다.
+          잠시 뒤 다시 확인해 주세요.
         </p>
         <a href="https://www.q-net.or.kr" target="_blank" rel="noopener noreferrer"
            className="btn btn-ghost mt-5">
@@ -30,7 +30,7 @@ export default function LicenseList({ board, picked, footer }: {
     <section id="list" className="mt-10">
           <h2 className="sec-title text-[1.0625rem] font-extrabold">등급·분야별 종목 목록</h2>
           <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
-            등급 칩으로 거른 뒤 분야를 펼치세요. 종목 이름을 누르면 안내 화면으로 갑니다.
+            등급 칩으로 거른 뒤 분야를 펼치세요.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link href="/license" className={`chip ${picked ? "" : "chip-on"}`}>

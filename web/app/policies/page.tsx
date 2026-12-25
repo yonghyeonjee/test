@@ -116,8 +116,8 @@ function Digest({ fresh, closing }: { fresh: Program[]; closing: Program[] }) {
     <section className="mt-12" aria-labelledby="policies-digest">
       <h2 id="policies-digest" className="border-b-2 border-line2 pb-2 text-[1.0625rem] font-bold">{dot(today)} 기준, 이번 주 움직임</h2>
       <p className="mt-3 text-[15px] leading-[1.85] text-ink2">
-        복지로·기업마당·소상공인24에 새로 올라온 공고와 접수 마감이 가까운 공고를 매일 새벽 다시 셉니다. 아래는 그 가운데
-        가장 최근 것과 가장 급한 것입니다. 마감이 가까운 사업은 서류 준비에 며칠이 들 수 있으니 원문의 접수 방법을 먼저 보세요.
+        복지로·기업마당·소상공인24에 새로 올라온 공고와 접수 마감이 가까운 공고입니다.
+        마감이 가까운 사업은 서류 준비에 며칠이 들 수 있으니 원문의 접수 방법을 먼저 보세요.
       </p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         {fresh.length > 0 && (
@@ -197,7 +197,7 @@ export default async function Policies() {
       />
       <PageBanner tone="green"
         eyebrow="전체 보기"
-        title="찾아볼 수 있는 정책을 전부 펼쳐 두었습니다"
+        title="정부 지원 정책 전체"
         sub="무엇을 검색해야 할지 모르겠다면 여기서 시작하세요. 대상·분야·지역·업종을 누르기만 하면 그 조건에 걸리는 공고만 남습니다."
         art={<IllusSearch />}
       >
@@ -226,9 +226,7 @@ export default async function Policies() {
           <input type="hidden" name="via" value="policies" />
           <button type="submit" className="btn btn-primary shrink-0 px-4 py-2">찾기</button>
         </form>
-        <p className="mt-2 text-xs text-muted">
-          공고 본문에서 그 말이 있는 것만 남깁니다. 조회 화면에서 지역·나이를 덧붙일 수 있습니다.
-        </p>
+        {/* 2026-12-26 찾는 방식 설명은 방문자에게 필요 없어 뺐다. */}
       </section>
 
       <Block
@@ -264,7 +262,7 @@ export default async function Policies() {
 
       <Block
         title="사업체로 찾기"
-        sub="소상공인과 중소기업 지원사업은 개인 복지와 아예 다른 곳에서 공고됩니다. 사업체 형태와 필요한 분야, 업종으로 나눠 두었습니다."
+        sub="소상공인과 중소기업 지원사업은 개인 복지와 아예 다른 곳에서 공고됩니다."
       >
         <Chips
           items={BIZ_TARGET.map((t) => ({
@@ -292,7 +290,7 @@ export default async function Policies() {
         title="사는 곳으로 찾기"
         sub={
           sggTotal
-            ? `시·도 아래 시·군·구까지 ${sggTotal.toLocaleString()}곳을 모두 열어 두었습니다. 도 사업과 시·군 사업이 따로 있으니 둘 다 보셔야 합니다.`
+            ? "도 사업과 시·군 사업이 따로 있으니 둘 다 보세요."
             : "시·도를 고르면 그 지역의 시·군·구 사업까지 함께 나옵니다."
         }
       >
@@ -334,29 +332,24 @@ export default async function Policies() {
 
       <section className="mt-14">
         <h2 className="border-b-2 border-line2 pb-2 text-[1.0625rem] font-bold">
-          전부 펼쳐 둔 이유
+          찾는 요령
         </h2>
+        {/* 2026-12-26 화면을 이렇게 만든 까닭("그래서 따로 두었습니다")은 빼고, 찾는 사람에게 쓸모 있는 요령만 남겼다. */}
         <div className="mt-4 space-y-4 text-[15px] leading-[1.85] text-ink2">
           <p>
-            정부 지원을 찾을 때 가장 흔한 실패는 검색어를 잘못 넣는 것입니다.
-            공고문에 쓰인 말과 사람들이 떠올리는 말이 다르기 때문입니다. 월세가
-            부담스러워 찾아보는 사람은 &lsquo;월세 지원&rsquo;이라고 넣지만, 공고에는
-            &lsquo;주거안정 월세대출&rsquo;이나 &lsquo;청년 주거비 지원&rsquo;으로 올라와
-            있습니다. 그래서 검색창 대신 조건을 눌러 가며 훑을 수 있는 화면을 따로
-            두었습니다. 내가 어떤 사람인지만 고르면 되니 용어를 몰라도 걸러집니다.
+            공고에 쓰인 말은 평소 쓰는 말과 다를 때가 많습니다. 월세가 부담스러워
+            &lsquo;월세 지원&rsquo;을 찾아도 공고에는 &lsquo;주거안정 월세대출&rsquo;이나
+            &lsquo;청년 주거비 지원&rsquo;으로 올라와 있습니다. 검색어 대신 조건을 눌러
+            고르면 용어를 몰라도 걸러집니다.
           </p>
           <p>
-            지역도 마찬가지입니다. 시·도 단위 공고만 보고 &lsquo;우리 지역은 없네&rsquo;
-            하고 넘기는 경우가 많은데, 실제로 돈이 나가는 사업은 시·군·구에서 하는
-            것이 훨씬 많습니다. 같은 도 안에서도 옆 시에는 있고 우리 시에는 없는 사업이
-            흔합니다. 그래서 시·군·구를 전부 펼쳐 두었습니다. 사는 곳을 눌러 한 번
-            보고, 직장이나 부모님 주소지가 다른 지역이라면 그쪽도 한 번 눌러 보시면
-            됩니다.
+            시·도 공고만 보고 &lsquo;우리 지역은 없네&rsquo; 하고 넘기지 마세요. 실제로 돈이
+            나가는 사업은 시·군·구에서 하는 것이 훨씬 많고, 같은 도 안에서도 옆 시에는 있고
+            우리 시에는 없는 사업이 흔합니다. 직장이나 부모님 주소지가 다른 지역이라면
+            그쪽도 한 번 눌러 보세요.
           </p>
           <p>
-            여기 걸린 조건들은 저희가 임의로 만든 분류가 아니라 공고 원문에서 추려낸
-            것입니다. 그래서 실제 공고에 그 조건이 적혀 있는 것만 걸립니다. 다만 소득이나
-            재산 기준처럼 화면에 담기지 않은 요건이 남아 있을 수 있으니, 후보를 좁힌
+            소득이나 재산 기준처럼 화면에 담기지 않은 요건이 남아 있을 수 있으니, 후보를 좁힌
             뒤에는 반드시 원문을 눌러 확인하시기 바랍니다.
           </p>
         </div>

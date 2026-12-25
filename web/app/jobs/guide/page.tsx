@@ -46,8 +46,7 @@ export default async function GuideIndex() {
           <p className="eyebrow">기관별 작성 가이드</p>
           <h1 className="display mt-2 text-[1.9rem] leading-tight">자기소개서·직무수행계획서, 기관에 맞춰 쓰기</h1>
           <p className="mt-3 max-w-[36rem] leading-relaxed text-muted">
-            기관이 공식 누리집과 공고에서 밝힌 인재상·전형 절차·자기소개서 문항을 찾아 두고, 최근 3년 공고의 접수 기간과
-            자리 구성에 맞춰 쓰는 순서를 적습니다. 남의 합격 자소서가 아니라, 공고문과 직무기술서에서 시작하는 방법입니다.
+            기관별 인재상·문항·전형 절차와 쓰는 순서를 봅니다.
           </p>
         </div>
         <div className="hidden h-32 w-44 shrink-0 sm:block"><IllusJobs /></div>
@@ -68,7 +67,7 @@ export default async function GuideIndex() {
 
       <section className="mt-10">
         <h2 className="sec-title text-[1.0625rem] font-extrabold">기관별 가이드 {guides.length ? `${guides.length}곳` : ""}</h2>
-        <p className="mt-2 text-[14px] text-muted">찾는 사람이 많고 접수 중인 공고가 많은 기관부터 차례로 더합니다. 없는 기관은 기관 채용 공고 쪽의 공고문에서 직접 확인하세요.</p>
+        <p className="mt-2 text-[14px] text-muted">없는 기관은 기관 채용 공고 쪽의 공고문에서 직접 확인하세요.</p>
         {guides.length ? (
           <ul className="mt-4 grid gap-2 sm:grid-cols-2">
             {guides.map((g) => (
@@ -84,7 +83,7 @@ export default async function GuideIndex() {
             ))}
           </ul>
         ) : (
-          <p className="mt-4 rounded-card border border-line bg-surface p-5 text-[14.5px] text-muted">첫 가이드를 준비하고 있습니다. <Link href="/jobs/org" className="text-brand">기관별 채용 이력</Link>에서 공고문을 먼저 보세요.</p>
+          <p className="mt-4 rounded-card border border-line bg-surface p-5 text-[14.5px] text-muted">아직 가이드가 없습니다. <Link href="/jobs/org" className="text-brand">기관별 채용 이력</Link>에서 공고문을 먼저 보세요.</p>
         )}
       </section>
 

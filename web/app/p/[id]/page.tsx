@@ -119,11 +119,11 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function Section({ title, body }: { title: string; body: string | null }) {
+function Section({ id, title, body }: { id?: string; title: string; body: string | null }) {
   if (!body) return null;
   return (
     <>
-      <h2 className="mt-9 border-b-2 border-line2 pb-2 text-sm font-bold">{title}</h2>
+      <h2 id={id} className="mt-9 scroll-mt-28 border-b-2 border-line2 pb-2 text-sm font-bold">{title}</h2>
       <GovText body={body} />
     </>
   );
@@ -141,6 +141,27 @@ export default async function ProgramPage({ params }: { params: { id: string } }
   ]);
   const where = p.sigungu || p.sido || "전국";
   const age = ageLabel(p);
+
+  // 원문이 여러 칸에 같은 글을 넣어 온 사업은 한 번만 보인다(아래 본문과 바로 가기 줄이 같은 판단을 쓴다).
+  const showCriteria = !!p.criteria_text && !sameGovText(p.criteria_text, p.target_text) && !isTagCriteria(p);
+  const showBenefit = !!p.benefit_text && !sameGovText(p.benefit_text, p.target_text) && !sameGovText(p.benefit_text, p.criteria_text);
+  const showHow = !!p.apply_method && !sameGovText(p.apply_method, p.target_text) && !sameGovText(p.apply_method, p.benefit_text);
+  const fileN = (p.attach ?? []).filter((a) => a.kind === "file").length;
+  // 바로 가기(2026-12-26). 휴대폰에서 신청 방법과 원문 단추는 화면 다섯 장 아래에 있다. 찾는 칸으로 바로 내려가게 하고,
+  // 맞지 않는 사업이면 같은 지역의 다른 사업으로 건너가게 한다. 바깥으로 나가는 단추는 여전히 본문 끝 한 곳이다.
+  const jumps = [
+    { href: "#cond", label: "신청 조건" },
+    showBenefit ? { href: "#benefit", label: "지원내용" } : null,
+    showHow ? { href: "#how", label: "신청방법" } : p.detail_url ? { href: "#apply", label: "신청하기" } : null,
+    fileN > 0 ? { href: "#files", label: `첨부 ${fileN}개` } : null,
+    related.length > 0 ? { href: "#more", label: `${where}의 다른 사업` } : null,
+  ].filter(Boolean) as { href: string; label: string }[];
+  const mainTopic = TOPICS.find((t) => p.topics?.includes(t.key));
+  // 마감한 공고에서 대신 볼 곳. 지역이 없는 전국 사업은 전체 목록으로.
+  const closedAlt = [
+    p.sido ? { href: `/area/${encodeURIComponent(p.sido)}`, label: `${p.sido} 지원사업 보기` } : { href: "/policies", label: "전체 지원사업 보기" },
+    ...(mainTopic ? [{ href: `/topic/${mainTopic.slug}`, label: `${mainTopic.name} 분야 사업` }] : []),
+  ];
 
   const path = `/p/${encodeURIComponent(p.source_id)}`;
   const jsonLd = pageGraph({
@@ -233,11 +254,15 @@ export default async function ProgramPage({ params }: { params: { id: string } }
         <RecentTracker kind="p" id={p.source_id} title={p.title} sub={where} />
       </div>
 
+      <nav aria-label="이 화면에서 바로 가기" className="mt-3 flex flex-wrap gap-2">
+        {jumps.map((j) => <a key={j.href} href={j.href} className="chip">{j.label}</a>)}
+      </nav>
+
       <TopStripAd className="mt-5" />
 
       {/* 접수 상태는 보는 날 기준으로 다시 센다(components/LiveStatus). 쪽은 사흘에 한 번만 새로 그린다. */}
       <StatusNotice apply_start={p.apply_start} apply_end={p.apply_end} is_always_on={p.is_always_on}
-                    startLabel={p.apply_start ? korDate(p.apply_start) : ""}
+                    startLabel={p.apply_start ? korDate(p.apply_start) : ""} alt={closedAlt}
                     quiet={deadlineCaveat(p, [p.target_text, p.criteria_text, p.benefit_text, p.apply_method].join(" "))?.kind === "period"} />
       {/* 2026-11-26 마감일을 그대로 믿기 어려운 공고(사업 기간일 수 있음·선착순·예산 소진)는 여기서 분명히 알린다. */}
       {(() => {
@@ -271,7 +296,7 @@ export default async function ProgramPage({ params }: { params: { id: string } }
       <ProgramFacts p={p} f={facts} />
       <ProgramCompare p={p} data={compare} />
 
-      <h2 className="mt-11 border-b-2 border-line2 pb-2 text-sm font-bold">
+      <h2 id="cond" className="mt-11 scroll-mt-28 border-b-2 border-line2 pb-2 text-sm font-bold">
         {p.title} 신청 조건 한눈에
       </h2>
       <dl className="mt-1">
@@ -347,22 +372,16 @@ export default async function ProgramPage({ params }: { params: { id: string } }
       {/* 기업마당의 선정기준 칸은 쉼표로 이은 꼬리표뿐이라 읽을 거리가 아니다(2026-10-17). 그때는 그리지 않는다. */}
       {/* 2026-11-26 원문이 세 칸에 같은 글을 넣어 온 사업은 한 번만 보인다(띄어쓰기만 다른 것도 같은 글로 본다).
           같은 문단이 세 번 서 있으면 읽는 사람에게도 검색엔진에도 채워 넣은 글로 보인다. */}
-      {!sameGovText(p.criteria_text, p.target_text) && !isTagCriteria(p) && (
-        <Section title="선정기준" body={p.criteria_text} />
-      )}
-      {!sameGovText(p.benefit_text, p.target_text) && !sameGovText(p.benefit_text, p.criteria_text) && (
-        <Section title="지원내용" body={p.benefit_text} />
-      )}
-      {!sameGovText(p.apply_method, p.target_text) && !sameGovText(p.apply_method, p.benefit_text) && (
-        <Section title="신청방법" body={p.apply_method} />
-      )}
+      {showCriteria && <Section title="선정기준" body={p.criteria_text} />}
+      {showBenefit && <Section id="benefit" title="지원내용" body={p.benefit_text} />}
+      {showHow && <Section id="how" title="신청방법" body={p.apply_method} />}
 
       {(() => {
         const files = (p.attach ?? []).filter((a) => a.kind === "file");
         const sites = (p.attach ?? []).filter((a) => a.kind === "site");
         if (!files.length && !sites.length) return null;
         return (
-          <section className="card mt-8 p-5" id="files">
+          <section className="card mt-8 scroll-mt-28 p-5" id="files">
             {files.length > 0 && (
               <>
                 <h2 className="text-[15px] font-extrabold">
@@ -405,25 +424,26 @@ export default async function ProgramPage({ params }: { params: { id: string } }
       {/* "신청 전에 확인할 것" 목록은 사업과 상관없이 모든 쪽에 같은 네 줄이라 뺐다(2026-11-17). */}
 
       {p.detail_url && (
-        <ApplyLink
-          href={p.detail_url}
-          source={p.source}
-          title={p.title}
-          region={where}
-        />
+        <div id="apply" className="scroll-mt-28">
+          <ApplyLink
+            href={p.detail_url}
+            source={p.source}
+            title={p.title}
+            region={where}
+          />
+        </div>
       )}
 
+      {/* 2026-12-26 "자동으로 추려낸 것이라"는 만드는 쪽 사정이다. 방문자에게 필요한 말(여기 없는 요건·확인할 곳·출처)만 남긴다. */}
       <p className="mt-4 text-xs leading-relaxed text-muted">
-        위 조건은 공고 원문을 자동으로 추려낸 것이라 실제와 다를 수 있습니다.
-        재산 기준이나 중복 수급 제한처럼 여기 담기지 않은 요건이 남아 있을 수
-        있으니, 신청 전 반드시 원문이나 관할 주민센터에서 확인하세요.{" "}
-        출처는{" "}
+        재산 기준이나 중복 수급 제한처럼 여기 없는 요건이 있을 수 있습니다.
+        신청 전에 원문이나 관할 주민센터에서 확인하세요.{" "}
+        출처:{" "}
         {p.source.startsWith("bokjiro")
           ? "복지로(한국사회보장정보원)"
           : p.source === "sbiz24"
             ? "소상공인24(소상공인시장진흥공단)"
             : "기업마당(중소벤처기업부)"}
-        입니다.
       </p>
 
       {porg && <PublicOrgCard org={porg} heading={`이 사업을 하는 ${porg.name.replace(/^\((사|재|주|특|학)\)\s*/, "")}${eunNeun(porg.name)} 어떤 곳인가`} />}
@@ -431,7 +451,7 @@ export default async function ProgramPage({ params }: { params: { id: string } }
       <Faq items={programFaq(p)} schema={false} />
 
       {related.length > 0 && (
-        <section className="mt-16">
+        <section id="more" className="mt-16 scroll-mt-28">
           <h2 className="border-b-2 border-line2 pb-2 text-sm font-bold">
             {where}의 다른 지원사업
           </h2>

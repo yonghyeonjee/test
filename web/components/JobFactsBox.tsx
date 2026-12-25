@@ -45,10 +45,7 @@ export default function JobFactsBox({ job, f }: { job: Job; f: JobFacts }) {
 
   return (
     <section className="card mt-5 p-5" aria-labelledby="job-facts-h">
-      <h2 id="job-facts-h" className="text-[15px] font-extrabold">
-        이 공고를 숫자로
-        <span className="ml-2 text-[12.5px] font-normal text-muted">원문에는 없는, {`K나라지원`}이 센 것</span>
-      </h2>
+      <h2 id="job-facts-h" className="text-[15px] font-extrabold">이 공고를 숫자로</h2>
       {tiles.length > 0 && (
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
           {tiles.map((t) => (

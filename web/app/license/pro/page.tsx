@@ -102,9 +102,9 @@ export default async function ProLicensePage() {
       ) : (
         <div className="card mt-6 p-8 text-center">
           <p className="leading-relaxed text-muted">
-            지금은 종목 목록을 불러오지 못했습니다.
+            지금은 종목 목록을 볼 수 없습니다.
             <br />
-            공공데이터 쪽이 잠시 응답하지 않는 경우가 있어, 잠시 뒤 다시 들어오시면 보입니다.
+            잠시 뒤 다시 확인해 주세요.
           </p>
           <a href="https://www.q-net.or.kr" target="_blank" rel="noopener noreferrer"
              className="btn btn-ghost mt-5">
@@ -131,16 +131,7 @@ export default async function ProLicensePage() {
             한국부동산원·국토교통부처럼 제각각입니다. 그래서 응시 자격도 등급이 아니라
             법령이 정한 학력·경력·교육 이수 요건을 직접 봐야 합니다.
           </p>
-          <p>
-            시험 일정도 한자리에 모이지 않습니다. 이 사이트의 시험 일정 화면은
-            국가기술자격의 등급별 회차만 다루므로, 국가전문자격은 각 종목 안내에서
-            시행 기관을 확인한 뒤 그곳 공고를 보셔야 합니다.
-          </p>
-          <p>
-            취득을 돕는 지원 제도는 두 갈래가 비슷합니다. 국민내일배움카드로 훈련비를
-            지원받는 과정에 국가전문자격 대비 과정도 여럿 있고, 지자체 응시료 지원
-            사업은 대개 국가기술자격을 대상으로 하니 공고의 대상 자격을 확인하세요.
-          </p>
+          {/* 2026-12-26 시험 일정·응시료 지원 문단은 아래 자주 묻는 질문과 겹쳐 뺐다. */}
         </div>
       </section>
 

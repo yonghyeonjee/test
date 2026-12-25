@@ -25,8 +25,7 @@ export const FREE_GROUPS: FreeGroup[] = [
     title: "심리 테스트",
     lead:
       "공개된 심리 척도를 그대로 쓴 자가진단과, 30초짜리 가벼운 성향 테스트입니다. " +
-      "결과는 브라우저에서 계산하고 어디에도 보내지 않습니다. 진단이 아니라 " +
-      "나를 한 번 돌아보는 용도로 쓰세요.",
+      "진단이 아니라 나를 한 번 돌아보는 용도로 쓰세요.",
     items: [
       { href: `${PSY}sixteen-types/`, title: "16가지 성향 테스트",
         desc: "3분. 공개 척도로 보는 나의 유형", slug: "psy-16types" },
@@ -56,7 +55,7 @@ export const FREE_GROUPS: FreeGroup[] = [
     title: "영어 공부",
     lead:
       "문법을 처음부터 순서대로 볼 수 있게 짜 둔 커리큘럼입니다. 어디까지 봤는지 " +
-      "기억할 필요 없이 목차를 따라가면 됩니다. 결제도 로그인도 없습니다.",
+      "기억할 필요 없이 목차를 따라가면 됩니다.",
     items: [
       { href: "https://knowhow-it.com/english-grammar-curriculum/", title: "영어 문법 커리큘럼",
         desc: "처음부터 순서대로 보는 문법 전체", slug: "english" },

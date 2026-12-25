@@ -45,7 +45,7 @@ export default function ProgramFacts({ p, f }: { p: Detail; f: Facts | null }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[11px] text-faint">복지로·기업마당·소상공인24 공고를 매일 새벽 모아 센 숫자입니다. 접수가 끝난 사업은 빼고 셉니다.</p>
+      <p className="mt-2 text-[11px] text-faint">복지로·기업마당·소상공인24 공고 가운데 접수 중인 사업 기준입니다.</p>
     </section>
   );
 }

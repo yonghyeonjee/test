@@ -61,6 +61,47 @@ function coverOf(blocks: Block[]): string | null {
 }
 
 
+/**
+ * 글이 다룬 것의 "지금 목록"으로 건너가는 고리(2026-12-26). 글로 들어온 방문 열 가운데 아홉이 한 쪽만 보고 나갔다
+ * (11~12월). 글 끝에는 블로그 목록 단추와 모든 글에 같은 안내 묶음뿐이라, 방금 읽은 기관·지역·자격증의 접수 중 공고로
+ * 가는 길이 없었다. subject 는 갈래마다 다르다: 기관 이름(org), 시·도(region), "시·도 시·군·구"(sigungu),
+ * 종목 번호(license). 순위 글(top10-…)과 주간 브리핑은 갈래의 목록으로 보낸다.
+ */
+function nextSteps(s: { kind: string; subject: string }): { href: string; label: string }[] {
+  const sub = (s.subject ?? "").trim();
+  const sido = sub.split(/\s+/)[0];
+  const jobs = [
+    { href: "/jobs", label: "접수 중인 공공기관 채용" },
+    { href: "/jobs/region", label: "지역별 채용" },
+    { href: "/jobs/org", label: "기관별 채용 이력" },
+  ];
+  if (s.kind === "org" && sub) {
+    return [{ href: `/jobs/org/${encodeURIComponent(sub)}`, label: "이 기관의 접수 중 공고·채용 이력" }, jobs[0], jobs[1]];
+  }
+  if ((s.kind === "region" || s.kind === "sigungu") && sido) {
+    return [
+      { href: `/area/${encodeURIComponent(sido)}`, label: `${sido} 지원사업 보기` },
+      { href: `/jobs/region/${encodeURIComponent(sido)}`, label: `${sido} 채용 공고` },
+      { href: "/#find", label: "내 조건으로 지원금 찾기" },
+    ];
+  }
+  if (s.kind === "license") {
+    return [
+      /^\d+$/.test(sub)
+        ? { href: `/license/${sub}`, label: "이 자격증의 시험 일정·합격률" }
+        : { href: "/license", label: "자격증 종목 찾기" },
+      { href: "/license/schedule", label: "전체 시험 일정" },
+      jobs[0],
+    ];
+  }
+  if (s.kind === "role" || s.kind === "daily" || s.kind === "org") return jobs;
+  return [
+    { href: "/#find", label: "내 조건으로 지원금 찾기" },
+    { href: "/topic", label: "분야별 지원사업" },
+    { href: "/calendar", label: "마감 달력" },
+  ];
+}
+
 export default async function StoryPage({ params }: P) {
   const slug = decodeURIComponent(params.slug);
   const s = await getStoryStrict(slug);
@@ -119,7 +160,7 @@ export default async function StoryPage({ params }: P) {
           )}
         </h1>
         <p className="num mt-4 text-[13px] text-faint">
-          <span className="font-semibold text-brand">K나라지원</span> · {s.updated_at.slice(0, 10).replaceAll("-", ".")} · 읽는 데 {mins}분 · {s.kind === "case" ? "실제 사례를 정리한 글입니다" : s.kind === "guide" ? "공식 발표를 확인해 정리한 글입니다" : "모아 둔 자료에서 센 숫자로 씁니다"}
+          <span className="font-semibold text-brand">K나라지원</span> · {s.updated_at.slice(0, 10).replaceAll("-", ".")} · 읽는 데 {mins}분 · {s.kind === "case" ? "실제 사례를 정리한 글입니다" : s.kind === "guide" ? "공식 발표를 확인해 정리한 글입니다" : "공개 자료 통계 기준"}
         </p>
       </header>
       {/* 사진이 있는 글은 본문 첫 사진이 머리 그림을 대신한다(본문에서는 그 사진을 뺀다). */}
@@ -138,6 +179,13 @@ export default async function StoryPage({ params }: P) {
       <StoryBody blocks={body.slice(0, Math.ceil(body.length / 2))} />
       <MidAd name="post_mid" context={s.kind === "topic" || s.kind === "region" ? "general" : "job"} seed={s.slug} className="mt-10" />
       <StoryBody blocks={body.slice(Math.ceil(body.length / 2))} />
+
+      <nav aria-label="이어서 보기" className="mt-12 rounded-card border border-line bg-surface2 p-5">
+        <p className="text-[13px] font-bold text-muted">이어서 보기</p>
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          {nextSteps(s).map((x) => <Link key={x.href} href={x.href} className="chip">{x.label}</Link>)}
+        </div>
+      </nav>
 
       {/* 연재 차례. 지금 글은 굵게, 나머지는 고리. 아래에 이전·다음 글. */}
       {series && parts.length > 1 && (
