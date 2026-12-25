@@ -200,8 +200,7 @@ function Results({ results, total, label, myAge, terms, q }: {
       )}
 
       <p className="mt-8 text-xs leading-relaxed text-muted">
-        여기 나온 사업이 곧 신청 자격이 있다는 뜻은 아닙니다. 소득·재산 기준처럼
-        화면에 담기지 않은 요건이 남아 있을 수 있으니, 눌러서 원문을 확인하세요.
+        여기 나온 사업이 모두 해당된다는 뜻은 아닙니다. 소득·재산 기준은 원문에서 확인하세요.
       </p>
     </section>
   );
@@ -277,7 +276,7 @@ export default async function Home({ searchParams, forceTab, ld = false }: { sea
         <HomeHero
           index={bundle.sggIndex} hot={hotTerms.business} scope="business" sources={[]}
           h1={<>지역과 사업체 형태만 고르면,<br className="hidden sm:block" /> 지금 신청할 수 있는 <em className="not-italic text-brand">기업·소상공인 지원사업</em>이 남습니다</>}
-          sub="중앙부처·지자체·공공기관의 자금·기술·인력·수출·판로 공고를 매일 모아 지역·업종·업력으로 걸러 드립니다."
+          sub="중앙부처·지자체·공공기관의 자금·기술·인력·수출·판로 공고를 지역·업종·업력으로 걸러 드립니다."
           trust={[
             <>지원사업 <b className="num text-ink2">{coverage.business.toLocaleString("ko-KR")}</b>건</>,
             <>매일 새벽 갱신</>,
@@ -410,7 +409,7 @@ export default async function Home({ searchParams, forceTab, ld = false }: { sea
   const ways: Way[] = [
     { href: "/#find", label: "내 조건으로 지원금 찾기", sub: "사는 곳 → 나이 → 상태, 네 번 누르면 끝", icon: "find", tone: "bg-brand text-white", first: true },
     { href: "/jobs", label: "공공기관 채용",
-      sub: jobOpen > 0 ? `접수 중 ${jobOpen.toLocaleString("ko-KR")}건${jobOv?.orgs ? ` · 기관 ${jobOv.orgs.toLocaleString("ko-KR")}곳 이력` : ""}` : "나라일터·잡알리오를 하루 다섯 번",
+      sub: jobOpen > 0 ? `접수 중 ${jobOpen.toLocaleString("ko-KR")}건${jobOv?.orgs ? ` · 기관 ${jobOv.orgs.toLocaleString("ko-KR")}곳 이력` : ""}` : "나라일터·잡알리오 채용 공고",
       icon: "jobs", tone: "bg-cat-blueSoft text-cat-blue" },
     { href: "/license", label: "자격증 시험", sub: "다음 시험일 · 합격률 · 응시 지원 제도", icon: "license", tone: "bg-cat-orangeSoft text-cat-orange" },
     { href: "/business", label: "기업·창업 지원",
@@ -432,7 +431,7 @@ export default async function Home({ searchParams, forceTab, ld = false }: { sea
       <HomeHero
         index={sggIndex} hot={hotTerms.welfare}
         h1={<>사는 곳과 나이만 넣으면,<br className="hidden sm:block" /> 지금 받을 수 있는 <em className="not-italic text-brand">지원금·채용·시험</em>이 남습니다</>}
-        sub="전국 지자체·중앙부처·공공기관의 공고를 매일 새벽 모아 조건으로 걸러 드립니다. 회원가입도 주민등록번호도 없습니다."
+        sub="전국 지자체·중앙부처·공공기관의 공고를 조건으로 걸러 드립니다. 회원가입도 주민등록번호도 없습니다."
         trust={[
           <>공공데이터 <b className="num text-ink2">{total.toLocaleString("ko-KR")}</b>건{jobOpen > 0 && <> · 채용 <b className="num text-ink2">{jobOpen.toLocaleString("ko-KR")}</b>건 접수 중</>}</>,
           <>매일 새벽 갱신{briefDay && <> · <b className="text-ink2">{briefDay}</b> 브리핑</>}</>,
@@ -503,7 +502,7 @@ export default async function Home({ searchParams, forceTab, ld = false }: { sea
           <WideOnly>
             <HotRank terms={hotTerms.welfare} sub={hotSub(hotTerms)} className="hidden lg:block" />
             <DeadlineList slides={hot} className="hidden lg:block" />
-            <AboutBox total={total} closing={closingCount} className="hidden lg:block" />
+            <AboutBox total={total} closing={closingCount} brief className="hidden lg:block" />
           </WideOnly>
         </>}
       />

@@ -61,7 +61,7 @@ export default async function AgencyFacilities({ searchParams }: { searchParams:
         art={<IllusAgency />}
       />
       <AgencyList
-        base="/agency/facilities" kind="facility" items={items} ok={res.ok} reason={res.ok ? null : res.reason}
+        base="/agency/facilities" kind="facility" items={items} ok={res.ok}
         facets={[
           { name: "sido", label: "지역", options: SIDO_SHORT.map((s) => ({ code: s, label: s })) },
           { name: "cate", label: "종류", options: FCLT_CATE },
@@ -71,8 +71,7 @@ export default async function AgencyFacilities({ searchParams }: { searchParams:
         external={{ href: "https://www.alioplus.go.kr", label: "알리오 플러스에서 직접 보기" }}
       />
       <p className="mt-3 text-xs leading-relaxed text-muted">
-        기획재정부 알리오 플러스 공개 자료를 여섯 시간마다 받아 옵니다. 개방 시간과 예약 방법은
-        각 기관 안내에서 확인하세요.
+        출처: 알리오 플러스. 개방 시간과 예약 방법은 각 기관 안내에서 확인하세요.
       </p>
       <section className="mt-14">
         <h2 className="sec-title text-[1.0625rem] font-extrabold">공공기관 시설, 이렇게 쓰세요</h2>

@@ -133,10 +133,7 @@ export default function Privacy() {
         이 기록은 <b className="font-bold">7일 뒤 자동으로 지워지며</b>, 다른 기록과 합치거나 다른 목적으로 쓰지 않습니다.
         짧은 시간에 너무 많은 요청을 보내는 IP는 한동안 접속이 막히고, 시간이 지나면 저절로 풀립니다.
       </p>
-      <p className="mt-2 text-sm leading-relaxed">
-        이 밖에 관리자 화면(<code className="rounded bg-surface2 px-1">/admin</code>)에
-        로그인할 때 인증용 쿠키를 하나 쓰며, 8시간 뒤 만료됩니다.
-      </p>
+      {/* 2026-12-26 관리자 화면 쿠키 안내는 방문자에게 해당이 없어 뺐다. */}
 
       <H>4. 저장한 조건</H>
       <p className="mt-3 text-sm leading-relaxed">

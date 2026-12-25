@@ -50,7 +50,7 @@ export default function AreaChart({
         {sido}는 어떤 분들을 위한 사업이 많은가
       </figcaption>
       <p className="mt-1 text-xs leading-relaxed text-muted">
-        조건이 확인되는 사업만 세었습니다. 막대를 누르면 그 조건으로 바로 찾습니다.
+        막대를 누르면 그 조건으로 바로 찾습니다.
       </p>
 
       <svg

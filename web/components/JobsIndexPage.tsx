@@ -60,7 +60,7 @@ export async function jobsIndexMetadata(r: JobRoute): Promise<Metadata> {
       ? `공공기관 채용공고 — 접수 중 ${openN.toLocaleString("ko-KR")}건 · 기관 ${ov.orgs.toLocaleString("ko-KR")}곳 채용 이력 · 지역·기관별 한눈에`
       : jobsIndexTitle(r),
     description: live
-      ? `나라일터·잡알리오 공공기관 채용 공고를 하루 다섯 번 모읍니다. 지금 접수 중 ${openN.toLocaleString("ko-KR")}건, ${ov.firstReg ? `${ov.firstReg.slice(0, 4)}년부터 ` : ""}공고를 낸 기관 ${ov.orgs.toLocaleString("ko-KR")}곳${ov.medDays ? `, 접수 기간 중앙값 ${ov.medDays}일` : ""}. 지역·기관·고용 형태로 거르고, 기관마다 얼마나 자주 뽑는지까지 봅니다.`
+      ? `지금 접수 중인 공공기관 채용 공고 ${openN.toLocaleString("ko-KR")}건, ${ov.firstReg ? `${ov.firstReg.slice(0, 4)}년부터 ` : ""}공고를 낸 기관 ${ov.orgs.toLocaleString("ko-KR")}곳${ov.medDays ? `, 접수 기간 중앙값 ${ov.medDays}일` : ""}. 나라일터·잡알리오 공고를 지역·기관·고용 형태로 거르고, 기관마다 얼마나 자주 뽑는지까지 봅니다.`
       : jobsIndexDescription(r),
     keywords: [
       ...brandKeys("채용", "공공기관 채용", "채용정보"),
@@ -107,7 +107,7 @@ export default async function JobsIndexPage({ prefix = [], seg = [] }: { prefix?
           <div className="mt-7 grid grid-cols-3 gap-2 max-sm:hidden sm:gap-3">
             {[
               { n: open, label: "접수 중" },
-              { n: overview ? overview.total + (alio?.total ?? 0) : board.jobs.length, label: "모아 둔 공고" },
+              { n: overview ? overview.total + (alio?.total ?? 0) : board.jobs.length, label: "전체 공고" },
               { n: orgs, label: "채용 기관" },
             ].map((b) => (
               <div key={b.label} className="rounded-[14px] bg-surface/85 px-2 py-3 text-center ring-1 ring-inset ring-line [container-type:inline-size] sm:px-3">
@@ -137,22 +137,16 @@ export default async function JobsIndexPage({ prefix = [], seg = [] }: { prefix?
       <MidAd name="detail_mid" context="job" seed="jobs" className="mt-10" />
 
       <p className="mt-3 text-xs leading-relaxed text-muted">
-        나라일터와 잡알리오 공개 자료를 여섯 시간마다 받아 옵니다. 두 곳에 같이 올라온 공고는 한 번만 보입니다. 접수 기간과 자격 요건의 최종
-        확인은 공고 원문에서 하셔야 합니다.
+        출처: 나라일터·잡알리오. 자격과 접수 기간은 공고 원문에서 확인하세요.
       </p>
 
       {overview && overview.total > overview.lastYear && (
         <div className="card mt-6 p-5">
-          <h2 className="text-[15px] font-bold">이미 끝난 공고도 모아 두고 있습니다</h2>
+          <h2 className="text-[15px] font-bold">기관별 채용 이력</h2>
           <p className="mt-2 text-[14px] leading-[1.8] text-ink2">
-            위 목록은 최근 공고입니다. 그 밖에{" "}
-            <b className="num">{overview.firstReg?.slice(0, 4)}년부터 지금까지 {overview.total.toLocaleString()}건</b>을
-            모아 두었습니다. 마감된 공고는 지원할 수는 없지만, 어느 기관이 얼마나 자주
-            뽑는지, 접수 기간이 며칠인지를 알려 줍니다
-            {overview.medDays != null && (
-              <> — 지금까지 모인 공고의 접수 기간은 중앙값 <b className="num">{overview.medDays}일</b>이었습니다</>
-            )}
-            .
+            어느 기관이 얼마나 자주 뽑는지, 접수 기간이 며칠인지 봅니다.{" "}
+            <b className="num">{overview.firstReg ? `${overview.firstReg.slice(0, 4)}년부터 ` : ""}{overview.total.toLocaleString()}건</b>
+            {overview.medDays != null && <>, 접수 기간 중앙값 <b className="num">{overview.medDays}일</b></>}.
           </p>
           <Link href="/jobs/org" className="btn btn-ghost mt-4">기관별 채용 이력 보기</Link>
         </div>
@@ -163,13 +157,7 @@ export default async function JobsIndexPage({ prefix = [], seg = [] }: { prefix?
           공공기관 채용은 이렇게 다릅니다
         </h2>
         <div className="mt-4 space-y-4 text-[15px] leading-[1.85] text-ink2">
-          <p>
-            공공기관 채용은 공고가 흩어져 있는 것이 가장 큰 벽입니다. 부처는 부처대로,
-            지자체는 지자체대로, 산하기관은 각자 홈페이지에 올리기 때문에 한 곳만 보고
-            있으면 옆 기관 공고를 놓칩니다. 나라일터는 그것을 한자리에 모으는 정부
-            창구이고, 여기서는 그 자료를 지역과 기관 구분으로 다시 걸러 볼 수 있게
-            두었습니다. 사는 곳을 누르면 그 지역 근무지 공고만 남습니다.
-          </p>
+          {/* 2026-12-26 공고가 흩어져 있어 모아 걸러 보게 했다는 문단은 방문자에게 필요 없어 뺐다. */}
           <p>
             고용형태는 꼭 확인하셔야 합니다. 같은 기관이라도 정규직, 무기계약직(공무직),
             기간제, 임기제가 따로 있고, 채용 절차와 이후 신분이 완전히 다릅니다. 공무직은

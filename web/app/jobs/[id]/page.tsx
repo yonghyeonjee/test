@@ -259,6 +259,10 @@ export default async function JobDetail({ params }: P) {
   const orgLink = Boolean(job.org);
   const role = detectRole(job.title, job.org);
   const stage = stageOf(job.title);
+  // 마감 공고에서 대신 볼 것: 같은 기관(없으면 같은 지역)의 공고 가운데 지금 접수 중인 모집 공고 세 건까지.
+  const openNow = job.status === "closed"
+    ? related.filter((r) => (r.status === "ongoing" || r.status === "always") && stageOf(r.title) === "open").slice(0, 3)
+    : [];
   const ld = pageGraph({
     path: `/jobs/${encodeURIComponent(job.id)}`,
     name: job.title,
@@ -315,6 +319,47 @@ export default async function JobDetail({ params }: P) {
         </div>
       </header>
 
+      {/* 마감한 모집 공고(2026-10-29 부터 지난 공고도 색인한다). 지난 공고로 들어온 사람이 찾는 것은
+          "다음은 언제, 지금 열린 것은 무엇"이다 — 이 기관의 채용 시기와 지금 접수 중인 공고로 잇는다.
+          2026-12-26 기본 정보·지도 아래(휴대폰에서 화면 두 장 밑)에 있던 것을 머리글 바로 아래로 올리고, 지금 접수 중인
+          공고를 제목으로 바로 보여 준다. 공고 상세로 들어온 방문 열 가운데 셋이 마감 공고였고 아홉이 한 쪽만 보고 나갔다. */}
+      {job.status === "closed" && stage === "open" && (
+        <section className="mt-5 rounded-card border-l-[3px] border-muted bg-surface2/60 px-4 py-3" aria-label="마감 안내">
+          <b className="block text-[14px] font-bold">
+            {job.end ? `${dot(job.end)}에 접수가 끝난 공고입니다` : "접수가 끝난 공고입니다"}
+          </b>
+          <p className="mt-1 text-[13.5px] leading-relaxed text-ink2">
+            {facts.peak
+              ? <>{orgShort(job.org)} 공고는 주로 <strong>{facts.peak.label}</strong>에 올라옵니다({facts.peak.share}%). </>
+              : facts.orgTotal >= 5 ? <>{orgShort(job.org)} 공고는 특정 달에 몰리지 않고 연중 올라옵니다. </> : null}
+            {facts.orgOpen > 0
+              ? <>지금 접수 중인 공고가 <strong className="num">{facts.orgOpen}건</strong> 있습니다.</>
+              : stat?.lastReg ? <>가장 최근 공고는 {dot(stat.lastReg)}에 올라왔습니다.</> : <>같은 자리를 다시 뽑는 일이 많으니 기관 이력과 지역의 접수 중 공고를 함께 보세요.</>}
+          </p>
+          {openNow.length > 0 && (
+            <ul className="mt-2.5 grid gap-1.5">
+              {openNow.map((r) => (
+                <li key={r.id}>
+                  <Link href={`/jobs/${encodeURIComponent(r.id)}`} className="card card-link flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <span className="min-w-0">
+                      <b className="block truncate text-[14px] leading-snug">{r.title}</b>
+                      <span className="block truncate text-[12.5px] text-muted">
+                        {[orgShort(r.org), r.region, r.end && `${dot(r.end)} 마감`].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <span aria-hidden className="shrink-0 text-faint">›</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {job.org && <Link href={`/jobs/org/${encodeURIComponent(job.org)}`} className="chip">{orgShort(job.org)} 채용 이력·접수 중 공고</Link>}
+            {job.region && <Link href={`/jobs/region/${encodeURIComponent(job.region)}`} className="chip">{job.region} 접수 중 공고</Link>}
+          </div>
+        </section>
+      )}
+
       <TopStripAd className="mt-5" />
 
       <dl className="card mt-6 p-5">
@@ -362,27 +407,7 @@ export default async function JobDetail({ params }: P) {
         );
       })()}
 
-      {/* 마감한 모집 공고(2026-10-29 부터 지난 공고도 색인한다). 지난 공고로 들어온 사람이 찾는 것은
-          "다음은 언제, 지금 열린 것은 무엇"이다 — 이 기관의 채용 시기와 지금 접수 중인 공고로 잇는다. */}
-      {job.status === "closed" && stage === "open" && (
-        <section className="mt-5 rounded-card border-l-[3px] border-muted bg-surface2/60 px-4 py-3" aria-label="마감 안내">
-          <b className="block text-[14px] font-bold">
-            {job.end ? `${dot(job.end)}에 접수가 끝난 공고입니다` : "접수가 끝난 공고입니다"}
-          </b>
-          <p className="mt-1 text-[13.5px] leading-relaxed text-ink2">
-            {facts.peak
-              ? <>{orgShort(job.org)} 공고는 주로 <strong>{facts.peak.label}</strong>에 올라옵니다({facts.peak.share}%). </>
-              : facts.orgTotal >= 5 ? <>{orgShort(job.org)} 공고는 특정 달에 몰리지 않고 연중 올라옵니다. </> : null}
-            {facts.orgOpen > 0
-              ? <>지금 접수 중인 공고가 <strong className="num">{facts.orgOpen}건</strong> 있습니다.</>
-              : stat?.lastReg ? <>가장 최근 공고는 {dot(stat.lastReg)}에 올라왔습니다.</> : <>같은 자리를 다시 뽑는 일이 많으니 기관 이력과 지역의 접수 중 공고를 함께 보세요.</>}
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {job.org && <Link href={`/jobs/org/${encodeURIComponent(job.org)}`} className="chip">{orgShort(job.org)} 채용 이력·접수 중 공고</Link>}
-            {job.region && <Link href={`/jobs/region/${encodeURIComponent(job.region)}`} className="chip">{job.region} 접수 중 공고</Link>}
-          </div>
-        </section>
-      )}
+      {/* 마감 안내는 2026-12-26 머리글 바로 아래로 올렸다(위 참고). */}
 
       {/* 모집이 아닌 공고(합격자 발표·면접 안내)는 지원할 수 없다. 제일 먼저 말한다. */}
       {stage !== "open" && (
@@ -484,8 +509,8 @@ export default async function JobDetail({ params }: P) {
             </div>
           ))}
           <p className="mt-3 text-xs leading-relaxed text-muted">
-            {isAlioId(job.id) ? "기관이 알리오 채용공시에 올린 내용을 칸별로 나눈 것입니다. 빠진 조건이 있을 수 있으니 접수 전에 원문으로 확인하세요." : <>
-            첨부 공고문{sum.files.length ? `(${sum.files.map((f) => f.replace(/\.[a-z0-9]+$/i, "")).join(", ")})` : ""}에서 추린 요약입니다. 빠진 조건이 있을 수 있으니 접수 전에 원문으로 확인하세요.</>}
+            {isAlioId(job.id) ? "출처: 알리오 채용공시. 빠진 조건이 있을 수 있으니 접수 전에 원문으로 확인하세요." : <>
+            첨부 공고문{sum.files.length ? `(${sum.files.map((f) => f.replace(/\.[a-z0-9]+$/i, "")).join(", ")})` : ""} 요약입니다. 빠진 조건이 있을 수 있으니 접수 전에 원문으로 확인하세요.</>}
           </p>
         </section>
       )}
@@ -575,8 +600,7 @@ export default async function JobDetail({ params }: P) {
       <p className="mt-2 text-xs leading-relaxed text-muted">
         {/* 요약이 있으면 요약 상자 아래에 이미 "원문으로 확인" 안내가 있다. */}
         {!sum && "접수 방법·제출 서류·자격 요건은 기관이 올린 원문에만 있습니다. "}
-        마감일이 바뀌는 일도 있으니 신청 전에 원문에서 한 번 더 확인하세요. {SITE_NAME}은 나라일터·잡알리오 공고를 모아 보여 주는
-        민간 사이트로, 인사혁신처나 각 기관이 운영하는 공식 사이트가 아닙니다.
+        마감일이 바뀔 수 있으니 신청 전에 원문을 확인하세요. {SITE_NAME}은 인사혁신처나 각 기관이 운영하는 공식 사이트가 아닙니다.
       </p>
 
       {/* 자동으로 만든 "자주 묻는 질문"과 그 FAQPage 표시를 뺐다(2026-11-16). 답이 공고 요약·기관 숫자 상자에 이미 있는

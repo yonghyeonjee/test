@@ -105,8 +105,8 @@ export default async function Overseas({ searchParams }: { searchParams: SP }) {
       {!all.ok ? (
         <div className="card mt-6 p-8 text-center">
           <p className="leading-relaxed text-muted">
-            해외취업 공고를 새로 정리하는 중입니다.
-            <br />잠시 뒤 다시 들어오시면 보입니다.
+            지금은 해외취업 공고를 볼 수 없습니다.
+            <br />월드잡플러스에서 확인해 주세요.
           </p>
           <a href="https://www.worldjob.or.kr" target="_blank" rel="noopener noreferrer" className="btn btn-ghost mt-5">
             월드잡플러스에서 직접 보기
@@ -178,30 +178,19 @@ export default async function Overseas({ searchParams }: { searchParams: SP }) {
           )}
           <p className="mt-3 text-xs leading-relaxed text-muted">
             공고 원문과 지원은 월드잡플러스(worldjob.or.kr)에서 공고명으로 찾으시면 됩니다.
-            공단 자료를 여섯 시간마다 받아 옵니다.
           </p>
         </div>
       )}
 
       <section className="mt-14">
-        <h2 className="border-b-2 border-line2 pb-2 text-[1.0625rem] font-bold">우수일자리라는 말의 뜻</h2>
+        {/* 2026-12-26 우수일자리 뜻과 K-Move 스쿨 설명은 머리말·자주 묻는 질문에 이미 있어 뺐다. */}
+        <h2 className="border-b-2 border-line2 pb-2 text-[1.0625rem] font-bold">언어와 비자부터 확인하세요</h2>
         <div className="mt-4 space-y-4 text-[15px] leading-[1.85] text-ink2">
-          <p>
-            해외취업 공고는 인터넷에 넘치지만 근로조건이 공고와 다르거나 비자가 나오지 않는 경우가
-            잦습니다. 산업인력공단은 월드잡플러스에 올라온 공고 가운데 임금·근로시간·비자 조건을
-            확인한 것만 우수일자리로 따로 표시합니다. 여기 목록은 그 표시가 붙은 것만 모은 것입니다.
-            공고가 적어 보이는 이유가 그것입니다.
-          </p>
           <p>
             국가를 고르면 언어 요건이 보입니다. 일본은 일본어 상급을 요구하는 곳이 대부분이고,
             싱가포르·미국은 영어가 기본입니다. 비자 항목은 취업비자인지 워킹홀리데이인지를
             보여 주는데, 워킹홀리데이는 기간이 정해져 있어 장기 근무를 생각하신다면 취업비자
             공고를 보셔야 합니다.
-          </p>
-          <p>
-            해외취업 준비 비용을 지원하는 제도가 따로 있습니다. 공단의 K-Move 스쿨은 어학과 직무
-            연수를 무료로 제공하고, 취업에 성공하면 정착지원금을 주는 사업도 있습니다. 사는 곳과
-            나이를 넣고 조회하시면 청년 해외취업 지원 사업이 있는지 같이 나옵니다.
           </p>
         </div>
       </section>

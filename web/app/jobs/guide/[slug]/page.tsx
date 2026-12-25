@@ -76,7 +76,7 @@ export default async function GuidePage({ params }: P) {
       </nav>
       <header className="mt-3">
         <h1 className="display text-[1.75rem] leading-tight">{g.title}</h1>
-        <p className="num mt-2 text-xs text-faint">{g.updated_at.slice(0, 10)} 기준 · 공식 누리집·공고와 모아 둔 공고 자료로 씁니다</p>
+        <p className="num mt-2 text-xs text-faint">{g.updated_at.slice(0, 10)} 기준 · 출처: 공식 누리집·채용 공고</p>
         <p className="mt-3 text-[15.5px] leading-[1.85] text-ink2">{g.summary}</p>
         <div className="mt-5 flex justify-center"><ArtJobs /></div>
       </header>

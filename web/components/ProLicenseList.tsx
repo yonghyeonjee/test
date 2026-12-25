@@ -14,9 +14,7 @@ export default function ProLicenseList({ items }: { items: License[] }) {
   return (
     <section id="list" className="mt-10">
       <h2 className="sec-title text-[1.0625rem] font-extrabold">자격별 종목 목록</h2>
-      <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
-        종목 이름을 누르면 안내 화면으로 갑니다.
-      </p>
+      {/* 2026-12-26 "누르면 안내 화면으로 갑니다" 한 줄은 군말이라 뺐다. */}
 
       <div className="mt-4 space-y-3">
         {multi.map((g) => (

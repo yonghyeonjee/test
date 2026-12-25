@@ -214,8 +214,7 @@ export default async function JobsByOrg({ params }: P) {
           {stat.n >= 12 && <MonthBars months={stat.months} />}
           <p className="mt-3 text-xs leading-relaxed text-muted">
             {stat.firstReg?.slice(0, 4)}~{stat.lastReg?.slice(0, 4)}년에 모인{" "}
-            나라일터 공고 {stat.n.toLocaleString()}건을 센 것입니다. 잡알리오 공고는 2026년 8월부터만 모여 있어
-            접수 기간·달별 비율에는 넣지 않았습니다.
+            나라일터 공고 {stat.n.toLocaleString()}건을 센 것입니다.
           </p>
         </section>
       )}
@@ -229,16 +228,14 @@ export default async function JobsByOrg({ params }: P) {
             <Stat label="채용 지수" value={trend.index != null ? String(trend.index) : "—"}
                   note={trend.index != null && trend.base
                     ? `${indexWord(trend.index)} · 평소 한 해 ${trend.base.avg}건(${trend.base.from}~${trend.base.to}년 평균) = 100`
-                    : "공고가 적거나 기간이 짧아 내지 않습니다"} />
+                    : "공고가 적어 계산하지 않음"} />
             <Stat label="최근 1년 공고 순위" value={trend.rank ? `${trend.rank.toLocaleString("ko-KR")}위` : "—"}
                   note={trend.rank && trend.ranked ? `공고를 낸 ${trend.ranked.toLocaleString("ko-KR")}곳 가운데 상위 ${Math.max(1, Math.round((trend.rank / trend.ranked) * 100))}%` : "최근 1년 공고가 없습니다"} />
           </div>
           <h3 className="mt-5 text-[13px] font-bold text-ink2">연도별 공고 수</h3>
           <YearBars years={trend.years} />
           <p className="mt-3 text-xs leading-relaxed text-muted">
-            채용 지수는 최근 12개월 공고 수를 평소 한 해 공고 수로 나눈 값입니다. 100이면 평소만큼, 200이면 평소의 두 배를 뽑고
-            있다는 뜻입니다. 평소는 끊김 없이 모인 2020년부터 지난해까지의 평균으로 잡았습니다. 공고 건수라서 한 공고에 여러 명을
-            뽑는 것도 한 건이고, 합격자 발표 같은 안내 공고도 한 건으로 셉니다. 2015~2019년은 자료를 추가하는 중이라 빗금으로 표시했습니다.
+            채용 지수는 최근 12개월 공고 수를 평소 한 해와 견준 값입니다. 100이면 평소만큼입니다. 빗금은 자료가 없는 해입니다.
           </p>
         </section>
       )}
@@ -246,7 +243,7 @@ export default async function JobsByOrg({ params }: P) {
       {mix.total >= 5 && (mix.kinds.length > 0 || mix.words.length > 0) && (
         <section className="card mt-6 p-5" aria-labelledby="org-mix-h">
           <h2 id="org-mix-h" className="text-[15px] font-bold">어떤 자리를 주로 뽑나</h2>
-          <p className="mt-1 text-[12.5px] text-muted">최근 공고 가운데 합격자 발표·면접 일정 같은 안내를 뺀 채용 공고 {mix.total.toLocaleString("ko-KR")}건의 제목에서 센 것입니다. 한 공고에 여러 형태가 섞이면 각각 셉니다.</p>
+          <p className="mt-1 text-[12.5px] text-muted">최근 채용 공고 {mix.total.toLocaleString("ko-KR")}건 기준</p>
           {mix.kinds.length > 0 && (
             <ul className="mt-3 space-y-1.5">
               {mix.kinds.slice(0, 5).map((k) => (
@@ -289,15 +286,9 @@ export default async function JobsByOrg({ params }: P) {
             구분 칩으로 걸러 보시면 어떤 자리를 주로 뽑는 곳인지 보입니다. 공무직은 공무원이
             아니라 기관 소속 근로자이고, 기간제는 기간이 끝나면 계약이 끝납니다.
           </p>
+          {/* 2026-12-26 지난 공고를 열어 보라는 문단은 아래 지원서 준비에 같은 말이 있어 뺐다. */}
           <p>
-            지난 공고를 열어 보시는 것도 도움이 됩니다. 요구하는 자격증과 경력 조건은 회차가
-            바뀌어도 크게 달라지지 않습니다. 다음 공고를 기다리는 동안 무엇을 준비해야 할지는
-            지난 공고문이 제일 정확하게 알려 줍니다.
-          </p>
-          <p>
-            여기 있는 것이 이 기관 공고 전부는 아닙니다. 인사혁신처 나라일터와 잡알리오에 올라온 것만
-            모으고 있어서, 기관 홈페이지 채용 게시판에만 올리는 공고는 빠집니다. 가고 싶은
-            기관이 정해져 있다면 그 기관 게시판도 같이 보세요.
+            기관 홈페이지에만 올라오는 공고도 있으니 함께 확인하세요.
           </p>
         </div>
       </section>
@@ -353,7 +344,7 @@ export default async function JobsByOrg({ params }: P) {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-xs text-muted">바깥 사이트로 넘어갑니다. K나라지원과 관계없는 곳이고, 그쪽 글의 내용은 K나라지원이 확인하지 않았습니다.</p>
+        <p className="mt-2 text-xs text-muted">외부 사이트로 이동합니다.</p>
       </section>
 
       <GuideBanner title="취업을 준비하신다면 이것도" />

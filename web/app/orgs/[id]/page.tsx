@@ -139,9 +139,9 @@ export default async function OrgPage({ params }: P) {
           {o.lat && o.lng ? (
             <MiniMap lat={o.lat} lng={o.lng} label={name} approx={false} query={o.address ? `${where} ${o.address.split(",")[0]}`.trim() : name} kind="jobs" />
           ) : (
-            <div className="card p-5 text-[13.5px] leading-relaxed text-muted">소재지 좌표를 아직 찾지 못했습니다. 홈페이지의 오시는 길을 확인하세요.</div>
+            <div className="card p-5 text-[13.5px] leading-relaxed text-muted">지도 위치가 없습니다. 홈페이지의 오시는 길을 확인하세요.</div>
           )}
-          {o.geo_src === "osm-road" && <p className="mt-1.5 text-[12px] text-faint">지도의 자리는 길 단위까지만 맞습니다(번지를 못 찾음).</p>}
+          {o.geo_src === "osm-road" && <p className="mt-1.5 text-[12px] text-faint">지도 위치는 대략적인 위치입니다.</p>}
         </div>
       </div>
 
@@ -219,7 +219,7 @@ export default async function OrgPage({ params }: P) {
       )}
 
       <p className="mt-10 text-xs leading-relaxed text-muted">
-        재정경제부 잡알리오 공공기관 정보(2026년 지정현황)를 매주 받아 옵니다. 기관장·연혁은 기관이 올린 그대로이며, 좌표는 OpenStreetMap 기여자 자료(ODbL)로 찾았습니다.
+        출처: 잡알리오(2026년 지정현황) · 지도 위치 © OpenStreetMap 기여자
       </p>
       <AdSlot name="page_bottom" />
       <GuideBanner />

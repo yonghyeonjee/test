@@ -167,15 +167,20 @@ export function MapCard({ className = "" }: { className?: string }) {
 }
 
 /** K나라지원 소개 한 상자. 첫 화면 아래의 긴 소개 덩어리를 대신한다. */
-export function AboutBox({ total, closing, className = "" }: { total: number; closing: number; className?: string }) {
+export function AboutBox({ total, closing, className = "", brief = false }: {
+  total: number; closing: number; className?: string;
+  /** 같은 화면의 HowItWorks 가 가입·주민등록번호 이야기를 하면 여기서는 뺀다(2026-12-26). */
+  brief?: boolean;
+}) {
+  const points = brief ? ["모든 공고에 원문 링크"] : ["회원가입 없이", "주민등록번호 안 받음", "모든 공고에 원문 링크"];
   return (
     <Box title="K나라지원은" more="/about" moreLabel="소개" className={className}>
       <p className="num text-[13.5px] leading-relaxed text-ink2">
-        공공데이터 <b className="font-extrabold text-ink">{total.toLocaleString("ko-KR")}</b>건을 매일 새벽 모읍니다.
+        공공데이터 <b className="font-extrabold text-ink">{total.toLocaleString("ko-KR")}</b>건을 볼 수 있습니다.
         {closing > 0 && <> 2주 안에 마감되는 것이 <b className="font-extrabold text-accent">{closing.toLocaleString("ko-KR")}</b>건입니다.</>}
       </p>
       <ul className="mt-2.5 space-y-1 text-[13px] text-muted">
-        {["회원가입 없이", "주민등록번호 안 받음", "모든 공고에 원문 링크"].map((t) => (
+        {points.map((t) => (
           <li key={t} className="flex items-center gap-1.5">
             <PortalIcon name="check" className="h-4 w-4 text-cat-green" strokeWidth={2.4} />{t}
           </li>

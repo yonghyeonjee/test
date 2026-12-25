@@ -38,8 +38,7 @@ export default function LicenseRank({ name, data }: { name: string; data: Rank |
           </p>
         )}
         <p className="mt-3 text-xs leading-relaxed text-muted">
-          큐넷 수험자 동향의 최근 세 해를 K나라지원이 모아 센 것입니다. 접수자는 필기·실기를 더한 수이고, 합격률은 단계별 합격자÷응시자 가운데 낮은 쪽입니다.
-          응시자가 30명이 안 되는 종목은 합격률 순위에서 뺐습니다.
+          출처: 큐넷 수험자 동향(최근 3년). 접수자는 필기·실기 합계입니다.
         </p>
       </div>
     </section>

@@ -89,7 +89,7 @@ export default async function TopicPage({ params }: { params: { slug: string } }
         </div>
       )}
       <p className="mt-4 text-xs leading-relaxed text-muted">
-        사는 곳과 나이를 넣으면 이 가운데 해당되는 것만 남습니다. 여기 목록은 전국 사업을 확신도 순으로 보인 것입니다.
+        사는 곳과 나이를 넣으면 이 가운데 해당되는 것만 남습니다.
       </p>
       <Link href="/" className="btn btn-primary mt-4 w-full py-4">내 조건으로 {t.name} 지원 찾기</Link>
 

@@ -48,10 +48,10 @@ function aboutLd() {
 
 /** 자료 출처와 받아 오는 주기. 수집 워크플로(.github/workflows)와 맞춘다. */
 const SOURCES = [
-  { what: "지원사업", from: "복지로(중앙부처·지자체 복지서비스), 기업마당, 소상공인24 공개 자료를 매일 받아 옵니다." },
-  { what: "공공기관 채용", from: "인사혁신처 나라일터와 잡알리오(공공기관 채용정보시스템)의 공고를 매일 받아 옵니다." },
-  { what: "공공기관 사업·행사·시설", from: "기획재정부 알리오 플러스 공개 자료를 주 1회 받아 옵니다." },
-  { what: "자격증·시험 일정", from: "한국산업인력공단 큐넷의 종목과 시험 일정을 주 1회 받아 옵니다." },
+  { what: "지원사업", from: "복지로(중앙부처·지자체 복지서비스), 기업마당, 소상공인24" },
+  { what: "공공기관 채용", from: "인사혁신처 나라일터, 잡알리오(공공기관 채용정보시스템)" },
+  { what: "공공기관 사업·행사·시설", from: "기획재정부 알리오 플러스" },
+  { what: "자격증·시험 일정", from: "한국산업인력공단 큐넷" },
 ];
 
 export default function About() {
@@ -77,7 +77,7 @@ export default function About() {
       <section className="band-deep -mx-5 mt-10 grid items-center gap-8 px-6 py-9 text-white sm:mx-0 sm:rounded-card sm:px-10 md:grid-cols-[1fr_1fr]">
         <div>
           <p className="eyebrow !text-[#C4B5FD]">어떻게 돌아가나</p>
-          <h2 className="display mt-2 text-[1.5rem] leading-tight">세 단계, 회원가입 없이</h2>
+          <h2 className="display mt-2 text-[1.5rem] leading-tight">세 단계로 찾습니다</h2>
           <ol className="mt-4 space-y-2.5 text-[14.5px] leading-relaxed text-[#C7C3EA]">
             <li><b className="text-white">1.</b> 사는 곳과 나이를 넣습니다. 가구 사정과 취업 상태는 골라도, 안 골라도 됩니다.</li>
             <li><b className="text-white">2.</b> 공고 원문에서 추려낸 조건으로 걸러, 해당되는 공고만 남깁니다.</li>
@@ -89,40 +89,15 @@ export default function About() {
 
       <div className="mt-8"><IntroVideo rel="video/intro.mp4" poster="/poster.jpg" title="K나라지원 1분 안내" /></div>
 
-      <section className="mt-12">
-        <h2 className="border-b-2 border-line2 pb-2 text-[1.0625rem] font-bold">
-          무엇이 좋아지나
-        </h2>
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          {[
-            {
-              t: "찾는 시간이 줄어듭니다",
-              d: "여러 사이트를 돌 필요 없이 한 화면에서 끝납니다. 조건을 한 줄로 적으면 됩니다.",
-            },
-            {
-              t: "해당되는 것만 남습니다",
-              d: "나이·지역·가구 상황을 넣으면 나와 상관없는 공고는 아예 빠집니다.",
-            },
-            {
-              t: "마감을 놓치지 않습니다",
-              d: "진행 중인지 마감됐는지 한눈에 보이고, 곧 끝나는 사업은 따로 표시합니다.",
-            },
-          ].map((c) => (
-            <div key={c.t} className="card p-5">
-              <b className="text-[15px]">{c.t}</b>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{c.d}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* 2026-12-26 "무엇이 좋아지나" 카드는 위 세 단계와 같은 말이라 뺐다. */}
 
       <section className="mt-12">
         <h2 className="border-b-2 border-line2 pb-2 text-[1.0625rem] font-bold">
           아무것도 요구하지 않습니다
         </h2>
-        <div className="mt-5 grid gap-5 sm:grid-cols-4">
+        <div className="mt-5 grid gap-5 sm:grid-cols-3">
           {([
-            ["lock", "개인정보 미저장"], ["source", "출처 10곳 명시"], ["link", "원문 링크 필수"], ["clock", "매일 새벽 갱신"],
+            ["lock", "개인정보 미저장"], ["source", "출처 10곳 명시"], ["link", "원문 링크 필수"],
           ] as const).map(([ic, t]) => (
             <div key={ic} className="flex items-center gap-2.5 text-[14px] font-bold text-ink2">
               <TrustIcon name={ic} />{t}
@@ -131,9 +106,7 @@ export default function About() {
         </div>
         <p className="mt-4 max-w-[36rem] leading-relaxed text-ink2">
           회원가입, 로그인, 주민등록번호, 소득 자료 — 하나도 필요 없습니다.
-          조회하려고 개인정보를 넘길 이유가 없다고 봅니다. 사는 곳과 나이 정도만
-          넣으면 되고, 그 값도 저장하지 않습니다. 조건을 저장해 두고 다음에 다시
-          열고 싶으실 때만 이름과 연락처를 여쭙습니다.
+          사는 곳과 나이 정도만 넣으면 됩니다. 조건을 저장할 때도 이름과 연락처는 받지 않습니다.
         </p>
         <p className="mt-3 max-w-[36rem] leading-relaxed text-ink2">
           휴대폰에서 바로 열리고, 글자가 작아 불편하면 화면 위쪽의{" "}
@@ -191,8 +164,7 @@ export default function About() {
             { t: "원문을 옮겨 적지 않습니다", d: "공고문·사업 안내문 본문을 복사해 싣지 않습니다. 항목으로 추린 요약과 원문 링크만 둡니다. 원문이 기준이라는 말을 모든 쪽에 적습니다." },
             { t: "이 사이트가 센 숫자를 보탭니다", d: "기관이 최근 1년에 공고를 몇 건 냈는지, 공고가 몰리는 달, 접수 기간이 평소보다 긴지 짧은지, 같은 지역에 접수 중인 사업 수처럼 원문에는 없는 것을 자료에서 직접 세어 붙입니다." },
             { t: "언제 자료인지 적습니다", d: "공고 쪽에는 원천에서 마지막으로 확인한 날을, 목록 쪽에는 오늘 기준 접수 중·마감 임박 건수를 적습니다. 끝난 공고는 끝났다고 먼저 알립니다." },
-            { t: "틀리면 원천을 따라 고칩니다", d: "나라일터·복지로 등 원천이 바뀌면 다음 수집 때 그대로 반영됩니다(채용은 하루 다섯 번, 사업은 매일 새벽). 사람이 쓴 글은 고친 날을 글머리에 적습니다." },
-            { t: "자동으로 만든 것은 자동이라고 밝힙니다", d: "공고 요약은 AI가 첨부 공고문을 읽어 뽑은 것, 통계 글은 모아 둔 자료로 프로그램이 쓴 것임을 그 쪽에 적습니다. 사람이 쓴 글과 섞지 않습니다." },
+            { t: "틀리면 원천을 따라 고칩니다", d: "나라일터·복지로 등 원천이 바뀌면 그대로 반영합니다. 사람이 쓴 글은 고친 날을 글머리에 적습니다." },
             { t: "개인정보를 모으지 않습니다", d: "조회 조건은 저장하지 않고, 방문 기록은 어느 검색엔진에서 어느 화면으로 왔는지만 셉니다. 광고는 화면 위아래 두 자리로 제한합니다." },
           ].map((c) => (
             <div key={c.t} className="card p-5">

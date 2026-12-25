@@ -22,7 +22,7 @@ export function GojobsHero({ className = "" }: { className?: string }) {
   const orgs = ["중앙부처", "지자체", "교육청·학교", "공공기관"];
   return (
     <svg viewBox="0 0 340 160" className={`w-full ${className}`} role="img"
-         aria-label="중앙부처·지자체·교육청·공공기관의 채용 공고가 나라일터 한 곳에 모이고, K나라지원은 그 공고를 매일 받아 조건별로 보여 준다는 그림"
+         aria-label="중앙부처·지자체·교육청·공공기관의 채용 공고가 나라일터 한 곳에 모이고, 그 공고를 조건별로 볼 수 있다는 그림"
          fontFamily="inherit">
       <rect width="340" height="160" rx="14" fill="#2A2266" />
       <g transform="translate(18 18)">
@@ -48,7 +48,7 @@ export function GojobsHero({ className = "" }: { className?: string }) {
       <g transform="translate(256 40)">
         <rect width="78" height="74" rx="10" fill="rgba(255,255,255,.1)" stroke={hi} />
         <text x="7" y="22" fontSize="12" fill={ink} fontWeight="800">K나라지원</text>
-        <text x="7" y="38" fontSize="9.5" fill={dim}>매일 새로 받아</text>
+        <text x="7" y="38" fontSize="9.5" fill={dim}>공고를 모아</text>
         <text x="7" y="50" fontSize="9.5" fill={dim}>지역·기관·</text>
         <text x="7" y="62" fontSize="9.5" fill={dim}>직무로 골라 보기</text>
       </g>

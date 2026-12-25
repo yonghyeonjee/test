@@ -144,9 +144,9 @@ export default async function ExamSchedule() {
       {rounds.length === 0 ? (
         <div className="card mt-8 p-8 text-center">
           <p className="leading-relaxed text-muted">
-            아직 시험 일정을 받아오지 못했습니다.
+            지금은 시험 일정을 볼 수 없습니다.
             <br />
-            매일 오전 9시에 새로 받아 옵니다.
+            큐넷에서 확인해 주세요.
           </p>
           <a href="https://www.q-net.or.kr" target="_blank" rel="noopener noreferrer"
              className="btn btn-ghost mt-5">큐넷에서 직접 보기</a>
@@ -166,7 +166,6 @@ export default async function ExamSchedule() {
                 <div className="mt-3">
                   <p className="text-[13.5px] leading-relaxed text-muted">
                     이 일정으로 치르는 종목 <b className="num text-ink2">{items.length}개</b>.
-                    아래 회차는 종목과 상관없이 같습니다.
                   </p>
                   <div className="mt-2 flex flex-wrap gap-x-2.5 gap-y-1.5 text-[13px]">
                     {items.slice(0, 10).map((x) => (
@@ -221,8 +220,7 @@ export default async function ExamSchedule() {
         <h2 className="sec-title text-[1.0625rem] font-extrabold">접수 전에 알아 둘 것</h2>
         <div className="mt-4 space-y-4 text-[15px] leading-[1.85] text-ink2">
           <p>
-            원서접수는 대개 열흘 안팎만 열립니다. 접수 첫날과 마지막 날 오전에 큐넷이 몰려
-            느려지는 일이 잦으니, 마지막 날 저녁에 하려다 못 하는 경우가 실제로 나옵니다.
+            접수 첫날과 마지막 날 오전에는 큐넷이 몰려 느려지는 일이 잦습니다.
             접수 기간 중간에 해 두는 편이 안전합니다.
           </p>
           <p>
@@ -242,11 +240,11 @@ export default async function ExamSchedule() {
         items={[
           {
             q: "여기 없는 종목의 일정은요?",
-            a: "이 표는 등급별 공통 일정입니다. 종목에 따라 시행 회차가 다른 경우가 있어, 정확한 것은 큐넷의 종목별 시험일정에서 확인하셔야 합니다. 종목 상세 화면에도 링크를 두었습니다.",
+            a: "이 표는 등급별 공통 일정입니다. 종목에 따라 시행 회차가 다른 경우가 있어, 정확한 것은 큐넷의 종목별 시험일정에서 확인하셔야 합니다.",
           },
           {
             q: "접수 기간을 놓치면 어떻게 되나요?",
-            a: "다음 회차를 기다려야 합니다. 추가 접수는 원칙적으로 없습니다. 기능사는 한 해 서너 번, 기사는 세 번 정도, 기술사는 등급에 따라 두세 번 열립니다.",
+            a: "추가 접수는 원칙적으로 없습니다. 기능사는 한 해 서너 번, 기사는 세 번 정도, 기술사는 등급에 따라 두세 번 열립니다.",
           },
           {
             q: "응시료는 얼마인가요?",

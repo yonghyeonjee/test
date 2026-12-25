@@ -167,7 +167,7 @@ export function SiteFooter() {
             <p className="flex items-center gap-2"><BrandMark className="h-6 w-6" /><span className="display text-[1.2rem] text-ink"><span className="text-brand">K</span>나라지원</span></p>
             <p className="mt-3 max-w-[22rem] leading-relaxed">
               모르고 지나칠 정부 지원 혜택을 찾는 검색 서비스입니다. 공공데이터포털 등에 공개된
-              자료를 매일 새벽 색인합니다.
+              자료를 모아 보여 줍니다.
             </p>
             {/* 휴대폰: 갈래 묶음 대신 한 줄 링크 */}
             <p className="mt-4 flex flex-wrap gap-x-3 gap-y-1 md:hidden">
@@ -188,7 +188,7 @@ export function SiteFooter() {
           ))}
         </div>
         <p className="mt-8 border-t border-line pt-5 text-[12px] leading-relaxed text-faint">
-          화면의 조건은 공고 원문에서 자동으로 추려낸 것이라 실제와 다를 수 있습니다. 신청 자격의 최종
+          화면의 조건은 실제와 다를 수 있습니다. 신청 자격의 최종
           확인과 접수는 원문 또는 관할 주민센터를 통해 하시기 바랍니다. 정부 공식 서비스가 아닙니다.
         </p>
         {/* 자료 출처. 한 번만 그린다 — 전에는 넓은 화면용·휴대폰용을 둘 다 실어 같은 바깥 링크 10개가 모든 쪽에
