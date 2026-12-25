@@ -1,0 +1,44 @@
+# 내집셈(jip.knowhow-it.com). 서버에서 도는 앱은 없다 — /srv/jip/current 의 파일을 Caddy 가 그대로 낸다.
+# .github/workflows/jip.yml(site)이 이 파일을 /etc/caddy/sites/jip.caddy 로 올리고,
+# deploy/lightsail/Caddyfile 끝의 import 가 읽는다. 인증서는 DNS(A 레코드)가 이 서버를 가리키면 Caddy 가 스스로 받는다.
+# Cloudflare 는 DNS 만 쓴다(프록시를 켜면 한국 회선이 미국으로 돌아간다).
+# 접속 기록은 jiwon 의 access.log 와 따로 둔다(fail2ban 이 그 파일을 센다). 20MB 씩 5개, 7일.
+jip.knowhow-it.com {
+	root * /srv/jip/current
+	encode zstd gzip
+	log {
+		output file /var/log/caddy/jip.log {
+			roll_size 20MiB
+			roll_keep 5
+			roll_keep_for 168h
+		}
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=31536000"
+	}
+
+	# 화면이 부르는 찾기 자료. 검색 결과에는 나오지 않게 한다(읽는 것은 막지 않는다).
+	@data path /search.json /match.json
+	handle @data {
+		header Cache-Control "public, max-age=600"
+		header X-Robots-Tag "noindex"
+		file_server
+	}
+	handle {
+		header Cache-Control "public, max-age=300"
+		file_server
+	}
+
+	# 없는 주소는 404 쪽을 404 로 낸다(200 으로 내면 검색엔진이 쪽으로 안다).
+	handle_errors {
+		@missing expression `{err.status_code} == 404`
+		handle @missing {
+			rewrite * /404.html
+			header Cache-Control "no-cache"
+			file_server
+		}
+		respond "{err.status_code} {err.status_text}"
+	}
+}
