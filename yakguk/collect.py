@@ -37,6 +37,7 @@ HOLIDAYS = ("공휴일", "B090041/openapi/service/SpcdeInfoService/getRestDeInfo
 KINDS = [*PLACES, "holidays"]
 PAGE = 1000
 CHUNK = 500
+TRIES = 10
 KST = dt.timezone(dt.timedelta(hours=9))
 
 # web/lib/geo.ts SIDO_ALIAS 와 같게. 시·도 이름이 어긋나면 지역 쪽에서 빠진다.
@@ -161,10 +162,11 @@ def mask(text, key: str) -> str:
 
 
 def fetch(key: str, path: str, **params) -> tuple[list[dict], int]:
+    # 포털이 답 없이 연결을 끊는 일이 잦다(2026-12-25: 세 번에 한 번꼴, 한 번에 15초쯤). 다시 부르면 온다.
     last = ""
-    for attempt in range(4):
+    for attempt in range(TRIES):
         if attempt:
-            time.sleep(3 * attempt)
+            time.sleep(min(3 * attempt, 15))
         try:
             r = requests.get(BASE + path, params={"serviceKey": key, **params}, timeout=60)
             if r.status_code in (400, 401, 403, 404):
@@ -175,7 +177,7 @@ def fetch(key: str, path: str, **params) -> tuple[list[dict], int]:
         except (requests.RequestException, ET.ParseError) as e:
             last = f"{type(e).__name__}: {mask(e, key)[:160]}"
             print(f"  다시 부른다({attempt + 1}번째 실패) — {last}")
-    raise RuntimeError(f"네 번 불러도 받지 못했다 — {last}")
+    raise RuntimeError(f"{TRIES}번 불러도 받지 못했다 — {last}")
 
 
 def fetch_all(key: str, path: str) -> list[dict]:

@@ -32,7 +32,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     needs: test
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90  # 105쪽쯤을 받는다. 포털이 연결을 자주 끊어 오래 걸린다
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
