@@ -123,13 +123,16 @@ RENT_KEY = ("complex_id", "area_m2", "floor", "deal_date", "deposit", "monthly")
 
 def dedupe(rows: list[dict], key: tuple, flag: str) -> list[dict]:
     """한 번에 넣는 묶음에 같은 열쇠가 둘이면 Postgres 가 거절한다. 하나로 줄이되, flag(해제·갱신)가 꺼진 쪽을 남긴다.
-    해제했다가 같은 값으로 다시 신고한 거래가 해제로 남지 않게."""
+    해제했다가 같은 값으로 다시 신고한 거래가 해제로 남지 않게.
+    units 는 같은 열쇠의 건수. 살아 있는 매매가 있으면 해제된 줄은 세지 않는다."""
     out: dict[tuple, dict] = {}
+    n: Counter = Counter()
     for r in rows:
         k = tuple(r[c] for c in key)
+        n[k, r[flag]] += 1
         if k not in out or (out[k][flag] and not r[flag]):
             out[k] = r
-    return list(out.values())
+    return [{**r, "units": n[k, r[flag]] if flag == "cancelled" else n[k, True] + n[k, False]} for k, r in out.items()]
 
 
 # ── 단지 ──────────────────────────────────────────────────────────────────
