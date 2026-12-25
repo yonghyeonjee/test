@@ -3,9 +3,10 @@ build.py — DB 의 실거래가를 읽어 매매·전세·월세 비교 사이�
 
   python jip/build.py                 # jip/out 에 만든다(SUPABASE_URL, SUPABASE_ANON_KEY)
   python jip/build.py --out 다른폴더
-  python jip/build.py --gu 11680      # 한 구만(시험용)
+  python jip/build.py --gu 11680      # 한 구만(시험용. 시·도 이름이나 코드를 쉼표로 여럿 적을 수 있다)
 
 읽는 것: jip_complexes, jip_sales, jip_rents, jip_params (모두 누구나 읽을 수 있는 표다. 공개 열쇠로 읽는다).
+        나라지원의 housing_counts()(주거 지원사업 건수. 읽기만 한다. 못 읽으면 건수 없이 만든다).
 만드는 것은 pages.py 머리말에 있다. 여기는 읽고, 파일로 쓰고, 자료가 비었을 때 빈 사이트로 덮어쓰지 않게 막는 일만 한다.
 """
 from __future__ import annotations
@@ -24,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pages
-from jip_deals import MAX_AREA, SEOUL
+from jip_deals import MAX_AREA, REGIONS, pick_codes
 from stats import Rent, Sale
 
 HERE = Path(__file__).parent
@@ -34,7 +35,7 @@ WORKERS = 6
 ASSETS = ("app.js", "calc.js", "style.css", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "og.png", "hero.svg", "find.js")
 PARAM_KEYS = ("rates", "acquisition", "brokerage", "propertyTax", "guaranteeFeeRate", "taxCredit", "mortgage",
               "conversionCap", "defaults")
-MIN_ROWS = {"jip_complexes": 5000, "jip_sales": 80000, "jip_rents": 300000}  # 서울 전체일 때. 이보다 적으면 만들지 않는다
+MIN_ROWS = {"jip_complexes": 5000, "jip_sales": 80000, "jip_rents": 300000}  # 서울만 있을 때의 수. 이보다 적으면 만들지 않는다
 
 
 # ── 읽기 ──────────────────────────────────────────────────────────────────
@@ -83,11 +84,22 @@ def whole(s: str) -> int | None:
     return int(s) if s not in ("", None) else None
 
 
-def load(base: str, key: str, gu: str | None = None) -> tuple[list[dict], dict[int, tuple[list, list]], list[dict], dict[str, int]]:
+def load_support(session, base: str) -> list[dict]:
+    """나라지원의 주거 지원사업 건수(대상 × 종류 × 시·도). 못 읽어도 사이트는 만든다."""
+    try:
+        r = session.post(f"{base}/rest/v1/rpc/housing_counts", json={}, timeout=30)
+        r.raise_for_status()
+        return [x for x in r.json() if x.get("who") and x.get("kind")]
+    except Exception as e:
+        print(f"지원사업 건수를 읽지 못했다({type(e).__name__}). 건수 없이 만든다")
+        return []
+
+
+def load(base: str, key: str, gu: list[str] | None = None) -> tuple[list[dict], dict[int, tuple[list, list]], list[dict], dict[str, int], list[dict]]:
     import requests
     s = requests.Session()
     s.headers.update({"apikey": key})
-    where = [("sigungu_code", f"eq.{gu}")] if gu else None
+    where = [("sigungu_code", "in.(" + ",".join(gu) + ")")] if gu else None
     comp = [dict(zip(("id", "apt_seq", "name", "sigungu_code", "dong", "jibun", "build_year"), r))
             for r in read_table(s, base, "jip_complexes", "id,apt_seq,name,sigungu_code,dong,jibun,build_year", where)]
     for c in comp:
@@ -107,7 +119,7 @@ def load(base: str, key: str, gu: str | None = None) -> tuple[list[dict], dict[i
             deals[cid][1].append(Rent(area, whole(r[3]), dt.date.fromisoformat(r[4]), int(r[5]), int(r[6]), truthy(r[7]), int(r[8])))
             n["jip_rents"] += 1
     params = json.loads(get(s, f"{base}/rest/v1/jip_params", [("select", "key,effective_from,value"), ("order", "effective_from")], "application/json"))
-    return comp, dict(deals), params, n
+    return comp, dict(deals), params, n, load_support(s, base)
 
 
 def pick_params(rows: list[dict], today: dt.date) -> dict:
@@ -124,7 +136,7 @@ def pick_params(rows: list[dict], today: dt.date) -> dict:
 
 # ── 쓰기 ──────────────────────────────────────────────────────────────────
 
-def build(comp: list[dict], deals: dict, p: dict, out: Path, today: dt.date) -> dict:
+def build(comp: list[dict], deals: dict, p: dict, out: Path, today: dt.date, support: list[dict] | None = None) -> dict:
     if out.exists():
         if not (out / ".jip").exists() and any(out.iterdir()):
             raise SystemExit(f"{out} 은 이 스크립트가 만든 폴더가 아니라 지우지 않았다")
@@ -142,7 +154,7 @@ def build(comp: list[dict], deals: dict, p: dict, out: Path, today: dt.date) -> 
     put("params.js", "export default " + pages.js(p) + ";\n")
 
     urls, n, hidden = [], 0, 0
-    for path, text, info in pages.render_all(comp, deals, p, SEOUL, today):
+    for path, text, info in pages.render_all(comp, deals, p, REGIONS, today, support):
         put(path, text)
         if path.endswith("index.html"):
             n += 1
@@ -160,19 +172,19 @@ def build(comp: list[dict], deals: dict, p: dict, out: Path, today: dt.date) -> 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(HERE / "out"))
-    ap.add_argument("--gu", default="", help="한 구만 만든다(시험용). 예: 11680")
+    ap.add_argument("--gu", default="", help="고른 지역만 만든다(시험용). 예: 11680 또는 인천,41135")
     ap.add_argument("--params", default="", help="jip_params 대신 쓸 JSON 파일(시험용)")
     a = ap.parse_args()
     base, key = os.environ["SUPABASE_URL"].rstrip("/"), os.environ["SUPABASE_ANON_KEY"]
     today = dt.datetime.now(KST).date()
     t0 = time.time()
-    comp, deals, params, n = load(base, key, a.gu or None)
+    comp, deals, params, n, support = load(base, key, pick_codes(a.gu) if a.gu else None)
     print(f"읽음: {n} ({time.time() - t0:.0f}초)")
     # 자료가 비었을 때 빈 사이트로 덮어쓰지 않는다.
     if not a.gu and any(n[k] < v for k, v in MIN_ROWS.items()):
         sys.exit("자료가 모자라 만들지 않았다")
     p = json.loads(Path(a.params).read_text(encoding="utf-8")) if a.params else pick_params(params, today)
-    print("만듦:", build(comp, deals, p, Path(a.out), today), f"({time.time() - t0:.0f}초)")
+    print("만듦:", build(comp, deals, p, Path(a.out), today, support), f"({time.time() - t0:.0f}초)")
 
 
 if __name__ == "__main__":

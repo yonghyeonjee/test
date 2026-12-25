@@ -80,7 +80,7 @@ if (root) {
     if (!rows) { out.append(el("p", "empty", "불러오는 중이에요…")); return; }
     const hit = [];
     for (const r of rows) {
-      if (q.gu && r[2] !== q.gu) continue;
+      if (q.gu && r[2] !== q.gu && !r[2].startsWith(q.gu + " ")) continue;  // 값은 "서울"(시·도 전체)이거나 "서울 강남구"
       const a = r[4];
       if (q.size === "s" ? a >= 60 : q.size === "m" ? a < 60 || a > 85 : q.size === "l" ? a <= 85 : false) continue;
       const p = plan(q.kind, r, q.equity, q.loan);
