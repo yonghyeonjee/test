@@ -174,6 +174,7 @@ def fetch(key: str, path: str, **params) -> tuple[list[dict], int]:
             return parse_xml(r.content.decode("utf-8", "replace"))
         except (requests.RequestException, ET.ParseError) as e:
             last = f"{type(e).__name__}: {mask(e, key)[:160]}"
+            print(f"  다시 부른다({attempt + 1}번째 실패) — {last}")
     raise RuntimeError(f"네 번 불러도 받지 못했다 — {last}")
 
 
@@ -181,7 +182,9 @@ def fetch_all(key: str, path: str) -> list[dict]:
     """끝 쪽까지. 받은 수가 전체 건수에 못 미치면 멈춘다(덜 받은 자료로 없는 기관을 지우지 않게)."""
     rows, total, page = [], 1, 1
     while len(rows) < total:
+        t0 = time.monotonic()
         got, total = fetch(key, path, pageNo=page, numOfRows=PAGE)
+        print(f"  {page}쪽 {len(got)}건 {time.monotonic() - t0:.1f}초")
         if not got:
             break
         rows += got
