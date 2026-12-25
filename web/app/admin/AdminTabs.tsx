@@ -9,9 +9,16 @@ import { useEffect, useState } from "react";
  */
 export default function AdminTabs({ tabs, initial }: { tabs: [string, string][]; initial: string }) {
   const [cur, setCur] = useState(initial);
+  // 2026-12-26 화면 안의 고리(#a-lab 처럼)로도 탭이 바뀌게 주소의 # 이 바뀌는 것을 듣는다. 전에는 처음 열 때만 읽었다.
   useEffect(() => {
-    const h = window.location.hash;
-    if (h && tabs.some(([id]) => id === h)) setCur(h);
+    const read = (toTop: boolean) => {
+      const h = window.location.hash;
+      if (h && tabs.some(([id]) => id === h)) { setCur(h); if (toTop) window.scrollTo({ top: 0 }); }
+    };
+    read(false);
+    const onHash = () => read(true);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
   }, [tabs]);
   useEffect(() => {
     for (const [id] of tabs) {
