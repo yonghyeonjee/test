@@ -57,3 +57,9 @@ insert into public.jip_params (key, effective_from, value, note) values
 ('defaults', '2026-12-26', '{"years": 4, "growth": 0, "upkeepRate": 0}', '거주 4년(계약 2년 + 갱신 2년), 집값 변동 없음')
 
 on conflict (key, effective_from) do update set value = excluded.value, note = excluded.note;
+
+-- 나라에서 싸게 빌려주는 대출(주택도시기금). 수도권 기준. 계산기·집 찾기의 대출 상품 고르기에 쓴다.
+insert into public.jip_params (key, effective_from, value, note) values
+('loans', '2026-12-26', '{"note": "수도권 기준이에요. 금리와 한도는 소득·보증금·가족 수에 따라 달라지고 자주 바뀌니, 신청하기 전에 주택도시기금에서 꼭 확인하세요.", "items": [{"id": "youth", "kind": "jeonse", "name": "청년 전용 버팀목", "who": "만 19~34세 무주택 세대주", "income": "부부합산 연소득 5천만원 이하", "rate": [0.022, 0.033], "cap": 150000000, "maxPrice": 300000000, "maxArea": 85}, {"id": "newlywed", "kind": "jeonse", "name": "신혼부부 전용 전세", "who": "혼인 7년 이내·예비부부", "income": "부부합산 연소득 7,500만원 이하", "rate": [0.019, 0.033], "cap": 250000000, "maxPrice": 400000000, "maxArea": 85}, {"id": "newborn", "kind": "jeonse", "name": "신생아 특례 버팀목", "who": "2년 안에 아이를 낳거나 입양한 무주택 가구", "income": "부부합산 연소득 1.3억원 이하(맞벌이 2억원)", "rate": [0.013, 0.043], "cap": 240000000, "maxPrice": 500000000, "maxArea": 85}, {"id": "butim", "kind": "jeonse", "name": "버팀목 전세", "who": "무주택 세대주", "income": "부부합산 연소득 5천만원 이하", "rate": [0.025, 0.035], "cap": 120000000, "maxPrice": 300000000, "maxArea": 85}, {"id": "didim", "kind": "buy", "name": "내집마련 디딤돌", "who": "무주택 세대주", "income": "부부합산 연소득 6천만원 이하(생애 첫 집 7천만원, 신혼 8,500만원)", "rate": [0.0285, 0.0415], "cap": 200000000, "maxPrice": 500000000, "maxArea": 85}, {"id": "newborn-buy", "kind": "buy", "name": "신생아 특례 디딤돌", "who": "2년 안에 아이를 낳거나 입양한 무주택 가구", "income": "부부합산 연소득 1.3억원 이하(맞벌이 2억원)", "rate": [0.018, 0.045], "cap": 400000000, "maxPrice": 900000000, "maxArea": 85}]}',
+ 'HUG 주택도시기금 2026년 기준(2025-06-28 이후 계약분 한도). 금리는 소득 구간의 범위')
+on conflict (key, effective_from) do update set value = excluded.value, note = excluded.note;

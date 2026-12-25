@@ -119,7 +119,7 @@ def pick_params(rows: list[dict], today: dt.date) -> dict:
     missing = [k for k in PARAM_KEYS if k not in out]
     if missing:
         raise SystemExit(f"jip_params 에 없는 값: {missing} (jip/002_params.sql 을 넣었는지 확인)")
-    return out
+    return out  # loans(정책 대출)처럼 PARAM_KEYS 에 없는 값도 있으면 함께 나간다
 
 
 # ── 쓰기 ──────────────────────────────────────────────────────────────────
