@@ -150,7 +150,7 @@ def build(d: dict, today: dt.date) -> dict:
         f"[Speedtest Global Index]({d['source_url']}) — 나라별·도시별 유선·모바일 중앙값 순위. 매달 중순에 전달 자료가 올라옵니다.",
         "[Speedtest by Ookla](https://www.speedtest.net/) — 내 인터넷 속도 측정. 결과의 다운로드 값을 위 중앙값과 비교해 보세요.",
         "[한국지능정보사회진흥원 통신서비스 품질평가](https://www.nia.or.kr) — 과학기술정보통신부가 해마다 발표하는 국내 통신사별 유·무선 품질 측정 결과.",
-        "[K나라지원](https://jiwon.knowhow-it.com) — 조건(지역·나이·상황)을 넣으면 받을 수 있는 정부 지원금·복지 사업과 공공기관 채용을 한 번에 찾아 줍니다. 통신비 감면 같은 지원도 여기서 찾습니다.",
+        "[나라지원](https://jiwon.knowhow-it.com) — 조건(지역·나이·상황)을 넣으면 받을 수 있는 정부 지원금·복지 사업과 공공기관 채용을 한 번에 찾아 줍니다. 통신비 감면 같은 지원도 여기서 찾습니다.",
         "[knowhow-it 데이터·마케팅 용어](https://knowhow-it.com/data-market/) — 중앙값·평균·표본 같은 데이터 용어를 한자리에.",
         "[jeepedia 심리 테스트](https://jeepedia.com/psychology-test/) — 번아웃·업무 스타일 같은 공개 척도 자가진단 2~3분.",
     ]))

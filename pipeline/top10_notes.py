@@ -171,7 +171,7 @@ def term_links_md(keys: list[str]) -> str:
 
 # 운영 사이트와 공식 자료 사이트 — 글 끝 "함께 보면 좋은 사이트" 절에 쓴다
 MY_SITES = [
-    {"href": "https://jiwon.knowhow-it.com", "name": "K나라지원", "desc": "조건(지역·나이·상황)을 넣으면 받을 수 있는 지원금·복지 사업과 공공기관 채용을 한 번에 찾아 준다. 이 글의 숫자는 여기서 셌다."},
+    {"href": "https://jiwon.knowhow-it.com", "name": "나라지원", "desc": "조건(지역·나이·상황)을 넣으면 받을 수 있는 지원금·복지 사업과 공공기관 채용을 한 번에 찾아 준다. 이 글의 숫자는 여기서 셌다."},
     {"href": "https://jeepedia.com/psychology-test/", "name": "jeepedia 심리 테스트", "desc": "번아웃 자가진단, 직장인 성격 유형(빅파이브), 업무 스타일, 수면 성향, 갈등 대처 유형 — 공개 척도로 2~3분."},
     {"href": DICT, "name": "jeepedia 심리학 용어 사전", "desc": "소진·일주기·자율성·대처 같은 심리학 용어를 영문과 함께 풀이한 사전. 글에 나온 개념은 여기서 더 읽는다."},
     {"href": "https://knowhow-it.com/english-grammar-curriculum/", "name": "knowhow-it 무료 영어 문법 커리큘럼", "desc": "처음부터 순서대로 따라가는 영어 문법. 경력채용 어학 요건 준비에."},

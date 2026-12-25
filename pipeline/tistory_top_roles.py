@@ -1,9 +1,9 @@
 """
-tistory_top_roles.py — 티스토리(abcfact)용 "많이 뽑는 직무 순위 TOP10" 글을 쓴다. 출처는 K나라지원(jiwon).
+tistory_top_roles.py — 티스토리(abcfact)용 "많이 뽑는 직무 순위 TOP10" 글을 쓴다. 출처는 나라지원(jiwon).
 
 jiwon 의 blog_posts 글(blog_top_roles.py 가 쓴 jobs-top10-roles-YYYY-MM)의 stats 를 자료로 삼아, 티스토리 블로그의
 순위 글 양식(들머리 → 목차 → 항목마다 제목·사진·요약 목록·설명 → 비교 표 → 정리 → 참고 문헌)으로 **다른 글**을 쓴다.
-jiwon 글을 그대로 옮기지 않는다. 숫자마다 "출처: K나라지원" 링크를 달고 끝에 참고 문헌을 적는다.
+jiwon 글을 그대로 옮기지 않는다. 숫자마다 "출처: 나라지원" 링크를 달고 끝에 참고 문헌을 적는다.
 
 tistory_publish.py --composer top10 이 이 모듈의 compose() 를 부른다. 돌려주는 모양은 blog_posts 행과 같다
 (title/summary/keywords/body 블록). 사진(--images)은 들머리 뒤와 절마다 첫 블록 뒤에 tistory_publish 가 끼운다.

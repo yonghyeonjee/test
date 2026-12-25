@@ -10,7 +10,7 @@ import { myAccount } from "@/app/account/actions";
  * 계정이 있으면 어느 기기에서든 같은 목록이다. 색인하지 않는다(robots HIDDEN).
  */
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "저장한 공고·사업 — K나라지원", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "저장한 공고·사업 — 나라지원", robots: { index: false, follow: false } };
 
 export default async function SavedPage() {
   const me = await myAccount();

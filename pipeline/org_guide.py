@@ -31,7 +31,7 @@ import time
 from urllib.parse import unquote, urlparse
 
 SITE = "https://jiwon.knowhow-it.com"
-BRAND = "K나라지원"
+BRAND = "나라지원"
 # 검색 접지 할당량이 모델마다 다르다. 앞 모델이 429(할당량 소진)면 다음 모델로 넘어간다. 실제로 쓴 모델을 글에 적는다.
 MODELS = [m.strip() for m in (os.environ.get("GEMINI_MODELS") or "gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.1-flash-lite").split(",") if m.strip()]
 MODEL = MODELS[0]

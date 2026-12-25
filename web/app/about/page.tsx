@@ -10,10 +10,10 @@ import { ORG_ID, pageGraph } from "@/lib/schema";
 import { SITE_NAME, t, withOg } from "@/lib/seo";
 
 const DESC =
-  "K나라지원은 흩어져 있는 정부·지자체 지원사업 중에서 내 조건에 해당되는 것만 골라 보여줍니다. 회원가입도 주민등록번호도 필요 없습니다.";
+  "나라지원은 흩어져 있는 정부·지자체 지원사업 중에서 내 조건에 해당되는 것만 골라 보여줍니다. 회원가입도 주민등록번호도 필요 없습니다.";
 
 export const metadata: Metadata = withOg({
-  title: "K나라지원 소개 — 무엇을 하는 곳이고, 무엇을 받지 않는가",
+  title: "나라지원 소개 — 무엇을 하는 곳이고, 무엇을 받지 않는가",
   description: DESC,
   alternates: { canonical: "/about" },
 });
@@ -39,7 +39,7 @@ const USES = [
 
 /** 소개 쪽은 AboutPage 로 적고, 다루는 것은 layout 이 이미 낸 Organization(#org)을 가리킨다. */
 function aboutLd() {
-  const ld = pageGraph({ path: "/about", name: "K나라지원 소개", description: DESC });
+  const ld = pageGraph({ path: "/about", name: "나라지원 소개", description: DESC });
   const page = (ld["@graph"] as Record<string, unknown>[])[0];
   page["@type"] = "AboutPage";
   page.about = { "@id": ORG_ID };
@@ -87,7 +87,7 @@ export default function About() {
         <div className="aspect-[6/5] max-h-64"><HowItWorksArt /></div>
       </section>
 
-      <div className="mt-8"><IntroVideo rel="video/intro.mp4" poster="/poster.jpg" title="K나라지원 1분 안내" /></div>
+      <div className="mt-8"><IntroVideo rel="video/intro.mp4" poster="/poster.jpg" title="나라지원 1분 안내" /></div>
 
       {/* 2026-12-26 "무엇이 좋아지나" 카드는 위 세 단계와 같은 말이라 뺐다. */}
 

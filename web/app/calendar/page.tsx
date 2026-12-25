@@ -16,7 +16,7 @@ const TITLE = "마감 달력 — 지원사업·채용·자격시험 마감일을
 const DESC = "정부지원금·공공기관 채용·자격시험의 마감과 접수 일정을 한 달력에 모았습니다. 사는 지역을 고르거나 내 위치를 허용하면 그 지역 것만 남습니다.";
 
 export const metadata: Metadata = withOg({
-  title: { absolute: `${TITLE} | K나라지원` },
+  title: { absolute: `${TITLE} | 나라지원` },
   description: DESC,
   alternates: { canonical: "/calendar" },
 });

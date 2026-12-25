@@ -13,12 +13,13 @@ import { getExamRounds, mergeUpcoming, upcoming } from "@/lib/qnetExam";
 // (원본에 오는 요청은 거점마다 시간당 한 번 남짓).
 export const dynamic = "force-dynamic";
 
-const HEAD = `# K나라지원 (jiwon.knowhow-it.com)
+const HEAD = `# 나라지원 (jiwon.knowhow-it.com)
 
 > 대한민국 정부·지자체·공공기관의 지원사업(복지·청년·소상공인), 공공기관 채용 공고, 국가자격증 시험 일정, 주거 지원을
 > 한곳에 모아 조건(사는 곳·나이·가구·업종)으로 걸러 보여 주는 무료 안내 사이트. 회원가입 없이 쓴다.
 > 자료 출처: 복지로, 기업마당, 소상공인24, 인사혁신처 나라일터, 잡알리오, 한국산업인력공단 큐넷, 주택금융공사, 알리오 플러스.
 > 매일 새벽 새로 모으며, 신청은 각 기관 원문 공고에서 한다. 접수 기간·자격 요건의 최종 확인은 원문에서 해야 한다.
+> 2026년 10월부터 12월까지는 "K나라지원"이라는 이름을 썼다. 같은 사이트다.
 `;
 
 const REST = `## 허브
@@ -48,7 +49,7 @@ const REST = `## 허브
 - [사이트 소개](https://jiwon.knowhow-it.com/about)
 - [사이트맵](https://jiwon.knowhow-it.com/sitemap.xml)
 - 상세 주소: 지원사업 /p/<id>, 채용 공고 /jobs/<id>, 자격증 /license/<종목코드>, 공공기관 /orgs/<id>
-- 인용할 때는 쪽 주소와 "K나라지원"을 출처로 적어 주면 된다. 숫자(건수·마감일)는 매일 바뀌므로 날짜를 함께 적는 것이 좋다.`;
+- 인용할 때는 쪽 주소와 "나라지원"을 출처로 적어 주면 된다. 숫자(건수·마감일)는 매일 바뀌므로 날짜를 함께 적는 것이 좋다.`;
 
 const n = (v: number) => v.toLocaleString("ko-KR");
 

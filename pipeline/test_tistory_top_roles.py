@@ -28,7 +28,7 @@ p = t.compose(origin)
 text = json.dumps(p, ensure_ascii=False)
 ok(p["slug"] == origin["slug"], "slug 는 원문 그대로(기록용)")
 ok(p["title"] != origin["title"] and "순위 TOP10 |" in p["title"], p["title"])
-ok(p["summary"] != origin["summary"] and "K나라지원" in p["summary"], "요약문이 다르고 출처가 있다")
+ok(p["summary"] != origin["summary"] and "나라지원" in p["summary"], "요약문이 다르고 출처가 있다")
 h2 = [x["text"] for x in p["body"] if x["type"] == "h2"]
 ok(h2[0] == "공공기관 채용 현황은?" and h2[1].startswith("1위 공무직 — 최근 1년 공고 6건") and h2[-1] == "참고 문헌", h2)
 ok(text.count("출처: [") >= 5, f"절마다 출처 줄: {text.count('출처: [')}")

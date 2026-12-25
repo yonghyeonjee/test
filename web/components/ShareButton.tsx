@@ -118,7 +118,7 @@ export default function ShareButton({
   const flash = (m: string) => toast(m);
   const url = () => window.location.href.split("#")[0];
   const line = () => [title, text].filter(Boolean).join(" · ");
-  const memoText = () => memo ?? `${title}\n${text ?? ""}\n${url()}\n\n— K나라지원에서 저장`.replace(/\n\n+/g, "\n\n");
+  const memoText = () => memo ?? `${title}\n${text ?? ""}\n${url()}\n\n— 나라지원에서 저장`.replace(/\n\n+/g, "\n\n");
   const done = (how: string) => { track("share", { how }); setOpen(false); };
 
   const copy = async (s: string, msg: string) => {

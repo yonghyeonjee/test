@@ -97,9 +97,11 @@ export default async function JobsIndexPage({ prefix = [], seg = [] }: { prefix?
 
   return (
     <div className="pb-4">
+      {/* 2026-12-26 채용 화면의 큰 제목은 "공공 채용 공고 찾기"(주인 결정). 사이트 이름(나라지원)에는 채용이 드러나지 않아
+          이 화면이 무엇을 하는 곳인지 제목이 말하게 한다. 검색 결과에 나가는 제목(title)은 "공공기관 채용공고 — …" 그대로다. */}
       <PageBanner tone="blue" compact={narrowed}
         eyebrow="채용"
-        title={narrowed ? jobsIndexTitle(route) : "공공기관 채용, 어디서 뽑는지 한 번에"}
+        title={narrowed ? jobsIndexTitle(route) : "공공 채용 공고 찾기"}
         sub="인사혁신처 나라일터와 공공기관 채용정보시스템(잡알리오)의 중앙부처·지자체·공공기관 채용 공고를 접수 중인 것부터 봅니다."
         art={<IllusJobs />}
       >

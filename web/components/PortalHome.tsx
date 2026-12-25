@@ -166,7 +166,7 @@ export function MapCard({ className = "" }: { className?: string }) {
   );
 }
 
-/** K나라지원 소개 한 상자. 첫 화면 아래의 긴 소개 덩어리를 대신한다. */
+/** 나라지원 소개 한 상자. 첫 화면 아래의 긴 소개 덩어리를 대신한다. */
 export function AboutBox({ total, closing, className = "", brief = false }: {
   total: number; closing: number; className?: string;
   /** 같은 화면의 HowItWorks 가 가입·주민등록번호 이야기를 하면 여기서는 뺀다(2026-12-26). */
@@ -174,7 +174,7 @@ export function AboutBox({ total, closing, className = "", brief = false }: {
 }) {
   const points = brief ? ["모든 공고에 원문 링크"] : ["회원가입 없이", "주민등록번호 안 받음", "모든 공고에 원문 링크"];
   return (
-    <Box title="K나라지원은" more="/about" moreLabel="소개" className={className}>
+    <Box title="나라지원은" more="/about" moreLabel="소개" className={className}>
       <p className="num text-[13.5px] leading-relaxed text-ink2">
         공공데이터 <b className="font-extrabold text-ink">{total.toLocaleString("ko-KR")}</b>건을 볼 수 있습니다.
         {closing > 0 && <> 2주 안에 마감되는 것이 <b className="font-extrabold text-accent">{closing.toLocaleString("ko-KR")}</b>건입니다.</>}

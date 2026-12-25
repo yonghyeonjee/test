@@ -123,7 +123,7 @@ export default function PostPage({ params }: { params: { slug: string } }) {
       <header className="mt-4 sm:mt-6">
         <h1 className="article-title text-[1.75rem] leading-[1.3] sm:text-[2.25rem]">{post.title}</h1>
         <p className="num mt-4 text-[13px] text-faint">
-          <span className="font-semibold text-brand">K나라지원</span> · {post.updated.replaceAll("-", ".")} 기준 · 읽는 데 {mins}분
+          <span className="font-semibold text-brand">나라지원</span> · {post.updated.replaceAll("-", ".")} 기준 · 읽는 데 {mins}분
         </p>
       </header>
       <div className="mt-6 flex h-40 items-center justify-center rounded-card bg-brandSoft/50 p-6 sm:h-48">

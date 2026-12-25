@@ -83,7 +83,7 @@ export default function IncomePage() {
         <h1 className="article-title text-[1.75rem] leading-[1.3] sm:text-[2.25rem]">
           &ldquo;기준 중위소득 180% 이하&rdquo;는 얼마일까
         </h1>
-        <p className="num mt-4 text-[13px] text-faint"><span className="font-semibold text-brand">K나라지원</span> · {year ?? "—"}년 고시 기준 · 읽는 데 3분</p>
+        <p className="num mt-4 text-[13px] text-faint"><span className="font-semibold text-brand">나라지원</span> · {year ?? "—"}년 고시 기준 · 읽는 데 3분</p>
         <div className="mt-6 flex h-40 items-center justify-center rounded-card bg-brandSoft/50 p-6 sm:h-48"><div className="h-full w-56"><PostArt name="money" /></div></div>
         <p className="mt-5 rounded-card border-l-[3px] border-brand bg-brandSoft/40 px-5 py-4 text-[16px] leading-[1.85] text-ink">
           지원금 공고의 소득 요건은 거의 다 이렇게 적혀 있습니다. 퍼센트만 적혀 있으니

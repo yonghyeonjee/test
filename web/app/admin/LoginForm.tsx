@@ -28,7 +28,7 @@ export default function LoginForm() {
       <form action={action} className="card w-full max-w-[22rem] p-7 sm:p-8">
         <div className="flex items-center gap-2">
           <BrandMark className="h-7 w-7" />
-          <span className="display text-[1.1rem] text-ink"><span className="text-brand">K</span>나라지원</span>
+          <span className="display text-[1.1rem] text-ink">나라지원</span>
         </div>
         <h1 className="mt-5 text-[1.375rem] font-extrabold tracking-[-.02em]">관리자 로그인</h1>
         <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted">
