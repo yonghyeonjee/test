@@ -179,6 +179,72 @@ function draw() {
 }
 
 const link = (href, icon, text) => el("a", { href, target: "_blank", rel: "noopener" }, ico(icon), text);
+/** 공유: 휴대폰의 공유 창(카카오톡·문자 등), 없으면 주소를 복사한다. */
+async function share(title, text, url, from) {
+  if (navigator.share) {
+    try { return await navigator.share({ title, text, url }); } catch (e) { if (e.name === "AbortError") return; }
+  }
+  try {
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    toast("주소를 복사했어요. 원하는 곳에 붙여 넣으세요.");
+  } catch {
+    prompt("이 주소를 복사해 주세요", url);
+  }
+  from && from.focus();
+}
+
+function toast(msg) {
+  const t = el("div", { className: "toast", textContent: msg, role: "status" });
+  document.body.append(t);
+  setTimeout(() => t.remove(), 2600);
+}
+
+// 쪽 머리의 공유 단추(build.py page). 모든 쪽에 있다.
+for (const b of document.querySelectorAll("[data-share]")) {
+  b.hidden = false;
+  b.onclick = () => share(document.title, document.querySelector('meta[name="description"]')?.content || document.title, location.href.split("#")[0], b);
+}
+
+const PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const APP = "yakguk.knowhow-it.com"; // 네이버 지도 앱 호출에 적는 우리 이름
+
+/** 앱을 부르고, 앱이 없어 그대로 이 화면이면 웹 지도로 보낸다. */
+function viaApp(scheme, web) {
+  return (ev) => {
+    ev.preventDefault();
+    const t = setTimeout(() => { if (!document.hidden) location.href = web; }, 1500);
+    document.addEventListener("visibilitychange", () => clearTimeout(t), { once: true });
+    location.href = scheme;
+  };
+}
+
+/** 길찾기(route)·지도에서 고를 앱: 카카오맵 · 네이버 지도 · 티맵(휴대폰에서만, 웹 길찾기가 없다). */
+function maps(name, addr, lat, lng, route) {
+  const q = encodeURIComponent(name.replace(/[,/]/g, " "));
+  const where = encodeURIComponent(`${name} ${addr || ""}`.trim());
+  const naverWeb = `https://map.naver.com/p/search/${where}`;
+  const out = [];
+  const opt = (cls, text, href, onclick) => {
+    const a = el("a", { className: cls, href, target: "_blank", rel: "noopener", textContent: text });
+    if (onclick) a.onclick = onclick;
+    out.push(a);
+  };
+  if (lat == null) {
+    opt("m-kakao", "카카오맵", `https://map.kakao.com/link/search/${where}`);
+    opt("m-naver", "네이버 지도", naverWeb);
+    return out;
+  }
+  opt("m-kakao", "카카오맵", route ? `https://map.kakao.com/link/to/${q},${lat},${lng}` : `https://map.kakao.com/link/map/${q},${lat},${lng}`);
+  if (PHONE) {
+    const n = route ? `nmap://route/public?dlat=${lat}&dlng=${lng}&dname=${q}&appname=${APP}` : `nmap://place?lat=${lat}&lng=${lng}&name=${q}&appname=${APP}`;
+    opt("m-naver", "네이버 지도", naverWeb, viaApp(n, naverWeb));
+    const store = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "https://apps.apple.com/kr/app/id431589174" : "https://play.google.com/store/apps/details?id=com.skt.tmap.ku";
+    opt("m-tmap", "티맵", store, viaApp(`tmap://route?goalname=${q}&goalx=${lng}&goaly=${lat}`, store));
+  } else {
+    opt("m-naver", "네이버 지도", naverWeb);
+  }
+  return out;
+}
 
 function week(hours, today) {
   const dl = el("dl", { className: "week" });
@@ -208,15 +274,31 @@ function card(r, dist, today) {
   const q = encodeURIComponent(name.replace(/[,/]/g, " "));
   const act = el("div", { className: "act" });
   if (tel) act.append(el("a", { className: "call", href: `tel:${tel.replace(/\D/g, "")}` }, ico("📞"), tel));
-  if (lat == null) act.append(link(`https://map.kakao.com/link/search/${encodeURIComponent(addr || name)}`, "🗺️", "지도"));
-  else act.append(link(`https://map.kakao.com/link/to/${q},${lat},${lng}`, "🧭", "길찾기"), link(`https://map.kakao.com/link/map/${q},${lat},${lng}`, "🗺️", "지도"));
+  const apps = el("div", { className: "apps", hidden: true });
+  const menu = (icon, text, list) => {
+    const b = el("button", { type: "button" }, ico(icon), text);
+    b.setAttribute("aria-expanded", "false");
+    b.onclick = () => {
+      const open = b.getAttribute("aria-expanded") !== "true" || apps.dataset.for !== text;
+      for (const o of act.querySelectorAll("button[aria-expanded]")) o.setAttribute("aria-expanded", "false");
+      apps.replaceChildren(...(open ? list() : []));
+      apps.dataset.for = open ? text : "";
+      apps.hidden = !open;
+      b.setAttribute("aria-expanded", String(open));
+    };
+    return b;
+  };
+  act.append(menu("🧭", "길찾기", () => maps(name, addr, lat, lng, true)), menu("🗺️", "지도", () => maps(name, addr, lat, lng, false)));
+  const sh = el("button", { type: "button", className: "share-one", title: "공유" }, ico("📤"));
+  sh.setAttribute("aria-label", `${name} 공유`);
+  sh.onclick = () => share(name, [name, text && `${badge} ${text}`, addr, tel && `☎ ${tel}`].filter(Boolean).join("\n"), location.href, sh);
   const li = el("li", { className: `place ${cls}` },
     el("div", { className: "top" },
       ico(FACE[kind === "h" ? sort(name) : kind], "ava"),
       el("div", { className: "who" }, el("h3", { textContent: name }), el("p", { className: "when" }, el("span", { className: "badge", textContent: badge }), text)),
-      far && el("span", { className: "far", textContent: far })),
+      far && el("span", { className: "far", textContent: far }), sh),
     addr && el("p", { className: "addr", textContent: addr }),
-    act);
+    act, apps);
   if (hours.replace(/\|/g, "")) li.append(el("details", {}, el("summary", { textContent: "요일별 영업시간" }), week(hours, today)));
   return li;
 }

@@ -378,7 +378,7 @@ class Site:
 <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="{self.assets}/style.css"><script type="module" src="{self.assets}/app.js"></script>
 <noscript><style>#finder,.quick,#near,#where{{display:none}}</style></noscript>{script}</head>
-<body><header class="bar"><a class="brand" href="/"><img src="/icon.svg" width="26" height="26" alt="">{NAME}</a><a class="sos" href="tel:119">{em("🚨")}응급 119</a></header>
+<body><header class="bar"><a class="brand" href="/"><img src="/icon.svg" width="26" height="26" alt="">{NAME}</a><span class="bar-r"><button class="share" type="button" data-share hidden>{em("📤")}공유</button><a class="sos" href="tel:119">{em("🚨")}응급 119</a></span></header>
 <main>{nav}{body}{ad("bottom") if not noindex else ""}</main>
 <footer><p class="tip">{em("☎️")}<span><b>가기 전에 꼭 전화해 보세요.</b> 실제 영업시간은 자료와 다를 수 있어요. 공휴일과 명절에는 바뀌는 곳이 많아요.</span></p>
 <p>자료: 국립중앙의료원·한국천문연구원(공공데이터포털) · {e(self.updated)} 기준 · <a href="/about/">자료와 쓰는 법</a></p></footer></body></html>
