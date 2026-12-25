@@ -189,6 +189,10 @@ table.num thead th:not(:first-child) { text-align: right; }
 .matches .pay { flex: none; text-align: right; }
 .matches strong { display: block; font-size: 1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .btn.go { background: var(--accent); color: #fff; }
+.gos { display: grid; gap: 10px; }
+.gos .btn { display: block; text-align: center; }
+.btn.go.alt { background: var(--surface); color: var(--text); border: 1px solid var(--grid); }
+#calc { scroll-margin-top: 72px; }
 
 /* 단추로 바꿔 보는 표(최근 실거래). radio 라 자바스크립트가 없어도 바뀐다 */
 .tabs { position: relative; display: flex; flex-wrap: wrap; gap: 6px; }
