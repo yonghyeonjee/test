@@ -10,7 +10,7 @@ on:
     inputs:
       gu:
         description: "시군구 코드(쉼표로 여럿). 비우면 서울 전체"
-        default: "11110"
+        default: ""   # 기본값이 있으면 칸을 비워도 그 값이 들어간다
         type: string
       months:
         description: "이번 달부터 거꾸로 몇 달(처음 2년치는 25)"
