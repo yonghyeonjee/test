@@ -295,6 +295,14 @@ def h2(icon: str, text: str, anchor: str = "") -> str:
     return f"<h2{attr}>{em(icon)}{text}</h2>"
 
 
+AD_SLOTS = ("top", "mid", "bottom")  # 광고 지면. 관리자(/admin/)가 채우기 전에는 숨겨 둔다(빈 상자를 보이지 않는다).
+
+
+def ad(slot: str) -> str:
+    """광고 자리. site/app.js 가 관리자가 켠 광고로 채운다."""
+    return f'<aside class="ad" data-ad="{slot}" aria-label="광고" hidden></aside>'
+
+
 def fold(items: list[str], show: int, cls: str) -> str:
     """처음 show 개만 펼쳐 두고 나머지는 접는다. 두세 개 남은 것은 접지 않는다."""
     head, tail = (items, []) if len(items) <= show + 3 else (items[:show], items[show:])
@@ -334,8 +342,8 @@ ER_NOTE = '<p class="dim">응급실은 24시간 열지만, 가기 전에 전화�
 
 
 class Site:
-    def __init__(self, assets: str, updated: str):
-        self.assets, self.updated = assets, updated
+    def __init__(self, assets: str, updated: str, seo: dict | None = None, db: tuple[str, str] | None = None):
+        self.assets, self.updated, self.seo, self.db = assets, updated, seo or {}, db
 
     def page(self, title: str, desc: str, url: str, body: str, crumbs: list[tuple[str, str]] = (), noindex: bool = False, ld: list[dict] = ()) -> str:
         e, full = escape, SITE + url
@@ -353,6 +361,13 @@ class Site:
         # 이름에 "</script>" 가 들어 있어도 스크립트가 끊기지 않게 "<" 를 바꿔 적는다.
         script = "".join('<script type="application/ld+json">' + json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c") + "</script>" for x in ld)
         robots = '<meta name="robots" content="noindex">' if noindex else f'<link rel="canonical" href="{full}">'
+        # 검색엔진 소유 확인(관리자 화면에서 넣는다)
+        for name, k in (("naver-site-verification", "naver"), ("google-site-verification", "google")):
+            if str(self.seo.get(k) or "").strip():
+                robots += f'<meta name="{name}" content="{e(str(self.seo[k]).strip())}">'
+        # 광고 설정을 읽을 DB 주소와 공개 키(anon — 읽기만 된다)
+        if self.db:
+            robots += f'<meta name="yakguk-db" content="{e(self.db[0])}|{e(self.db[1])}">'
         return f"""<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(desc)}">{robots}
@@ -364,7 +379,7 @@ class Site:
 <link rel="stylesheet" href="{self.assets}/style.css"><script type="module" src="{self.assets}/app.js"></script>
 <noscript><style>#finder,.quick,#near,#where{{display:none}}</style></noscript>{script}</head>
 <body><header class="bar"><a class="brand" href="/"><img src="/icon.svg" width="26" height="26" alt="">{NAME}</a><a class="sos" href="tel:119">{em("🚨")}응급 119</a></header>
-<main>{nav}{body}</main>
+<main>{nav}{body}{ad("bottom") if not noindex else ""}</main>
 <footer><p class="tip">{em("☎️")}<span><b>가기 전에 꼭 전화해 보세요.</b> 실제 영업시간은 자료와 다를 수 있어요. 공휴일과 명절에는 바뀌는 곳이 많아요.</span></p>
 <p>자료: 국립중앙의료원·한국천문연구원(공공데이터포털) · {e(self.updated)} 기준 · <a href="/about/">자료와 쓰는 법</a></p></footer></body></html>
 """
@@ -417,7 +432,7 @@ class Site:
         name, ph, er, e = node.label, n_of(node), sorted(node.of("emergency"), key=lambda p: (p["addr"] or "", p["name"])), escape
         body = self.head(f"{e(name)} 약국·병원 찾기", f"{e(name)}에서 지금 문 연 약국·병원·응급실을 찾아보세요. 시·군·구를 고르면 일요일·공휴일·밤늦게 여는 약국이 나와요.",
                          self.stats([("💊", "약국", ph, "", ""), ("🏥", "병원·의원", n_of(node, "hospital"), "", ""), ("🚑", "응급실", len(er), "#er", "s-er")]))
-        body += self.finder() + h2("🗺️", f"{e(name)} 시·군·구") + links(sorted((k.name, k.url, n_of(k)) for k in node.kids.values()))
+        body += self.finder() + ad("top") + h2("🗺️", f"{e(name)} 시·군·구") + links(sorted((k.name, k.url, n_of(k)) for k in node.kids.values()))
         if er:
             body += h2("🚑", f"{e(name)} 응급실 {len(er)}곳", "er") + ER_NOTE + rows(er, lambda p: [])
         title = f"{name} 약국·병원 찾기 · 일요일·공휴일·심야 문 여는 곳 | {NAME}"
@@ -443,7 +458,7 @@ class Site:
                             *([("🌙", "심야", len(late), "#late", "s-late")] if late else []),
                             *([("🏥", "병원·의원", len(ho), "", "")] if ho else []), *([("🚑", "응급실", len(er), "#er", "s-er")] if er else [])])
         body = self.head(f"{e(label)} 약국·병원", f"{e(label)}에서 지금 문 연 약국·병원·응급실을 찾아보세요.", stats)
-        body += self.finder("/".join(city.path), node.path[-1] if node.level == "gu" else "", sorted(dongs, key=lambda x: x[1]))
+        body += self.finder("/".join(city.path), node.path[-1] if node.level == "gu" else "", sorted(dongs, key=lambda x: x[1])) + ad("top")
         if er:
             where = e(city.label) if node.level == "gu" else e(label)
             body += h2("🚑", f"{where} 응급실 {len(er)}곳", "er") + ER_NOTE + rows(er, lambda p: [])
@@ -455,6 +470,8 @@ class Site:
                 continue
             body += h2(icon, f"{e(label)} {name} {len(got):,}곳", key)
             body += rows(got, chips, CAP, more) if got else '<p class="dim">자료에 알린 곳이 없어요. 가까운 다른 지역을 보거나 119에 물어보세요.</p>'
+            if key == "sun":
+                body += ad("mid")
         # 주말·공휴일에 진료하는 병의원. 없으면 제목도 적지 않는다(약국과 달리 없는 지역이 많다).
         for name, d, day in (("일요일에 진료하는 병원·의원", "7", "일"), ("공휴일에 진료하는 병원·의원", "8", "공휴일")):
             got = [p for p in ho if d in p["hours"]]
@@ -486,8 +503,8 @@ class Site:
         stats = self.stats([("💊", "약국", len(ph), "#ph", ""), ("☀️", "일요일", sun, "", "s-sun"), ("🗓️", "공휴일", hol, "", "s-hol"),
                             *([("🏥", "병원·의원", len(ho), "#ho", "")] if ho else [])])
         body = self.head(f"{e(label)} 약국·병원", f"{e(label)} 약국 {len(ph):,}곳의 요일별 영업시간과 지금 문 연 곳이에요.", stats)
-        body += self.finder("/".join(city.path), gu, opts, f"{gu}|{dong}" if gu else dong)
-        body += h2("💊", f"{e(label)} 약국 {len(ph):,}곳 영업시간", "ph") + rows(ph, lambda p: week_parts(p["hours"]))
+        body += self.finder("/".join(city.path), gu, opts, f"{gu}|{dong}" if gu else dong) + ad("top")
+        body += h2("💊", f"{e(label)} 약국 {len(ph):,}곳 영업시간", "ph") + rows(ph, lambda p: week_parts(p["hours"])) + ad("mid")
         if ho:
             body += h2("🏥", f"{e(label)} 병원·의원 {len(ho):,}곳", "ho") + rows(ho, lambda p: week_parts(p["hours"]), CAP_HOSPITAL, "위 목록에서 ‘병원·의원’을 누르면 모두 볼 수 있어요.")
         others = [d for d in sibs if d is not node]
@@ -510,9 +527,9 @@ class Site:
 <p class="hero-sub">일요일·공휴일·밤늦게도, 지금 여는 곳만 골라 보여 드려요.</p>
 <button id="near" type="button">{em("📍")}내 주변에서 찾기</button><p id="where" role="status"></p></section>
 <h2 class="sr">바로 찾기</h2><ul class="quick">{tiles}</ul>
-{self.finder(near=False)}
+{self.finder(near=False)}{ad("top")}
 <ul class="counts"><li><b>{n['pharmacy']:,}</b><span>전국 약국</span></li><li><b>{n['hospital']:,}</b><span>병원·의원</span></li><li><b>{n['emergency']:,}</b><span>응급실</span></li></ul>
-{h2("🗺️", "지역으로 찾기", "regions")}{links([(t.label, t.url, n_of(t)) for t in tops], "areas sido")}
+{h2("🗺️", "지역으로 찾기", "regions")}{links([(t.label, t.url, n_of(t)) for t in tops], "areas sido")}{ad("mid")}
 {h2("💬", "자주 묻는 것")}<div class="faq">{faq}</div>"""
         ld = [{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}]
@@ -536,6 +553,12 @@ class Site:
 </div><p><a class="btn" href="/">지금 문 연 곳 찾으러 가기</a></p>"""
         return self.page(f"자료와 쓰는 법 | {NAME}", f"{NAME}이 쓰는 자료(국립중앙의료원·한국천문연구원)와 ‘지금 문 연 곳’을 정하는 방법, 알아 둘 점.", "/about/", body, [("자료와 쓰는 법", "/about/")])
 
+    def admin(self) -> str:
+        """관리자 화면. 글과 단추는 site/admin.js 가 그린다. 검색엔진에는 나오지 않는다."""
+        body = f'''<h1>{em("🔧")}관리자</h1><div id="admin"><p class="dim">불러오는 중…</p></div>
+<noscript><p>자바스크립트를 켜 주세요.</p></noscript><script type="module" src="{self.assets}/admin.js"></script>'''
+        return self.page(f"관리자 | {NAME}", "관리자 화면", "/admin/", body, noindex=True)
+
     def lost(self) -> str:
         body = f"""<div class="lost"><img src="{self.assets}/empty.svg" width="160" height="120" alt=""><h1>쪽을 찾지 못했어요</h1>
 <p class="dim">주소가 바뀌었거나 없는 쪽이에요.</p><p><a class="btn" href="/">첫 화면에서 다시 찾기</a></p></div>"""
@@ -544,7 +567,9 @@ class Site:
 
 # ── 만들기 ────────────────────────────────────────────────────────────────
 
-def build(places: list[dict], holidays: list[dict], out: Path) -> dict:
+def build(places: list[dict], holidays: list[dict], out: Path, settings: dict | None = None, db: tuple[str, str] | None = None) -> dict:
+    """settings: yakguk_settings 의 key → value(seo, ads_txt 를 쓴다). db: 관리자 화면·광고가 읽을 (주소, 공개 키)."""
+    settings = settings or {}
     if out.exists():
         if not (out / ".yakguk").exists() and any(out.iterdir()):
             raise SystemExit(f"{out} 은 이 스크립트가 만든 폴더가 아니라 지우지 않았다")
@@ -559,7 +584,7 @@ def build(places: list[dict], holidays: list[dict], out: Path) -> dict:
 
     js = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
     src = HERE / "site"
-    code = ("app.js", "open.js", "style.css", "hero.svg", "empty.svg")
+    code = ("app.js", "open.js", "admin.js", "style.css", "hero.svg", "empty.svg")
     assets = "/a/" + hashlib.sha256(b"".join((src / f).read_bytes() for f in code)).hexdigest()[:12]
     for f in code:
         (out / assets[1:]).mkdir(parents=True, exist_ok=True)
@@ -567,7 +592,8 @@ def build(places: list[dict], holidays: list[dict], out: Path) -> dict:
     for f in (src / "static").iterdir():
         shutil.copyfile(f, out / f.name)
     at = dt.datetime.fromisoformat(max(p["fetched_at"] for p in places)).astimezone(KST)
-    site = Site(assets, f"{at.year}년 {at.month}월 {at.day}일")
+    seo = settings.get("seo") if isinstance(settings.get("seo"), dict) else {}
+    site = Site(assets, f"{at.year}년 {at.month}월 {at.day}일", seo, db)
 
     tops, lost = tree(places)
     urls = ["/", "/about/"]
@@ -598,9 +624,12 @@ def build(places: list[dict], holidays: list[dict], out: Path) -> dict:
     put("index.html", site.home(tops))
     put("about/index.html", site.about())
     put("404.html", site.lost())
+    put("admin/index.html", site.admin())
+    if isinstance(settings.get("ads_txt"), str) and settings["ads_txt"].strip():
+        put("ads.txt", settings["ads_txt"].strip() + "\n")
     put("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
         f"<url><loc>{SITE}{u}</loc><lastmod>{at.date()}</lastmod></url>\n" for u in urls) + "</urlset>\n")
-    put("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
+    put("robots.txt", f"User-agent: *\nAllow: /\nDisallow: /admin/\n\nSitemap: {SITE}/sitemap.xml\n")
     files = [f for f in out.rglob("*") if f.is_file()]
     levels = Counter(n.level for top in tops for n in top.walk())
     return {"pages": len(urls), **levels, "files": len(files), "mb": round(sum(f.stat().st_size for f in files) / 1e6, 1), "no_area": lost}
@@ -615,11 +644,17 @@ def main() -> None:
     places = read_all(url, key, "yakguk_places", "id", "id,kind,name,addr,tel,sido,sigungu,dong,lat,lng,hours,fetched_at")
     holidays = read_all(url, key, "kr_holidays", "day", "day,name")
     n = {k: sum(p["kind"] == k for p in places) for k in CODE}
-    print(f"읽음: {n}, 공휴일 {len(holidays)}일")
+    # 관리자 설정. 표가 아직 없거나 못 읽어도 사이트는 만든다(광고·확인 토큰만 빠진다).
+    try:
+        settings = {r["key"]: r["value"] for r in read_all(url, key, "yakguk_settings", "key", "key,value")}
+    except Exception as ex:  # noqa: BLE001
+        print(f"관리자 설정을 읽지 못했다(빼고 만든다): {ex}")
+        settings = {}
+    print(f"읽음: {n}, 공휴일 {len(holidays)}일, 설정 {sorted(settings)}")
     # 자료가 비었거나 덜 들어왔을 때 그것으로 사이트를 덮어쓰지 않는다.
     if not a.allow_partial and (n["pharmacy"] < 20000 or n["hospital"] < 60000 or n["emergency"] < 300 or not holidays):
         sys.exit("자료가 모자라 만들지 않았다")
-    print("만듦:", build(places, holidays, Path(a.out)))
+    print("만듦:", build(places, holidays, Path(a.out), settings, (url, key)))
 
 
 if __name__ == "__main__":

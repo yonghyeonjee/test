@@ -108,6 +108,27 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r yakguk/requirements.txt
+      # 관리자(/admin/) 첫 계정. jiwon 과 같은 아이디·비밀번호(GitHub 비밀값)로 한 번만 넣는다 —
+      # 이미 있으면 DB 함수가 아무것도 하지 않는다(그 뒤 비밀번호는 관리자 화면에서 바꾼다).
+      - name: 관리자 첫 계정
+        env:
+          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          ADMIN_USER:           ${{ secrets.ADMIN_USER }}
+          ADMIN_PASSWORD:       ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          python - <<'EOF'
+          import json, os, requests
+          if not (os.environ.get("ADMIN_USER") and os.environ.get("ADMIN_PASSWORD")):
+              print("::warning::ADMIN_USER/ADMIN_PASSWORD 가 없어 관리자 계정을 넣지 않았다"); raise SystemExit
+          k = os.environ["SUPABASE_SERVICE_KEY"]
+          r = requests.post(os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/rpc/yakguk_admin_seed",
+                            headers={"apikey": k, "Authorization": f"Bearer {k}", "Content-Type": "application/json"},
+                            data=json.dumps({"u": os.environ["ADMIN_USER"], "p": os.environ["ADMIN_PASSWORD"]}), timeout=30)
+          if not r.ok:
+              print(f"::warning::관리자 계정을 넣지 못했다({r.status_code})"); raise SystemExit
+          print("관리자 계정: " + ("새로 넣음" if r.json() else "이미 있음(그대로 둠)"))
+          EOF
       - name: 만들기
         env:
           SUPABASE_URL:      ${{ secrets.SUPABASE_URL }}

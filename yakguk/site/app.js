@@ -284,4 +284,47 @@ async function start() {
   load();
 }
 
+/** 광고 자리(build.py ad)를 관리자가 켠 광고로 채운다. 켠 것이 없으면 자리는 숨긴 채 둔다. 설정은 5분 동안 기억한다. */
+async function ads() {
+  const spots = document.querySelectorAll("[data-ad]");
+  const meta = document.querySelector('meta[name="yakguk-db"]');
+  if (!spots.length || !meta) return;
+  let cfg = null;
+  try {
+    const kept = JSON.parse(sessionStorage.getItem("yk-ads") || "null");
+    if (kept && Date.now() - kept.at < 5 * 60000) cfg = kept.cfg;
+  } catch { /* 저장소를 못 쓰는 브라우저 */ }
+  if (!cfg) {
+    const [url, key] = meta.content.split("|");
+    try {
+      const r = await fetch(`${url}/rest/v1/yakguk_settings?select=key,value&key=in.(ads_on,ads)`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+      if (!r.ok) return;
+      cfg = Object.fromEntries((await r.json()).map((x) => [x.key, x.value]));
+      try { sessionStorage.setItem("yk-ads", JSON.stringify({ at: Date.now(), cfg })); } catch { /* 그대로 쓴다 */ }
+    } catch {
+      return;
+    }
+  }
+  if (cfg.ads_on === false || (cfg.ads_on && cfg.ads_on.on === false)) return;
+  for (const spot of spots) {
+    const s = (cfg.ads || {})[spot.dataset.ad];
+    if (!s || !s.on) continue;
+    if (s.kind === "image" && s.img) {
+      const img = el("img", { src: s.img, alt: s.alt || "광고", loading: "lazy" });
+      spot.replaceChildren(s.href ? el("a", { href: s.href, target: "_blank", rel: "noopener sponsored" }, img) : img);
+    } else if (s.html) {
+      spot.innerHTML = s.html;
+      // innerHTML 로 넣은 <script> 는 돌지 않는다(애드센스 코드). 새로 만들어 끼운다.
+      for (const old of spot.querySelectorAll("script")) {
+        const s2 = document.createElement("script");
+        for (const a of old.attributes) s2.setAttribute(a.name, a.value);
+        s2.textContent = old.textContent;
+        old.replaceWith(s2);
+      }
+    } else continue;
+    spot.hidden = false;
+  }
+}
+
 if (box) start();
+ads();
