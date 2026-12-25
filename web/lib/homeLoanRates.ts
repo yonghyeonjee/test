@@ -4,7 +4,7 @@ import { db, dbConfigured } from "./db";
 /**
  * 보금자리론·디딤돌대출 금리표.
  *
- * pipeline/home_loan_rates.py 가 주택금융공사 누리집에서 읽어 site_settings 의
+ * pipeline/home_loan_rates.py 가 주택금융공사(보금자리론)와 주택도시기금(디딤돌)에서 읽어 site_settings 의
  * home_loan_rates 에 넣어 둔 것을 그대로 쓴다. 화면에서 직접 긁지 않는다 —
  * 누리집이 느리거나 막혀도 쪽은 지난달 표를 들고 열려야 한다.
  */

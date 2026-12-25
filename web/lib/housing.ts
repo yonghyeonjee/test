@@ -148,7 +148,7 @@ const GOV: Record<`${KindKey}-${WhoKey}`, Gov[]> = {
       who: "소득 기준이 디딤돌보다 넓다(부부합산 7,000만원, 신혼·다자녀 등 우대 시 더 높음).",
       what: "주택 가격 6억원 이하, 최대 3.6억원(우대 시 4억원 대). 고정금리라 이자 변동이 없다.",
       cond: ["디딤돌이 안 되는 소득 구간의 다음 선택지", "은행 창구 또는 공사 누리집 신청"],
-      href: "https://www.hf.go.kr/ko/sub01/sub01_01_01.do",
+      href: "https://corp.hf.go.kr/ko/interest-rate-guidance.do",
     },
   ],
 };
