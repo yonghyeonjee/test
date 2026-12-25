@@ -35,6 +35,7 @@ RENT = {"aptSeq": "11680-44", "aptNm": "은마", "umdNm": "대치동", "jibun": 
 # 값 읽기
 ok(j.won("325,000") == 3_250_000_000 and j.won("0") == 0 and j.won("") is None and j.won(None) is None, "만원 → 원")
 ok(j.area("76.785") == "76.79" and j.area("84.9743") == "84.97" and j.area("") is None, "면적 반올림")
+ok(j.area("849743") is None and j.area("999.99") == "999.99", "말이 안 되는 면적은 버림")
 ok(j.whole("-1") == -1 and j.whole("") is None, "지하층·빈 층")
 ok(j.months_back(3, dt.date(2027, 1, 5)) == ["202701", "202612", "202611"], "해를 넘는 달")
 ok(len(j.SEOUL) == 25, "서울 25개 구")

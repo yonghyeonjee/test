@@ -26,6 +26,7 @@ import re
 import sys
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from xml.etree import ElementTree as ET
 
@@ -40,6 +41,8 @@ ROWS = 1000
 SLEEP = 0.12
 CHUNK = 500
 TIMEOUT = (7, 60)   # 연결, 응답. GitHub 러너에 따라 포털에 연결이 아예 안 되는 때가 있어 연결은 짧게 기다린다
+WORKERS = 4         # 한꺼번에 받는 달 수. 포털에 부담을 주지 않게 적게 둔다
+MAX_AREA = 1000     # ㎡. 이 이상은 원자료의 오기로 보고 버린다(2026-12-25 용산구 전월세에 10만㎡ 넘는 줄이 있었다)
 GIVE_UP = 3         # 이만큼 잇달아 못 받으면 멈춘다. 다시 돌리면 다른 러너가 잡힌다
 
 SEOUL = {
@@ -78,7 +81,7 @@ def area(s: str | None) -> str | None:
         v = Decimal((s or "").strip()).quantize(Decimal("0.01"), ROUND_HALF_UP)
     except InvalidOperation:
         return None
-    return str(v) if v > 0 else None
+    return str(v) if 0 < v < MAX_AREA else None
 
 
 def day(r: dict) -> str | None:
@@ -288,31 +291,38 @@ def main() -> None:
         sb = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
 
     yms = months_back(a.months, dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date())
-    session, failed = requests.Session(), []
+    session, failed, pool = requests.Session(), [], ThreadPoolExecutor(WORKERS)
     n_sale = n_rent = streak = 0
     for gu in gus:
         got: dict[str, list[dict]] = {"sale": [], "rent": []}
+        jobs = {(kind, ym): pool.submit(fetch, session, key, kind, gu, ym) for kind in got for ym in yms}
         for kind in got:
             for ym in yms:
                 try:
-                    rows = fetch(session, key, kind, gu, ym)
+                    rows = jobs[kind, ym].result()
                     conv = to_sale if kind == "sale" else to_rent
                     if rows and not any(conv(r) for r in rows):
                         raise Broken(f"{len(rows)}건이 왔지만 한 줄도 읽지 못했다(칸 이름이 바뀌었나)")
                     got[kind] += rows
                     streak = 0
                 except Denied as e:
+                    pool.shutdown(wait=False, cancel_futures=True)
                     sys.exit(f"멈춤: {kind} {e}")
                 except Broken as e:
                     failed.append(f"{SEOUL[gu]} {ym} {kind}")
                     print(f"  {failed[-1]} 실패: {e}", flush=True)
                     streak += 1
                     if streak >= GIVE_UP:
+                        pool.shutdown(wait=False, cancel_futures=True)
                         sys.exit(f"멈춤: {streak}번 잇달아 받지 못했다. {SEOUL[gu]}부터 다시 돌릴 것(앞의 구는 저장됐다)")
         n_sale += len(got["sale"])
         n_rent += len(got["rent"])
         print(f"{SEOUL[gu]} {yms[-1]}~{yms[0]}: 매매 {len(got['sale'])}, 전월세 {len(got['rent'])}, "
               f"단지 번호 없음 {sum(1 for r in got['sale'] + got['rent'] if not seq_of(r))}", flush=True)
+        odd = [r for kind, conv in (("sale", to_sale), ("rent", to_rent)) for r in got[kind] if not conv(r)]
+        if odd:
+            print(f"  버린 줄 {len(odd)}, 예: " + ", ".join(
+                f"{k}={odd[0].get(k)}" for k in ("aptNm", "excluUseAr", "dealAmount", "deposit", "monthlyRent")), flush=True)
         if a.dry:
             show(got["sale"], got["rent"], gu)
         else:
