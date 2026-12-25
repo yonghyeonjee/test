@@ -39,6 +39,8 @@ URLS = {
 ROWS = 1000
 SLEEP = 0.12
 CHUNK = 500
+TIMEOUT = (7, 60)   # 연결, 응답. GitHub 러너에 따라 포털에 연결이 아예 안 되는 때가 있어 연결은 짧게 기다린다
+GIVE_UP = 3         # 이만큼 잇달아 못 받으면 멈춘다. 다시 돌리면 다른 러너가 잡힌다
 
 SEOUL = {
     "11110": "종로구", "11140": "중구", "11170": "용산구", "11200": "성동구", "11215": "광진구",
@@ -179,7 +181,7 @@ def call(session, key: str, kind: str, gu: str, ym: str, page: int) -> tuple[lis
             time.sleep(3 * attempt)
         try:
             r = session.get(URLS[kind], params={"serviceKey": key, "LAWD_CD": gu, "DEAL_YMD": ym,
-                                                "pageNo": page, "numOfRows": ROWS}, timeout=30)
+                                                "pageNo": page, "numOfRows": ROWS}, timeout=TIMEOUT)
         except requests.RequestException as e:
             last = type(e).__name__  # 메시지에는 키가 든 주소가 섞여 나오므로 이름만 적는다
             continue
@@ -287,7 +289,7 @@ def main() -> None:
 
     yms = months_back(a.months, dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date())
     session, failed = requests.Session(), []
-    n_sale = n_rent = 0
+    n_sale = n_rent = streak = 0
     for gu in gus:
         got: dict[str, list[dict]] = {"sale": [], "rent": []}
         for kind in got:
@@ -298,11 +300,15 @@ def main() -> None:
                     if rows and not any(conv(r) for r in rows):
                         raise Broken(f"{len(rows)}건이 왔지만 한 줄도 읽지 못했다(칸 이름이 바뀌었나)")
                     got[kind] += rows
+                    streak = 0
                 except Denied as e:
                     sys.exit(f"멈춤: {kind} {e}")
                 except Broken as e:
                     failed.append(f"{SEOUL[gu]} {ym} {kind}")
                     print(f"  {failed[-1]} 실패: {e}", flush=True)
+                    streak += 1
+                    if streak >= GIVE_UP:
+                        sys.exit(f"멈춤: {streak}번 잇달아 받지 못했다. {SEOUL[gu]}부터 다시 돌릴 것(앞의 구는 저장됐다)")
         n_sale += len(got["sale"])
         n_rent += len(got["rent"])
         print(f"{SEOUL[gu]} {yms[-1]}~{yms[0]}: 매매 {len(got['sale'])}, 전월세 {len(got['rent'])}, "
