@@ -1,9 +1,9 @@
 // 매매·전세·월세 주거비용 계산.
-//   node --experimental-strip-types scripts/housingCost.test.mjs
+//   node --experimental-strip-types jip/housingCost.test.mjs
 import {
   breakEvenGrowthRate, buyCost, compareTenures, conversionRate, jeonseCost, jeonseRatio, jeonseShare,
   thresholdMortgageRate, wolseCost,
-} from "../lib/housingCost.ts";
+} from "./housingCost.ts";
 
 let bad = 0;
 const check = (name, ok, extra = "") => { if (!ok) { bad++; console.log("FAIL", name, extra); } else console.log("ok  ", name); };

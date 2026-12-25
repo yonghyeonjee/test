@@ -13,9 +13,9 @@ jip_deals.py — 서울 아파트 매매·전월세 실거래가를 받아 jip_c
 알고 두는 한계: 같은 날·같은 층·같은 면적·같은 값의 거래 둘은 한 줄이 된다(API 가 동·호를 주지 않는다).
 신고 내용이 고쳐져 옛 줄이 API 에서 사라져도 우리 표에는 남는다.
 
-  python pipeline/jip_deals.py --gu 11110 --months 1 --dry   # DB 없이 모양만
-  python pipeline/jip_deals.py --months 3                    # 서울 전체, 이번 달까지 석 달
-  python pipeline/jip_deals.py --months 25                   # 처음 한 번, 2년치
+  python jip/jip_deals.py --gu 11110 --months 1 --dry   # DB 없이 모양만
+  python jip/jip_deals.py --months 3                    # 서울 전체, 이번 달까지 석 달
+  python jip/jip_deals.py --months 25                   # 처음 한 번, 2년치
 """
 from __future__ import annotations
 
@@ -269,7 +269,7 @@ def main() -> None:
     ap.add_argument("--gu", default="", help="시군구 코드(쉼표로 여럿). 비우면 서울 25개 구")
     ap.add_argument("--months", type=int, default=3, help="이번 달부터 거꾸로 몇 달")
     ap.add_argument("--dry", action="store_true", help="DB 를 건드리지 않고 받은 모양만 본다")
-    # probe.yml 은 인자를 한 덩어리로 넘긴다("--gu 11110 --months 1 --dry"). 그럴 때는 나눠 읽는다.
+    # probe.yml(script=../jip/jip_deals.py)은 인자를 한 덩어리로 넘긴다("--gu 11110 --months 1 --dry"). 그럴 때는 나눠 읽는다.
     argv = sys.argv[1].split() if len(sys.argv) == 2 and " " in sys.argv[1] else sys.argv[1:]
     a = ap.parse_args(argv)
     gus = [g.strip() for g in a.gu.split(",") if g.strip()] or list(SEOUL)
