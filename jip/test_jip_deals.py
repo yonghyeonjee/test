@@ -39,8 +39,9 @@ ok(j.area("849743") is None and j.area("999.99") == "999.99", "말이 안 되는
 ok(j.whole("-1") == -1 and j.whole("") is None, "지하층·빈 층")
 ok(j.months_back(3, dt.date(2027, 1, 5)) == ["202701", "202612", "202611"], "해를 넘는 달")
 ok(len(j.SEOUL) == 25, "서울 25개 구")
-ok(j.REGIONS["41135"] == ("경기", "성남시 분당구") and j.REGIONS["28110"] == ("인천", "중구") and j.label("11140") == "서울 중구", "지역 이름")
-ok(j.pick_codes("") == list(j.REGIONS) and j.pick_codes("인천, 11680")[-1] == "11680" and len(j.pick_codes("인천,28110")) == len(j.INCHEON), "지역 고르기")
+ok(j.REGIONS["41135"] == ("경기", "성남시 분당구") and j.REGIONS["28155"] == ("인천", "영종구") and "28110" not in j.REGIONS and j.label("11140") == "서울 중구", "지역 이름")
+ok(j.pick_codes("") == list(j.REGIONS) and j.pick_codes("인천, 11680")[-1] == "11680" and len(j.pick_codes("인천,28155")) == len(j.INCHEON), "지역 고르기")
+ok(j.gu_of("28110-12", "28155") == "28155" and j.gu_of("11140-3", "11200") == "11140" and j.gu_of("28155-1", "28155") == "28155", "없어진 코드의 단지는 부른 코드로")
 ok(raises(ValueError, lambda: j.pick_codes("99999")) and j.pick_codes("99999", True) == ["99999"], "모르는 코드")
 s = j.to_sale(SALE)
 ok(s == {"area_m2": "76.79", "floor": 5, "deal_date": "2026-09-03", "price": 3_250_000_000,
