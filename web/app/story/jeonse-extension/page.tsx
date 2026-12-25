@@ -209,7 +209,7 @@ export default function JeonseExtensionPage() {
           <p className="text-[13.5px] leading-relaxed text-ink2">
             <b>먼저 확인할 것.</b> 대출의 보증기관이{" "}
             <a href="https://www.khug.or.kr/hug/web/ig/dl/igdl000001.jsp" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 decoration-brand/40 hover:text-brand">HUG(전세금안심대출보증)</a>인지{" "}
-            <a href="https://www.hf.go.kr/ko/sub02/sub02_01_08.do" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 decoration-brand/40 hover:text-brand">HF(주택금융공사)</a>인지에
+            <a href="https://bank.hf.go.kr/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 decoration-brand/40 hover:text-brand">HF(주택금융공사)</a>인지에
             따라 연장·변경 서류가 다릅니다. 대출 만기가 임대차 만기와 같은 날인지도 봅니다. HUG
             보증 대출은 보통 임대차 만료일 + 1개월이 대출 만기입니다.
           </p>
@@ -554,7 +554,7 @@ export default function JeonseExtensionPage() {
             ["주택도시기금 청년전용 버팀목전세자금", "https://nhuf.molit.go.kr/FP/FP05/FP0502/FP05020701.jsp"],
             ["HUG 전세금안심대출보증 안내", "https://www.khug.or.kr/hug/web/ig/dl/igdl000001.jsp"],
             ["HUG 조건변경(기한연장·목적물 변경) 안내", "https://www.khug.or.kr/khmb/m/hg/gg/prop/propsub5.jsp"],
-            ["HF 한국주택금융공사 조건변경 안내", "https://www.hf.go.kr/ko/sub02/sub02_01_08.do"],
+            ["HF 한국주택금융공사 금융서비스(전세보증·조건변경 문의 1688-8114)", "https://bank.hf.go.kr/"],
             ["마이홈포털 청년전용 버팀목 전세자금대출", "https://www.myhome.go.kr/hws/portal/cont/selectYouthPolicyYouthOnlyCrutchLoanView.do"],
           ].map(([label, href]) => (
             <li key={href}>
