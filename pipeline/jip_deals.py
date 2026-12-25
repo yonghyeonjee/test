@@ -5,8 +5,7 @@ jip_deals.py — 서울 아파트 매매·전월세 실거래가를 받아 jip_c
   매매 상세  https://www.data.go.kr/data/15126468/openapi.do
   전월세     https://www.data.go.kr/data/15126474/openapi.do
 
-  - 전월세 응답에는 단지 번호(aptSeq)가 없다. 구·동·지번과 이름으로 매매 쪽 단지에 맞춘다(match).
-    맞는 단지가 없으면 'r:구:동:지번:이름' 을 번호 삼아 새로 두고, 나중에 매매가 나오면 진짜 번호로 바꾼다.
+  - 단지는 매매·전월세 응답에 함께 오는 단지 번호(aptSeq)로 묶는다. 번호가 없는 줄은 넣지 않고 몇 건인지 적는다.
   - 금액은 만원으로 와서 원으로 바꿔 넣는다. 면적은 표와 같게 소수 둘째 자리로 맞춘다.
   - 다시 돌려도 같은 거래는 한 줄이다. 뒤늦은 계약 해제는 다시 받을 때 cancelled 로 바뀐다.
   - 한 달치를 끝까지 못 받으면 그 달은 넣지 않고, 다른 달을 마저 돈 뒤 실패로 끝낸다.
@@ -87,12 +86,6 @@ def day(r: dict) -> str | None:
         return None
 
 
-def norm(name: str | None) -> str:
-    """단지 이름 견주기용. 괄호·띄어쓰기·끝의 '아파트' 를 뗀다."""
-    t = re.sub(r"[\s()\[\]·.,\-]", "", name or "").lower()
-    return re.sub(r"아파트$", "", t) or t
-
-
 def months_back(n: int, today: dt.date) -> list[str]:
     """이번 달부터 거꾸로 n 달. ['202612', '202611', …]"""
     k = today.year * 12 + today.month - 1
@@ -134,75 +127,24 @@ def dedupe(rows: list[dict], key: tuple, flag: str) -> list[dict]:
     return list(out.values())
 
 
-# ── 단지 맞추기 ────────────────────────────────────────────────────────────
+# ── 단지 ──────────────────────────────────────────────────────────────────
 
-def rent_seq(p: dict) -> str:
-    return f"r:{p['sigungu_code']}:{p['dong'] or ''}:{p['jibun'] or ''}:{norm(p['name'])}"
-
-
-def match(p: dict, known: list[dict]) -> dict | None:
-    """known(같은 구의 단지들)에서 p 와 같은 단지. 확실하지 않으면 None."""
-    if p["jibun"]:
-        near = [c for c in known if c["dong"] == p["dong"] and c["jibun"] == p["jibun"]]
-        same = [c for c in near if norm(c["name"]) == norm(p["name"])]
-        if len(same) == 1:
-            return same[0]
-        if same:
-            # 지번·이름이 같은데 번호가 둘 이상이면 지은 해로 가른다.
-            by_year = [c for c in same if c["build_year"] == p["build_year"]]
-            return by_year[0] if len(by_year) == 1 else None
-        # 지번이 같고 이름만 조금 다르다('은마' / '은마 1차'). 후보가 하나이고 지은 해가 같을 때만 믿는다.
-        if len(near) == 1 and p["build_year"] and near[0]["build_year"] == p["build_year"]:
-            return near[0]
-        return None
-    same = [c for c in known if c["dong"] == p["dong"] and norm(c["name"]) == norm(p["name"])]
-    return same[0] if len(same) == 1 else None
+def seq_of(r: dict) -> str | None:
+    """단지 번호. 이름이 없으면 단지로 만들 수 없으므로 함께 본다."""
+    return (r.get("aptSeq") or "").strip() or None if (r.get("aptNm") or "").strip() else None
 
 
-def plan_complexes(sales: list[dict], rents: list[dict], known: list[dict], gu: str):
-    """받은 줄을 단지에 맞춘다. (바꿀 번호 {id: 진짜 번호}, 넣거나 고칠 단지, 매매 줄의 번호, 전월세 줄의 번호)"""
-    book = {c["apt_seq"]: dict(c) for c in known}
-    promote: dict[int, str] = {}
-    write: dict[str, dict] = {}
-    sale_seq, rents_seq = [], []
-
-    def put(seq: str, p: dict):
-        old = book.get(seq, {})
-        # 빈 값으로 있던 값을 지우지 않는다.
-        new = {"apt_seq": seq, **{k: (v if v is not None else old.get(k)) for k, v in p.items()}}
-        if any(old.get(k) != v for k, v in new.items()):
-            book[seq] = {**old, **new}
-            write[seq] = new
-
-    for r in sorted(range(len(sales)), key=lambda i: day(sales[i]) or ""):  # 가장 최근 거래의 이름이 남게
-        p, seq = place(sales[r], gu), (sales[r].get("aptSeq") or "").strip()
-        if not seq or not p["name"]:
-            sale_seq.append((r, None))
-            continue
-        if seq not in book:
-            tmp = match(p, [c for c in book.values() if c["apt_seq"].startswith("r:") and c.get("id")])
-            if tmp:
-                promote[tmp["id"]] = seq
-                del book[tmp["apt_seq"]]
-                book[seq] = {**tmp, "apt_seq": seq}
-        put(seq, p)
-        sale_seq.append((r, seq))
-
-    cache: dict[tuple, str] = {}
-    for r in rents:
-        p = place(r, gu)
-        if not p["name"]:
-            rents_seq.append(None)
-            continue
-        k = tuple(p.values())
-        if k not in cache:
-            real = [c for c in book.values() if not c["apt_seq"].startswith("r:")]
-            hit = match(p, real)
-            cache[k] = hit["apt_seq"] if hit else rent_seq(p)
-            if not hit:
-                put(cache[k], p)
-        rents_seq.append(cache[k])
-    return promote, list(write.values()), [s for _, s in sorted(sale_seq, key=lambda x: x[0])], rents_seq
+def plan_complexes(rows: list[dict], known: list[dict], gu: str) -> list[dict]:
+    """새로 넣거나 고칠 단지. 이름이 여럿이면 가장 최근 거래의 것을 쓴다."""
+    book = {c["apt_seq"]: c for c in known}
+    latest: dict[str, dict] = {}
+    for r in sorted(rows, key=lambda r: day(r) or ""):
+        seq = seq_of(r)
+        if seq:
+            # 빈 값으로 있던 값을 지우지 않는다.
+            old = latest.get(seq) or book.get(seq, {})
+            latest[seq] = {"apt_seq": seq, **{k: (v if v is not None else old.get(k)) for k, v in place(r, gu).items()}}
+    return [c for seq, c in latest.items() if any(book.get(seq, {}).get(k) != v for k, v in c.items())]
 
 
 # ── 받기 ───────────────────────────────────────────────────────────────────
@@ -286,23 +228,21 @@ def upsert(sb, table: str, rows: list[dict], conflict: str) -> None:
         sb.table(table).upsert(rows[i:i + CHUNK], on_conflict=conflict, returning="minimal").execute()
 
 
-def attach(rows: list[dict], seqs: list[str | None], conv, ids: dict[str, int]) -> list[dict]:
+def attach(rows: list[dict], conv, ids: dict[str, int]) -> list[dict]:
     out = []
-    for r, seq in zip(rows, seqs):
-        d = conv(r)
+    for r in rows:
+        d, seq = conv(r), seq_of(r)
         if d and seq in ids:
             out.append({"complex_id": ids[seq], **d})
     return out
 
 
 def save(sb, gu: str, sales: list[dict], rents: list[dict]) -> tuple[int, int, int]:
-    promote, comps, s_seq, r_seq = plan_complexes(sales, rents, load_complexes(sb, gu), gu)
-    for cid, seq in promote.items():
-        sb.table("jip_complexes").update({"apt_seq": seq}).eq("id", cid).execute()
+    comps = plan_complexes(sales + rents, load_complexes(sb, gu), gu)
     upsert(sb, "jip_complexes", comps, "apt_seq")
     ids = {c["apt_seq"]: c["id"] for c in load_complexes(sb, gu)}
-    s = dedupe(attach(sales, s_seq, to_sale, ids), SALE_KEY, "cancelled")
-    r = dedupe(attach(rents, r_seq, to_rent, ids), RENT_KEY, "renewal")
+    s = dedupe(attach(sales, to_sale, ids), SALE_KEY, "cancelled")
+    r = dedupe(attach(rents, to_rent, ids), RENT_KEY, "renewal")
     upsert(sb, "jip_sales", s, ",".join(SALE_KEY))
     upsert(sb, "jip_rents", r, ",".join(RENT_KEY))
     return len(comps), len(s), len(r)
@@ -318,8 +258,8 @@ def show(sales: list[dict], rents: list[dict], gu: str) -> None:
     print("  거래유형", dict(Counter(r.get("dealingGbn") for r in sales)),
           "해제", dict(Counter(r.get("cdealType") for r in sales)),
           "계약구분", dict(Counter(r.get("contractType") for r in rents)))
-    _, comps, _, seqs = plan_complexes(sales, rents, [], gu)
-    print(f"  단지 {len(comps)}곳, 전월세 가운데 매매 단지에 맞은 줄 {sum(1 for s in seqs if s and not s.startswith('r:'))}/{len(seqs)}")
+    both = {seq_of(r) for r in sales} & {seq_of(r) for r in rents} - {None}
+    print(f"  단지 {len(plan_complexes(sales + rents, [], gu))}곳(매매·전월세가 다 있는 곳 {len(both)})")
 
 
 def main() -> None:
@@ -365,7 +305,8 @@ def main() -> None:
                     print(f"  {failed[-1]} 실패: {e}", flush=True)
         n_sale += len(got["sale"])
         n_rent += len(got["rent"])
-        print(f"{SEOUL[gu]} {yms[-1]}~{yms[0]}: 매매 {len(got['sale'])}, 전월세 {len(got['rent'])}", flush=True)
+        print(f"{SEOUL[gu]} {yms[-1]}~{yms[0]}: 매매 {len(got['sale'])}, 전월세 {len(got['rent'])}, "
+              f"단지 번호 없음 {sum(1 for r in got['sale'] + got['rent'] if not seq_of(r))}", flush=True)
         if a.dry:
             show(got["sale"], got["rent"], gu)
         else:
