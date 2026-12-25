@@ -201,3 +201,21 @@ footer { margin-top: 44px; padding-bottom: 40px; color: var(--dim); font-size: .
   #near { max-width: 340px; }
 }
 @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+
+/* 광고 자리(관리자가 켠 것만 보인다) */
+.ad { margin: 18px 0; text-align: center; overflow: hidden; }
+.ad img { max-width: 100%; height: auto; border-radius: 12px; }
+
+/* 관리자 화면 */
+#admin { display: grid; gap: 16px; margin-bottom: 24px; }
+#admin .card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+#admin fieldset.card { margin: 0 0 12px; }
+#admin legend { padding: 0 6px; font-weight: 700; }
+#admin .f { display: grid; gap: 4px; }
+#admin .f > span { font-size: .9rem; font-weight: 600; }
+#admin input:not([type=checkbox]), #admin textarea, #admin select { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; }
+#admin textarea { font-family: ui-monospace, monospace; font-size: .85rem; }
+#admin .sw { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+#admin .msg { min-height: 1.4em; margin: 0; color: var(--main-ink); font-weight: 600; }
+#admin .msg.bad { color: var(--red); }
+#admin .ghost { background: transparent; }

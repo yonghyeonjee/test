@@ -108,12 +108,16 @@ P = [
 ]
 HOL = [{"day": "2026-12-25", "name": "기독탄신일"}]
 out = Path(tempfile.mkdtemp()) / "out"
-got = b.build(P, HOL, out)
+SET = {"seo": {"naver": "nv123", "google": "gg456"}, "ads_txt": "google.com, pub-1, DIRECT, f08c47fec0942fa0", "ads": {"top": {"on": True}}}
+got = b.build(P, HOL, out, SET, ("https://db.example", "anon-key"))
 eq(got["no_area"], 1, "주소를 몰라 빠진 곳")
 eq(got["gu"], 2, "구 쪽은 수원의 둘뿐(부천은 구를 적지 않은 약국이 많아 나누지 않는다)")
 
 pages = {"/" + unquote(f.parent.relative_to(out).as_posix() + "/").lstrip("."): f.read_text(encoding="utf-8") for f in out.rglob("index.html")}
 pages = {("/" if k == "//" else k): v for k, v in pages.items()}
+admin = pages.pop("/admin/")
+ok("noindex" in admin and "canonical" not in admin and "/admin.js" in admin and 'id="admin"' in admin, "관리자 쪽은 검색에서 빼고 admin.js 를 부른다")
+ok('data-ad=' not in admin, "관리자 쪽에는 광고 자리가 없다")
 want = {
     "/", "/about/", "/서울/", "/서울/강남구/", "/서울/강남구/역삼동/", "/서울/강남구/논현동/",
     "/경기/", "/경기/수원시/", "/경기/수원시/장안구/", "/경기/수원시/장안구/정자동/", "/경기/수원시/영통구/", "/경기/수원시/영통구/영통동/",
@@ -185,6 +189,15 @@ ok("나머지 4곳 더 보기" in b.fold(["<li>x</li>"] * 10, 6, "rows"), "긴 �
 eq(b.fold(["<li>x</li>"] * 10, 6, "rows").count("<li>"), 10, "접어도 글은 모두 있다")
 ok("noindex" in (out / "404.html").read_text(encoding="utf-8") and "canonical" not in (out / "404.html").read_text(encoding="utf-8"), "404 는 검색에서 뺀다")
 
+# 광고 자리·검색 확인·DB 주소
+ok(home.count('data-ad="top"') == 1 and 'data-ad="mid"' in home and 'data-ad="bottom"' in home, "첫 화면 광고 자리")
+ok(all('<aside class="ad" data-ad="bottom" aria-label="광고" hidden></aside>' in h for h in pages.values()), "모든 쪽 맨 아래 광고 자리(채우기 전에는 숨김)")
+ok('data-ad="top"' in gn and 'data-ad="mid"' in gn and 'data-ad="mid"' in ys, "지역·동네 쪽 광고 자리")
+ok(all('<meta name="naver-site-verification" content="nv123">' in h and '<meta name="google-site-verification" content="gg456">' in h for h in pages.values()), "검색엔진 확인 토큰")
+ok('<meta name="yakguk-db" content="https://db.example|anon-key">' in home, "광고 설정을 읽을 DB 주소")
+eq((out / "ads.txt").read_text(encoding="utf-8"), "google.com, pub-1, DIRECT, f08c47fec0942fa0\n", "ads.txt")
+ok("/admin/" not in (out / "sitemap.xml").read_text(encoding="utf-8"), "관리자 쪽은 사이트맵에 없다")
+
 # 화면이 부르는 자료
 load = lambda path: json.loads((out / path).read_text(encoding="utf-8"))
 area = load("data/area/서울/강남구-p.json")
@@ -209,12 +222,13 @@ sm = (out / "sitemap.xml").read_text(encoding="utf-8")
 eq({unquote(u) for u in re.findall(r"<loc>(.*?)</loc>", sm)}, {b.SITE + u for u in pages}, "사이트맵은 쪽 전부, 404 는 빼고")
 ok("<lastmod>2026-12-25</lastmod>" in sm, "사이트맵 날짜는 자료를 받은 날(한국 시각)")
 rb = (out / "robots.txt").read_text(encoding="utf-8")
-ok("Disallow" not in rb and f"Sitemap: {b.SITE}/sitemap.xml" in rb, "robots 는 막지 않는다(검색엔진이 목록 자료를 읽어야 화면을 그린다)")
+ok("Disallow: /admin/" in rb and rb.count("Disallow") == 1 and f"Sitemap: {b.SITE}/sitemap.xml" in rb, "robots 는 관리자 쪽만 막는다(검색엔진이 목록 자료를 읽어야 화면을 그린다)")
 ok(all((out / f).is_file() for f in ("favicon.ico", "icon.svg", "apple-touch-icon.png", "og.png")), "아이콘·공유 그림")
 
 # 다시 만들면 깨끗이 갈아엎되, 제가 만들지 않은 폴더는 지우지 않는다
 b.build(P[:3], HOL, out)
 ok(not (out / "경기").exists(), "다시 만들면 옛 쪽이 남지 않는다")
+ok(not (out / "ads.txt").exists() and "site-verification" not in (out / "index.html").read_text(encoding="utf-8"), "설정이 없으면 ads.txt·확인 토큰도 없다")
 other = Path(tempfile.mkdtemp())
 (other / "남의파일.txt").write_text("x", encoding="utf-8")
 try:
