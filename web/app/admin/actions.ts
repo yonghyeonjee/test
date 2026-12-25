@@ -105,6 +105,20 @@ export async function saveJsonSetting(key: "seo" | "ads" | "ads_on" | "affiliate
 }
 
 /**
+ * 분석 도구(관리자 → 분석 탭)를 켜고 끈다(2026-12-26). 꺼 두면 탭도 없고 자료도 읽지 않는다.
+ * 켜 두어도 "불러오기"를 누를 때만 /admin/stats/extract 가 일한다.
+ */
+export async function saveStatsLab(on: boolean) {
+  if (!isLoggedIn()) return { error: "로그인이 필요합니다." };
+  const { error } = await admin()
+    .from("site_settings")
+    .upsert({ key: "stats_lab", value: { on: on === true } as never, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  if (error) return { error: error.message };
+  revalidatePath("/admin");
+  return { error: null };
+}
+
+/**
  * 수집을 GitHub Actions 에 넘긴다. 창을 닫아도 거기서 끝까지 돈다.
  * 토큰이 없으면 null — 화면이 예전처럼 창 안에서 회차를 돌린다.
  */

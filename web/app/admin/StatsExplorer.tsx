@@ -2,37 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  DIM_LABEL, DIMS, FIRST_DAY, PRESETS, SRC_LABEL, UNIT_LABEL, UNITS, defaultUnit,
-  type Dim, type Src, type StatRow, type Unit,
+  DIM_LABEL, DIMS, FIRST_DAY, PRESETS, SRC_LABEL, STAT_FIXED as FIXED, STAT_PALETTE as PALETTE, UNIT_LABEL, UNITS, defaultUnit,
+  customRange, kstDay as kst, presetRange,
+  type Dim, type Range, type Src, type StatRow, type Unit,
 } from "@/lib/adminStats";
 
 /**
  * 관리자 통계 탐색기(2026-10-29). 자료(유입·검색) × 기간(오늘~전체, 직접 지정) × 단위(시간·일·주·월·년) × 차원(채널·사이트·
  * 갈래·도착 화면·…)을 골라 본다. 그래프는 차원별로 쌓은 막대, 아래 표는 차원별 건수와 비율.
  * 자료는 /admin/stats(sql/019) 가 DB 전체를 세어 준다 — 표본이 아니다. 전에는 채널 하나·30일 표본 1,000건으로 고정이었다.
+ * 기간 셈과 색은 lib/adminStats 로 옮겼다(2026-12-26, 분석 도구와 같이 쓴다).
  */
-
-const PALETTE = ["#4A6CF7", "#03C75A", "#EA4335", "#F59E0B", "#0C8484", "#10A37F", "#8B5CF6", "#EC4899", "#64748B", "#A16207", "#0EA5E9", "#84CC16", "#9AA3AF"];
-const FIXED: Record<string, string> = {
-  "직접 유입": "#9AA3AF", "(직접)": "#9AA3AF", "네이버": "#03C75A", "다음·카카오": "#4A6CF7", "구글": "#EA4335", "빙": "#0C8484",
-  "chatgpt.com": "#10A37F", "(기타)": "#CBD5E1", "(없음)": "#CBD5E1",
-};
-
-/** 한국 날짜 "YYYY-MM-DD". */
-const kst = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date(t));
-/** 한국 자정(그 날짜의 00:00 KST)을 UTC ms 로. */
-const kstStart = (ymd: string) => new Date(`${ymd}T00:00:00+09:00`).getTime();
-
-type Range = { from: number; to: number };
-
-function presetRange(key: string): Range {
-  const todayStart = kstStart(kst(Date.now()));
-  const to = todayStart + 86400_000;
-  const p = PRESETS.find((x) => x.key === key) ?? PRESETS[2];
-  if (p.days === null) return { from: kstStart(FIRST_DAY), to };
-  if (p.days === -1) return { from: kstStart(`${kst(Date.now()).slice(0, 4)}-01-01`), to };
-  return { from: to - p.days * 86400_000, to };
-}
 
 /** 구간 열쇠를 처음부터 끝까지 빠짐없이 만든다(빈 구간도 0 으로 보이게). */
 function bucketKeys(unit: Unit, r: Range): string[] {
@@ -42,7 +22,9 @@ function bucketKeys(unit: Unit, r: Range): string[] {
   if (unit === "hour") { for (let t = r.from; t < r.to && out.length < 24 * 32; t += 3600_000) out.push(hourKey(t)); return out; }
   if (unit === "day") { for (let t = r.from; t < r.to && out.length < 800; t += 86400_000) out.push(kst(t)); return out; }
   if (unit === "week") {
-    const d0 = new Date(`${kst(r.from)}T00:00:00+09:00`); const dow = (d0.getUTCDay() + 6) % 7;
+    // 2026-12-26 요일을 한국 날짜로 센다. 전에는 한국 자정(= UTC 전날 15시)의 UTC 요일을 써서 하루 어긋났고,
+    // 주의 첫날이 늘 화요일로 잡혀 집계(월요일 날짜)와 열쇠가 안 맞아 주 단위 막대가 전부 비어 보였다.
+    const d0 = new Date(`${kst(r.from)}T00:00:00+09:00`); const dow = (new Date(d0.getTime() + 9 * 3600_000).getUTCDay() + 6) % 7;
     for (let t = d0.getTime() - dow * 86400_000; t < r.to && out.length < 400; t += 7 * 86400_000) out.push(kst(t));
     return out;
   }
@@ -75,11 +57,7 @@ export default function StatsExplorer({ initial, initialError, range: outer }: P
   const [busy, setBusy] = useState(false);
   const [first, setFirst] = useState(true);
 
-  const own: Range = useMemo(() => {
-    if (preset !== "custom") return presetRange(preset);
-    const from = kstStart(custom.from), to = kstStart(custom.to) + 86400_000;
-    return from < to ? { from, to } : { from: to - 86400_000, to };
-  }, [preset, custom]);
+  const own: Range = useMemo(() => (preset !== "custom" ? presetRange(preset) : customRange(custom.from, custom.to)), [preset, custom]);
   const range: Range = outer ?? own;
 
   // 기간을 바꾸면 단위를 거기 맞는 것으로. 사람이 단위를 따로 고르면 그 뒤로는 손대지 않는다(unitTouched).
