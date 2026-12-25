@@ -1,5 +1,5 @@
 """
-yakguk.py — 전국 약국·병의원·응급의료기관과 공휴일을 받아 yakguk_places, kr_holidays 에 넣는다(docs/YAKGUK-JIP-PLAN.md).
+collect.py — 전국 약국·병의원·응급의료기관과 공휴일을 받아 yakguk_places, kr_holidays 에 넣는다(docs/YAKGUK-JIP-PLAN.md).
 
 공공데이터포털 API 넷. 키는 DATA_GO_KR_KEY 하나지만 활용신청은 API 마다 따로 해야 한다.
   약국      국립중앙의료원_전국 약국 정보 조회 서비스        data.go.kr/data/15000576
@@ -7,10 +7,10 @@ yakguk.py — 전국 약국·병의원·응급의료기관과 공휴일을 받�
   응급실    국립중앙의료원_전국 응급의료기관 정보 조회 서비스 data.go.kr/data/15000563
   공휴일    한국천문연구원_특일 정보                        data.go.kr/data/15012690
 
-  python pipeline/yakguk.py --check              # API 넷을 한 번씩만 불러 활용신청이 됐는지 본다(DB 안 씀)
-  python pipeline/yakguk.py --dry                # 다 받아 보고 DB 에는 쓰지 않는다
-  python pipeline/yakguk.py                      # 다 받아 넣는다
-  python pipeline/yakguk.py --only pharmacy,holidays
+  python yakguk/collect.py --check              # API 넷을 한 번씩만 불러 활용신청이 됐는지 본다(DB 안 씀)
+  python yakguk/collect.py --dry                # 다 받아 보고 DB 에는 쓰지 않는다
+  python yakguk/collect.py                      # 다 받아 넣는다
+  python yakguk/collect.py --only pharmacy,holidays
 
 실시간 병상은 여기서 받지 않는다. 몇 분마다 바뀌는 값이라 화면이 그때그때 부른다.
 """
