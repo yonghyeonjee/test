@@ -50,9 +50,15 @@ ok(j.to_rent({**RENT, "monthlyRent": ""}) is None, "빈 월세를 전세로 보�
 
 # 겹치는 줄
 base = {"complex_id": 1, **s}
-ok(j.dedupe([{**base, "cancelled": True}, base], j.SALE_KEY, "cancelled") == [base], "해제 뒤 다시 신고한 거래는 살아 있다")
-ok(j.dedupe([base, {**base, "cancelled": True}], j.SALE_KEY, "cancelled") == [base], "순서가 바뀌어도 같다")
+one = [{**base, "units": 1}]
+ok(j.dedupe([{**base, "cancelled": True}, base], j.SALE_KEY, "cancelled") == one, "해제 뒤 다시 신고한 거래는 살아 있다")
+ok(j.dedupe([base, {**base, "cancelled": True}], j.SALE_KEY, "cancelled") == one, "순서가 바뀌어도 같다")
 ok(len(j.dedupe([base, {**base, "floor": None}], j.SALE_KEY, "cancelled")) == 2, "층이 다르면 다른 거래")
+ok(j.dedupe([base, base, {**base, "cancelled": True}, base], j.SALE_KEY, "cancelled")[0]["units"] == 3, "같은 조건의 산 거래만 센다")
+ok(j.dedupe([{**base, "cancelled": True}] * 2, j.SALE_KEY, "cancelled") == [{**base, "cancelled": True, "units": 2}], "모두 해제")
+rent = {"complex_id": 1, **r}
+ok(j.dedupe([rent, {**rent, "renewal": False}], j.RENT_KEY, "renewal") == [{**rent, "renewal": False, "units": 2}],
+   "신규와 갱신은 서로 다른 계약")
 
 # 단지
 comps = j.plan_complexes([SALE, RENT], [], GU)
@@ -146,6 +152,7 @@ j.save(sb, GU, [SALE], [RENT])
 j.save(sb, GU, [{**SALE, "cdealType": "O"}], [RENT])
 ok(len(sb.db["jip_complexes"]) == 1 and sb.db["jip_complexes"][0]["apt_seq"] == "11680-44", "단지 하나")
 ok(len(sb.db["jip_rents"]) == 1 and sb.db["jip_rents"][0]["complex_id"] == cid, "전월세 한 줄, 단지 그대로")
+ok(sb.db["jip_rents"][0]["units"] == 1, "다시 받으면 건수를 더하지 않고 새로 쓴다")
 ok(len(sb.db["jip_sales"]) == 1 and sb.db["jip_sales"][0]["cancelled"], "뒤늦은 해제 반영")
 
 # 옆 구 자료에 섞여 온 단지는 제 구를 지키고, 거래도 붙는다
