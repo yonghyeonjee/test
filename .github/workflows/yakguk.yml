@@ -1,0 +1,48 @@
+name: yakguk
+
+# 약국·병원 찾기(yakguk/). PR 에서는 시험만 돌고, 수집은 아직 손으로만 돌린다.
+# API 넷의 활용신청이 끝나고 한 번 제대로 돌면 schedule 을 단다.
+# 필요한 secret: DATA_GO_KR_KEY, SUPABASE_URL, SUPABASE_SERVICE_KEY
+on:
+  pull_request:
+    paths: ["yakguk/**", ".github/workflows/yakguk.yml"]
+  workflow_dispatch:
+    inputs:
+      arg:
+        description: "--check(열렸는지만) / --dry(DB 안 씀) / 비우면 다 받아 넣는다"
+        required: false
+        default: "--check"
+
+concurrency:
+  group: yakguk-${{ github.event_name }}-${{ github.ref }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r yakguk/requirements.txt
+      - run: python yakguk/test_collect.py
+
+  collect:
+    if: github.event_name == 'workflow_dispatch'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 90  # 105쪽쯤을 받는다. 포털이 연결을 자주 끊어 오래 걸린다
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r yakguk/requirements.txt
+      - name: 수집
+        env:
+          DATA_GO_KR_KEY:       ${{ secrets.DATA_GO_KR_KEY }}
+          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          YAKGUK_ARG: ${{ inputs.arg }}
+        run: python -u yakguk/collect.py "$YAKGUK_ARG"
