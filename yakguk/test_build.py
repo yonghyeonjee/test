@@ -35,7 +35,17 @@ eq(b.span(["0000", "2359"]), "24시간", "종일")
 eq(b.week_text({}), "영업시간 정보 없음", "시간 모름")
 eq(b.week_text({**WEEK, "6": ["0900", "1400"]}), "평일 09:00–19:00 · 토 09:00–14:00 · 일 쉼 · 공휴일 정보 없음", "한 주")
 eq(b.week_text({"1": ["0900", "1900"], "2": ["0900", "2100"], "3": ["0900", "1900"], "7": ["1000", "1500"], "8": ["1000", "1500"]}),
-   "월·수 09:00–19:00, 화 09:00–21:00, 목·금 쉼 · 토 쉼 · 일 10:00–15:00 · 공휴일 10:00–15:00", "평일이 날마다 다름")
+   "월·수 09:00–19:00 · 화 09:00–21:00 · 목·금 쉼 · 토 쉼 · 일 10:00–15:00 · 공휴일 10:00–15:00", "평일이 날마다 다름")
+eq(b.week_parts({**WEEK, "6": ["0900", "1400"]}), [("평일 09:00–19:00", True), ("토 09:00–14:00", True), ("일 쉼", False), ("공휴일 정보 없음", False)], "알약: 쉬는 날은 꺼진 것으로")
+eq(b.weekdays({"2": ["0900", "2300"]}), [("월·수·목·금", None), ("화", ["0900", "2300"])], "평일 묶음")
+# 전화번호: 걸 수 있는 꼴로 고르고, 걸 수 없는 것은 비운다
+for raw, want in [
+    ("02-555-0123", "02-555-0123"), ("0212345678", "02-1234-5678"), ("031)915-2275", "031-915-2275"), ("031 915 2275", "031-915-2275"),
+    ("(063)535-7599", "063-535-7599"), ("031-385-7570~3", "031-385-7570"), ("031-8015-5105,7", "031-8015-5105"), ("051-123-4567/8", "051-123-4567"),
+    ("050-71424-0368", "0507-1424-0368"), ("0505-123-4567", "0505-123-4567"), ("010-1234-5678", "010-1234-5678"), ("1588-0000", "1588-0000"),
+    ("18998523", "1899-8523"), ("749-9000", ""), ("-229-1775", ""), ("02-", ""), ("053-5", ""), ("050-713-5774", ""), ("", ""), (None, ""),
+]:
+    eq(b.phone(raw), want, f"전화 {raw!r}")
 eq(b.closes_late(WEEK), False, "저녁 7시까지는 밤늦게가 아니다")
 eq(b.closes_late({"3": ["0900", "2200"]}), True, "밤 10시까지")
 eq(b.closes_late({"3": ["1800", "0100"]}), True, "자정 넘김")
@@ -84,7 +94,7 @@ P = [
     place(7, "pharmacy", "상가약국", "서울특별시", "강남구", "상가", WEEK),
     place(8, "pharmacy", "좌표없는약국", "서울특별시", "강남구", "역삼동", WEEK, None, None),
     *(place(10 + i, "pharmacy", f"정자{i}약국", "경기도", "수원시 장안구", "정자동", WEEK, 37.30, 127.00) for i in range(3)),
-    place(15, "pharmacy", "영통약국", "경기도", "수원시 영통구", "영통동", ALL, 37.25, 127.07),
+    place(15, "pharmacy", "영통약국", "경기도", "수원시 영통구", "영통동", ALL, 37.25, 127.07, tel="031-385-7570~3"),
     place(20, "pharmacy", "중동약국", "경기도", "부천시", "중동", WEEK, 37.50, 126.76),
     place(21, "pharmacy", "원미중동약국", "경기도", "부천시 원미구", "중동", WEEK, 37.50, 126.77),
     place(22, "pharmacy", "상동약국", "경기도", "부천시", "상동", WEEK, 37.50, 126.75),
@@ -124,7 +134,9 @@ for url, html in pages.items():
     ok(re.search(r'<meta name="description" content="[^"]{30,}">', html), f"{url} 설명")
     canon = re.findall(r'<link rel="canonical" href="([^"]+)">', html)
     eq([unquote(c) for c in canon], [b.SITE + url], f"{url} canonical")
-    ok("None" not in html and "{" not in re.sub(r"<script.*?</script>", "", html, flags=re.S), f"{url} 덜 채운 글")
+    ok("None" not in html and "{" not in re.sub(r"<(script|style).*?</\1>", "", html, flags=re.S), f"{url} 덜 채운 글")
+    eq(len(re.findall(r' id="today"', html)), 0 if url == "/about/" else 1, f"{url} 오늘 날짜 칸")
+    eq(len(re.findall(r' id="near"', html)), 0 if url == "/about/" else 1, f"{url} 내 주변 단추")
     for href in re.findall(r'(?:href|src)="(/[^"]*)"', html):
         f = out / unquote(href).lstrip("/")
         ok(f.is_file() or (f / "index.html").is_file(), f"{url} 의 링크 {unquote(href)}")
@@ -133,7 +145,10 @@ eq([t for t, n in titles.items() if n > 1], [], "제목이 겹치는 쪽")
 # 글로 적는 것(검색에 읽히는 것)
 gn = pages["/서울/강남구/"]
 ok("서울 강남구 약국·병원</h1>" in gn, "지역 쪽 h1")
-ok("서울 강남구 응급실 1곳" in gn and "02-111-1119" in gn, "응급실과 전화")
+ok("서울 강남구 응급실 1곳" in gn and "02-111-1119</a>" in gn and 'href="tel:021111119"' in gn, "응급실과 전화")
+ok('<section id="finder" data-area' in gn and 'aria-busy="true"><li class="place skel">' in gn, "지역 쪽은 받는 동안 빈 카드를 보인다")
+ok('<a href="#sun"><span class="e" aria-hidden="true">☀️</span>일요일 <b>2</b></a>' in gn and '<h2 id="sun">' in gn, "쪽 머리의 알약이 그 목록으로 건너뛴다")
+ok('aria-current="page">강남구</a>' in gn and '<a href="/">홈</a>' in gn, "현재 위치")
 ok("일요일에 여는 약국 2곳" in gn and "공휴일에 여는 약국 2곳" in gn, "일요일·공휴일 약국 수")
 ok("밤늦게 여는 약국(밤 10시 이후) 2곳" in gn, "밤늦게 여는 약국")
 ok("일요일에 진료하는 병원·의원 1곳" in gn and "공휴일에 진료하는" not in gn, "병의원은 있는 것만")
@@ -143,7 +158,7 @@ ok('data-area="서울/강남구" data-gu=""' in gn, "자료 주소")
 ok('<option value="역삼동">역삼동</option>' in gn and "상가" not in re.findall(r"<select id=\"dong\".*?</select>", gn, re.S)[0], "동네 고르기")
 ys = pages["/서울/강남구/역삼동/"]
 ok("서울 강남구 역삼동 약국 3곳 영업시간" in ys, "동네 쪽 약국 수(좌표 없는 곳도 센다)")
-ok("평일 09:00–19:00 · 토 09:00–14:00 · 일 쉼 · 공휴일 정보 없음" in ys, "요일별 영업시간")
+ok('<span>평일 09:00–19:00</span> <span>토 09:00–14:00</span> <span class="off">일 쉼</span> <span class="off">공휴일 정보 없음</span>' in ys, "요일별 영업시간")
 ok("병원·의원 1곳" in ys and "일요일의원" in ys, "동네 쪽 병의원")
 ok('<option value="역삼동" selected>' in ys, "동네가 골라져 있다")
 ok('"@type":"BreadcrumbList"' in ys and '"name":"역삼동"' in ys, "현재 위치 구조화 자료")
@@ -156,8 +171,18 @@ bc = pages["/경기/부천시/중동/"]
 ok('data-area="경기/부천시" data-gu=""' in bc and "경기 부천시 중동 약국 2곳" in bc, "구를 나누지 않는 시는 구를 적은 곳도 한 동네로")
 ok("세종 약국·병원</h1>" in pages["/세종/"] and 'data-area="세종"' in pages["/세종/"] and "세종 응급실 1곳" in pages["/세종/"], "세종은 시·도 쪽이 지역 쪽")
 ok("광주 서구 약국·병원</h1>" in pages["/전남광주/서구/"] and "전남 목포시 약국·병원</h1>" in pages["/전남광주/목포시/"], "광주·전남 이름")
-ok(">광주 서구<span>" in pages["/전남광주/"] and ">목포시<span>" in pages["/전남광주/"], "광주의 구는 목록에서 '광주 서구'")
-ok('"@type":"WebSite"' in pages["/"] and f'"name":"{b.NAME}"' in pages["/"], "첫 화면 구조화 자료")
+ok("<b>광주 서구</b><span>" in pages["/전남광주/"] and "<b>목포시</b><span>" in pages["/전남광주/"], "광주의 구는 목록에서 '광주 서구'")
+home = pages["/"]
+ok('"@type":"WebSite"' in home and f'"name":"{b.NAME}"' in home and '"@type":"FAQPage"' in home, "첫 화면 구조화 자료")
+ok('<section id="finder" class="idle"' in home and "skel" not in home, "첫 화면은 위치를 받기 전에 고르는 칸을 숨긴다")
+ok(all(f'data-go="{go}"' in home for go in ("p,now", "p,late", "p,sun", "p,hol", "h,now", "e,now")), "바로 찾기 단추")
+ok(re.search(r'<img class="hero-art" src="/a/[0-9a-f]{12}/hero\.svg" width="220" height="170" alt=""', home), "첫 화면 그림(자리를 미리 잡는다)")
+eq(re.sub(r"<[^>]+>", "", re.findall(r"<h1>(.*?)</h1>", home)[0]), f"{b.NAME} {b.TAGLINE}", "첫 화면 h1 에 이름과 찾는 말")
+sw_tel = pages["/경기/수원시/영통구/영통동/"]
+ok('href="tel:0313857570"' in sw_tel and "031-385-7570</a>" in sw_tel and "~3" not in sw_tel, "여러 회선을 적은 번호는 첫 번호로 건다")
+eq(b.fold(["<li>x</li>"] * 9, 6, "rows").count("<details"), 0, "두세 개 남은 것은 접지 않는다")
+ok("나머지 4곳 더 보기" in b.fold(["<li>x</li>"] * 10, 6, "rows"), "긴 목록은 접는다")
+eq(b.fold(["<li>x</li>"] * 10, 6, "rows").count("<li>"), 10, "접어도 글은 모두 있다")
 ok("noindex" in (out / "404.html").read_text(encoding="utf-8") and "canonical" not in (out / "404.html").read_text(encoding="utf-8"), "404 는 검색에서 뺀다")
 
 # 화면이 부르는 자료
@@ -169,6 +194,7 @@ eq(next(r for r in area if r[1] == "가나약국")[4:], ["", "역삼동", 37.497
 eq(next(r for r in area if r[1] == "상가약국")[5], "", "동 이름이 아닌 것은 비운다")
 eq([r[1] for r in load("data/area/서울/강남구-h.json")], ["병원만있는동의원", "일요일의원"], "지역 자료: 병의원")
 eq({r[4] for r in load("data/area/경기/수원시-p.json")}, {"장안구", "영통구"}, "구가 있는 시는 구를 적는다")
+eq(next(r for r in load("data/area/경기/수원시-p.json") if r[1] == "영통약국")[3], "031-385-7570", "화면 자료의 전화도 고른 번호")
 eq({r[4] for r in load("data/area/경기/부천시-p.json")}, {""}, "구를 나누지 않는 시는 구를 비운다")
 ok(not (out / "data/area/경기/수원시/장안구-p.json").exists(), "구 쪽은 시의 자료를 같이 쓴다")
 tiles = load("data/tiles-p.json")
