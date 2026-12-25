@@ -35,6 +35,11 @@ SIDO = "서울"   # 메뉴의 '시세'가 여는 쪽
 UNIT = {"서울": "구", "경기": "시·구", "인천": "구·군"}          # 시·도 아래 한 칸을 부르는 말
 FULL = {"서울": "서울특별시", "경기": "경기도", "인천": "인천광역시"}  # 나라지원 주소에 쓰는 정식 이름
 JIWON = "https://jiwon.knowhow-it.com"
+# 모든 쪽 아래에 두는 이웃 사이트. 주소, 그림, 이름, 한 줄 설명.
+SISTERS = (
+    (JIWON, "🎁", "나라지원", "받을 수 있는 정부지원금 찾기"),
+    ("https://yakguk.knowhow-it.com", "💊", "문연약국", "지금 문 연 약국·병원 찾기"),
+)
 TOP = 30       # 구 쪽에 적는 단지 수
 FOLD = 10      # 긴 목록은 이만큼만 보이고 나머지는 단추를 눌러 편다(style.css 의 .more-toggle 과 같은 수)
 NEAR = 8       # 단지 쪽에 적는 같은 동 단지 수
@@ -310,6 +315,7 @@ def page(title: str, desc: str, path: str, body: str, crumbs: list[tuple[str, st
     top = "".join(f'<a href="{href(p)}"{on if p == here else ""}>{e(name)}</a>' for p, _, _, name, _ in MENU[1:])
     bottom = "".join(f'<a href="{href(p)}"{on if p == here else ""}>{emo(icon)}{e(short)}</a>' for p, icon, short, _, _ in MENU if p not in NO_TAB)
     foot = "".join(f'<a href="{href(p)}">{e(name)}</a>' for p, _, _, name, _ in MENU)
+    sis = "".join(f'<a href="{u}/">{emo(icon)}<span><b>{e(name)}</b>{e(word)}</span></a>' for u, icon, name, word in SISTERS)
     return f"""<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{url}">{robots}
@@ -320,7 +326,8 @@ def page(title: str, desc: str, path: str, body: str, crumbs: list[tuple[str, st
 <main>{trail}{body}</main>
 <footer><div class="in"><p>실거래가는 국토교통부 실거래가 공개시스템 자료예요. {e(updated)} 계약은 30일 안에 신고하면 되기 때문에 최근 한 달 치는 아직 덜 들어와 있어요.</p>
 <p>이 사이트의 계산은 적어 둔 가정으로 비용을 견줘 본 것이에요. 집을 사거나 빌리라는 권유가 아니에요. 세금과 대출 조건은 사람마다 다르니 계약하기 전에 꼭 확인하세요.</p>
-<nav aria-label="사이트 안내">{foot}</nav></div></footer>
+<nav aria-label="사이트 안내">{foot}</nav>
+<nav class="sis" aria-label="함께 보면 좋은 사이트">{sis}</nav></div></footer>
 <nav class="tabbar" aria-label="아래 메뉴">{bottom}</nav></body></html>
 """
 
