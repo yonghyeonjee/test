@@ -139,6 +139,12 @@ def seq_of(r: dict) -> str | None:
     return (r.get("aptSeq") or "").strip() or None if (r.get("aptNm") or "").strip() else None
 
 
+def gu_of(seq: str, gu: str) -> str:
+    """단지가 있는 구. 옆 구 자료에 섞여 오는 단지가 있어(신당동 단지가 성동구 자료에) 번호 앞자리를 믿는다."""
+    head = seq.split("-")[0]
+    return head if len(head) == 5 and head.isdigit() else gu
+
+
 def plan_complexes(rows: list[dict], known: list[dict], gu: str) -> list[dict]:
     """새로 넣거나 고칠 단지. 이름이 여럿이면 가장 최근 거래의 것을 쓴다."""
     book = {c["apt_seq"]: c for c in known}
@@ -148,7 +154,7 @@ def plan_complexes(rows: list[dict], known: list[dict], gu: str) -> list[dict]:
         if seq:
             # 빈 값으로 있던 값을 지우지 않는다.
             old = latest.get(seq) or book.get(seq, {})
-            latest[seq] = {"apt_seq": seq, **{k: (v if v is not None else old.get(k)) for k, v in place(r, gu).items()}}
+            latest[seq] = {"apt_seq": seq, **{k: (v if v is not None else old.get(k)) for k, v in place(r, gu_of(seq, gu)).items()}}
     return [c for seq, c in latest.items() if any(book.get(seq, {}).get(k) != v for k, v in c.items())]
 
 
@@ -243,9 +249,10 @@ def attach(rows: list[dict], conv, ids: dict[str, int]) -> list[dict]:
 
 
 def save(sb, gu: str, sales: list[dict], rents: list[dict]) -> tuple[int, int, int]:
-    comps = plan_complexes(sales + rents, load_complexes(sb, gu), gu)
+    gus = sorted({gu} | {gu_of(seq, gu) for r in sales + rents if (seq := seq_of(r))})
+    comps = plan_complexes(sales + rents, [c for g in gus for c in load_complexes(sb, g)], gu)
     upsert(sb, "jip_complexes", comps, "apt_seq")
-    ids = {c["apt_seq"]: c["id"] for c in load_complexes(sb, gu)}
+    ids = {c["apt_seq"]: c["id"] for g in gus for c in load_complexes(sb, g)}
     s = dedupe(attach(sales, to_sale, ids), SALE_KEY, "cancelled")
     r = dedupe(attach(rents, to_rent, ids), RENT_KEY, "renewal")
     upsert(sb, "jip_sales", s, ",".join(SALE_KEY))
