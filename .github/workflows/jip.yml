@@ -7,7 +7,7 @@ name: jip
 #   손으로          gu·months·dry 로 수집을 고른다. dry 면 올리지 않는다. site_only 를 켜면 수집 없이 사이트만 다시 만들어 올린다.
 # 사이트는 서버에서 도는 앱이 없다: jip/build.py 가 만든 파일을 Lightsail 서버의 /srv/jip 에 풀고 Caddy 가 낸다.
 # 필요한 secret: DATA_GO_KR_KEY, SUPABASE_URL, SUPABASE_SERVICE_KEY(수집), NEXT_PUBLIC_SUPABASE_ANON_KEY(사이트는 읽기만 한다),
-#   LIGHTSAIL_HOST, LIGHTSAIL_SSH_KEY(올리기)
+#   LIGHTSAIL_HOST, LIGHTSAIL_SSH_KEY(올리기), ADMIN_USER, ADMIN_PASSWORD(관리자 첫 계정)
 on:
   pull_request:
     paths: ["jip/**", ".github/workflows/jip.yml"]
@@ -59,7 +59,8 @@ jobs:
       - run: python jip/test_cost.py
       - run: python jip/test_pages.py
       - run: node jip/test_calc.mjs
-      - run: node --check jip/site/app.js && node --check jip/site/find.js
+      - run: node jip/test_visit.mjs
+      - run: node --check jip/site/app.js && node --check jip/site/find.js && node --check jip/site/admin.js
       - name: Caddy 설정 검사
         run: |
           # yakguk.yml 과 같은 방법: 바이너리를 60초 안에 못 받으면 건너뛴다(서버에서 올릴 때 다시 검사한다).
@@ -118,6 +119,26 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r jip/requirements.txt
+      # 관리자(/admin/) 첫 계정을 한 번만 넣는다. 이미 있으면 DB 함수가 아무 일도 하지 않는다(비밀번호는 관리자 화면에서 바꾼다).
+      - name: 관리자 첫 계정
+        continue-on-error: true
+        env:
+          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          ADMIN_USER:           ${{ secrets.ADMIN_USER }}
+          ADMIN_PASSWORD:       ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          python - <<'EOF'
+          import os, requests
+          if not (os.environ.get("ADMIN_USER") and os.environ.get("ADMIN_PASSWORD")):
+              print("::warning::ADMIN_USER/ADMIN_PASSWORD 가 없어 관리자 계정을 넣지 않았다"); raise SystemExit
+          key = os.environ["SUPABASE_SERVICE_KEY"]
+          r = requests.post(os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/rpc/jip_admin_seed",
+                            headers={"apikey": key, "Authorization": f"Bearer {key}"},
+                            json={"u": os.environ["ADMIN_USER"], "p": os.environ["ADMIN_PASSWORD"]}, timeout=30)
+          r.raise_for_status()
+          print("관리자 계정:", "넣음" if r.json() else "이미 있음")
+          EOF
       - name: 만들기
         env:
           SUPABASE_URL:      ${{ secrets.SUPABASE_URL }}
