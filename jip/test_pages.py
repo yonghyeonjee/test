@@ -143,6 +143,8 @@ for path, (text, info) in html.items():
         ok(unquote(canon) == pages.SITE + "/" + path[: -len("index.html")] and "%" in canon or path == "index.html" or path.startswith(("apt/", "admin/")), f"{path}: canonical")
     ok(("noindex" in text[:1500]) == (not info["index"]), f"{path}: noindex 는 정보와 같다")
 ok(not out["admin/index.html"][1]["index"] and all("/admin/" not in t.split("<body>")[1] for t, _ in html.values()), "관리자 쪽은 검색에 없고 고리도 없다")
+adm = out["admin/index.html"][0]
+ok(not any(x in adm for x in ("<header", "<footer", "<nav", "/style.css", "/app.js", "/visit.js")), "관리자 쪽에는 손님 쪽 머리말·메뉴·꼬리말이 없다")
 ok(len(set(titles)) == len(titles), "제목이 겹치지 않는다(같은 이름의 단지는 지번을 단다)")
 
 ok(not out["apt/11440-4/index.html"][1]["index"] and out["apt/11680-1/index.html"][1]["index"], "거래가 3건 안 되는 단지는 검색에 내놓지 않는다")

@@ -1215,10 +1215,15 @@ def match_page(places: dict[str, list[str]], n: int, p: dict, updated: str) -> s
 
 
 def admin_page() -> str:
-    """관리자. 내용은 site/admin.js 가 그린다. 어디에서도 고리를 걸지 않고 검색에도 내놓지 않는다."""
-    body = (head("관리자", "방문자 통계", [], icon="📊") + '<div id="admin"><noscript>' + note("자바스크립트를 켜 주세요.")
-            + '</noscript></div><script type="module" src="/admin.js"></script>')
-    return page(f"관리자 | {NAME}", "내집셈 관리자 화면이에요.", "admin", body, noindex=True, tab="-", search=False)
+    """관리자. 손님 쪽 틀(머리말·메뉴·꼬리말·style.css)을 쓰지 않는 따로 선 화면이다. 내용은 site/admin.js 가 그린다.
+    어디에서도 고리를 걸지 않고 검색에도 내놓지 않는다."""
+    font = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+    return f"""<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>관리자 | {NAME}</title><meta name="description" content="{NAME} 운영 화면입니다."><link rel="canonical" href="{SITE}/admin/"><meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="{font}"><link rel="stylesheet" href="/admin.css"><script type="module" src="/admin.js"></script></head>
+<body><main id="admin"><h1>관리자</h1><noscript><p>자바스크립트를 켜 주세요.</p></noscript></main></body></html>
+"""
 
 
 def not_found() -> str:

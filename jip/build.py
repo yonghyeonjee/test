@@ -32,7 +32,7 @@ HERE = Path(__file__).parent
 KST = dt.timezone(dt.timedelta(hours=9))
 PAGE = 1000      # PostgREST 가 한 번에 주는 줄 수
 WORKERS = 6
-ASSETS = ("app.js", "calc.js", "style.css", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "og.png", "hero.svg", "find.js", "visit.js", "admin.js")
+ASSETS = ("app.js", "calc.js", "style.css", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "og.png", "hero.svg", "find.js", "visit.js", "admin.js", "admin.css")
 PARAM_KEYS = ("rates", "acquisition", "brokerage", "propertyTax", "guaranteeFeeRate", "taxCredit", "mortgage",
               "conversionCap", "defaults")
 MIN_ROWS = {"jip_complexes": 5000, "jip_sales": 80000, "jip_rents": 300000}  # 서울만 있을 때의 수. 이보다 적으면 만들지 않는다
