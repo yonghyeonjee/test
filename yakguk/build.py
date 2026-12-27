@@ -342,10 +342,11 @@ ER_NOTE = '<p class="dim">응급실은 24시간 열지만, 가기 전에 전화�
 
 
 class Site:
-    def __init__(self, assets: str, updated: str, seo: dict | None = None, db: tuple[str, str] | None = None):
+    def __init__(self, assets: str, updated: str, seo: dict | None = None, db: tuple[str, str] | None = None, admin_assets: str = ""):
         self.assets, self.updated, self.seo, self.db = assets, updated, seo or {}, db
+        self.admin_assets = admin_assets  # 관리자 화면 코드는 /admin/ 밑에 따로 둔다(손님 쪽은 읽지 않는다)
 
-    def page(self, title: str, desc: str, url: str, body: str, crumbs: list[tuple[str, str]] = (), noindex: bool = False, ld: list[dict] = ()) -> str:
+    def page(self, title: str, desc: str, url: str, body: str, crumbs: list[tuple[str, str]] = (), noindex: bool = False, ld: list[dict] = (), admin: bool = False) -> str:
         e, full = escape, SITE + url
         nav = ""
         if crumbs:
@@ -376,7 +377,7 @@ class Site:
 <meta property="og:image" content="{SITE}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark"><meta name="theme-color" content="#0b7a57">
 <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="{self.assets}/style.css"><script type="module" src="{self.assets}/app.js"></script>
+<link rel="stylesheet" href="{self.assets}/style.css">{f'<link rel="stylesheet" href="{self.admin_assets}/admin.css">' if admin else f'<script type="module" src="{self.assets}/app.js"></script>'}
 <noscript><style>#finder,.quick,#near,#where{{display:none}}</style></noscript>{script}</head>
 <body><header class="bar"><a class="brand" href="/"><img src="/icon.svg" width="26" height="26" alt="">{NAME}</a><span class="bar-r"><button class="share" type="button" data-share hidden>{em("📤")}공유</button><a class="sos" href="tel:119">{em("🚨")}응급 119</a></span></header>
 <main>{nav}{body}{ad("bottom") if not noindex else ""}</main>
@@ -555,10 +556,10 @@ class Site:
         return self.page(f"자료와 쓰는 법 | {NAME}", f"{NAME}이 쓰는 자료(국립중앙의료원·한국천문연구원)와 ‘지금 문 연 곳’을 정하는 방법, 알아 둘 점.", "/about/", body, [("자료와 쓰는 법", "/about/")])
 
     def admin(self) -> str:
-        """관리자 화면. 글과 단추는 site/admin.js 가 그린다. 검색엔진에는 나오지 않는다."""
+        """관리자 화면. 글과 단추는 site/admin/admin.js 가 그린다(손님 쪽 코드와 따로). 검색엔진에는 나오지 않는다."""
         body = f'''<h1>{em("🔧")}관리자</h1><div id="admin"><p class="dim">불러오는 중…</p></div>
-<noscript><p>자바스크립트를 켜 주세요.</p></noscript><script type="module" src="{self.assets}/admin.js"></script>'''
-        return self.page(f"관리자 | {NAME}", "관리자 화면", "/admin/", body, noindex=True)
+<noscript><p>자바스크립트를 켜 주세요.</p></noscript><script type="module" src="{self.admin_assets}/admin.js"></script>'''
+        return self.page(f"관리자 | {NAME}", "관리자 화면", "/admin/", body, noindex=True, admin=True)
 
     def lost(self) -> str:
         body = f"""<div class="lost"><img src="{self.assets}/empty.svg" width="160" height="120" alt=""><h1>쪽을 찾지 못했어요</h1>
@@ -585,16 +586,22 @@ def build(places: list[dict], holidays: list[dict], out: Path, settings: dict | 
 
     js = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
     src = HERE / "site"
-    code = ("app.js", "open.js", "map.js", "admin.js", "style.css", "hero.svg", "empty.svg")
+    code = ("app.js", "open.js", "map.js", "style.css", "hero.svg", "empty.svg")  # 손님 쪽
     assets = "/a/" + hashlib.sha256(b"".join((src / f).read_bytes() for f in code)).hexdigest()[:12]
     for f in code:
         (out / assets[1:]).mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src / f, out / assets[1:] / f)
+    # 관리자 쪽(site/admin/): /admin/a/<해시>/ 에만 둔다. 손님 쪽 /a/ 에는 없고, robots 가 /admin/ 을 막는다.
+    admin_code = ("admin.js", "admin.css")
+    admin_assets = "/admin/a/" + hashlib.sha256(b"".join((src / "admin" / f).read_bytes() for f in admin_code)).hexdigest()[:12]
+    for f in admin_code:
+        (out / admin_assets[1:]).mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src / "admin" / f, out / admin_assets[1:] / f)
     for f in (src / "static").iterdir():
         shutil.copyfile(f, out / f.name)
     at = dt.datetime.fromisoformat(max(p["fetched_at"] for p in places)).astimezone(KST)
     seo = settings.get("seo") if isinstance(settings.get("seo"), dict) else {}
-    site = Site(assets, f"{at.year}년 {at.month}월 {at.day}일", seo, db)
+    site = Site(assets, f"{at.year}년 {at.month}월 {at.day}일", seo, db, admin_assets)
 
     tops, lost = tree(places)
     urls = ["/", "/about/"]
