@@ -85,6 +85,14 @@ sup = out["주거-지원/index.html"][0]
 ok("housing/jeonse/youth/%EA%B2%BD%EA%B8%B0%EB%8F%84" in sup and "<b>29건</b>" in sup and "<b>5건</b>" in sup and "부산" not in sup, "지원사업 건수와 나라지원 고리")
 ok("청년 전용 버팀목" in sup and "nhuf.molit.go.kr" in sup and "2026년 12월 26일에 확인" in sup, "대출 출처와 확인한 날")
 ok('<option value="인천 중구">' in out["조건-검색/index.html"][0] and ["28110-8", "남산타운", "인천 중구", "신당동"] in json.loads(out["search.json"][0]), "집 찾기의 지역")
+from jip_deals import GYEONGGI, INCHEON, SEOUL  # noqa: E402
+for sido, codes in (("서울", SEOUL), ("경기", GYEONGGI), ("인천", INCHEON)):
+    grid = pages.GRID[sido]
+    ok(set(grid) == set(codes.values()), f"{sido} 약도에 모든 지역이 있다 {set(grid) ^ set(codes.values())}")
+    spots = list(grid.values()) + [(r, c + i) for _, r, c, n in pages.HOLES.get(sido, ()) for i in range(n)]
+    ok(len(set(spots)) == len(spots), f"{sido} 약도의 자리가 겹치지 않는다")
+ok('class="tilemap c7"' in out["경기/index.html"][0] and re.search(r"<b>영통</b><span>8[.\d]*억</span>",  out["경기/index.html"][0]), "경기 약도")
+ok('class="locator"' in out["경기/수원시-영통구/index.html"][0] and "경기에서 수원시 영통구의 자리" in out["경기/수원시-영통구/index.html"][0], "시·군·구 쪽의 작은 약도")
 ok("서울·경기·인천 아파트 10곳" in out["index.html"][0], "첫 화면의 지역과 단지 수")
 ok("apt/99999-6/index.html" not in out, "서울 밖 단지는 만들지 않는다")
 ok(len(json.loads(out["search.json"][0])) == 10 and len(json.loads(out["match.json"][0])) == 10, "찾기 자료")
@@ -132,8 +140,9 @@ for path, (text, info) in html.items():
         ok(unquote(h).split("#")[0] in known, f"{path}: 끊긴 고리 {unquote(h)}")
     if path.endswith("index.html"):
         canon = re.search(r'rel="canonical" href="(.*?)"', text).group(1)
-        ok(unquote(canon) == pages.SITE + "/" + path[: -len("index.html")] and "%" in canon or path == "index.html" or path.startswith("apt/"), f"{path}: canonical")
+        ok(unquote(canon) == pages.SITE + "/" + path[: -len("index.html")] and "%" in canon or path == "index.html" or path.startswith(("apt/", "admin/")), f"{path}: canonical")
     ok(("noindex" in text[:1500]) == (not info["index"]), f"{path}: noindex 는 정보와 같다")
+ok(not out["admin/index.html"][1]["index"] and all("/admin/" not in t.split("<body>")[1] for t, _ in html.values()), "관리자 쪽은 검색에 없고 고리도 없다")
 ok(len(set(titles)) == len(titles), "제목이 겹치지 않는다(같은 이름의 단지는 지번을 단다)")
 
 ok(not out["apt/11440-4/index.html"][1]["index"] and out["apt/11680-1/index.html"][1]["index"], "거래가 3건 안 되는 단지는 검색에 내놓지 않는다")

@@ -32,7 +32,7 @@ HERE = Path(__file__).parent
 KST = dt.timezone(dt.timedelta(hours=9))
 PAGE = 1000      # PostgREST 가 한 번에 주는 줄 수
 WORKERS = 6
-ASSETS = ("app.js", "calc.js", "style.css", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "og.png", "hero.svg", "find.js")
+ASSETS = ("app.js", "calc.js", "style.css", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "og.png", "hero.svg", "find.js", "visit.js", "admin.js")
 PARAM_KEYS = ("rates", "acquisition", "brokerage", "propertyTax", "guaranteeFeeRate", "taxCredit", "mortgage",
               "conversionCap", "defaults")
 MIN_ROWS = {"jip_complexes": 5000, "jip_sales": 80000, "jip_rents": 300000}  # 서울만 있을 때의 수. 이보다 적으면 만들지 않는다
@@ -136,7 +136,9 @@ def pick_params(rows: list[dict], today: dt.date) -> dict:
 
 # ── 쓰기 ──────────────────────────────────────────────────────────────────
 
-def build(comp: list[dict], deals: dict, p: dict, out: Path, today: dt.date, support: list[dict] | None = None) -> dict:
+def build(comp: list[dict], deals: dict, p: dict, out: Path, today: dt.date, support: list[dict] | None = None,
+          db: tuple[str, str] = ("", "")) -> dict:
+    """db: 방문 세기와 관리자 화면이 부를 (주소, 공개 열쇠)."""
     if out.exists():
         if not (out / ".jip").exists() and any(out.iterdir()):
             raise SystemExit(f"{out} 은 이 스크립트가 만든 폴더가 아니라 지우지 않았다")
@@ -152,6 +154,7 @@ def build(comp: list[dict], deals: dict, p: dict, out: Path, today: dt.date, sup
     for name in ASSETS:
         shutil.copyfile(HERE / "site" / name, out / name)
     put("params.js", "export default " + pages.js(p) + ";\n")
+    put("db.js", "export default " + pages.js(list(db)) + ";\n")
 
     urls, n, hidden = [], 0, 0
     for path, text, info in pages.render_all(comp, deals, p, REGIONS, today, support):
@@ -184,7 +187,7 @@ def main() -> None:
     if not a.gu and any(n[k] < v for k, v in MIN_ROWS.items()):
         sys.exit("자료가 모자라 만들지 않았다")
     p = json.loads(Path(a.params).read_text(encoding="utf-8")) if a.params else pick_params(params, today)
-    print("만듦:", build(comp, deals, p, Path(a.out), today, support), f"({time.time() - t0:.0f}초)")
+    print("만듦:", build(comp, deals, p, Path(a.out), today, support, (base, key)), f"({time.time() - t0:.0f}초)")
 
 
 if __name__ == "__main__":
