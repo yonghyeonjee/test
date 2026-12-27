@@ -1,0 +1,37 @@
+/* 문연약국 관리자 화면 전용(/admin/ 에서만 읽는다). 손님 쪽 style.css 에는 넣지 않는다. */
+#admin { display: grid; gap: 16px; margin-bottom: 24px; }
+#admin .card { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+#admin fieldset.card { margin: 0 0 12px; }
+#admin legend { padding: 0 6px; font-weight: 700; }
+#admin .f { display: grid; gap: 4px; }
+#admin .f > span { font-size: .9rem; font-weight: 600; }
+#admin input:not([type=checkbox]), #admin textarea, #admin select { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; }
+#admin textarea { font-family: ui-monospace, monospace; font-size: .85rem; }
+#admin .sw { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+#admin .msg { min-height: 1.4em; margin: 0; color: var(--main-ink); font-weight: 600; }
+#admin .msg.bad { color: var(--red); }
+#admin .ghost { background: transparent; }
+/* 관리자 방문자 통계 */
+#admin .stats { display: grid; gap: 12px; }
+#admin .range { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#admin .range input { width: auto; padding: 6px 8px; }
+#admin .chip { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-weight: 600; }
+#admin .chip.on { border-color: var(--ink); background: var(--ink); color: var(--card); }
+#admin .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#admin .tile { display: grid; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+#admin .tile span { font-size: .85rem; font-weight: 600; }
+#admin .tile b { font-size: 1.5rem; }
+#admin h3 { margin: 0; font-size: 1rem; }
+#admin .cols { display: flex; align-items: flex-end; gap: 2px; height: 120px; }
+#admin .cols span { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; }
+#admin .cols i { width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--main, #16a34a); }
+#admin .cols small { height: 1.2em; font-size: .7rem; color: var(--dim, #888); white-space: nowrap; }
+#admin .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#admin .bars { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+#admin .bars li { display: grid; grid-template-columns: minmax(0, 9em) 1fr auto; align-items: center; gap: 8px; font-size: .9rem; }
+#admin .bars li > * { min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-weight: 600; }
+#admin .bars li > b { min-width: 2em; text-align: right; }
+#admin .bars .k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#admin .bars li > .b { height: 10px; border-radius: 6px; background: var(--bg); }
+#admin .bars .b i { display: block; height: 100%; border-radius: 6px; background: var(--main, #16a34a); }
+@media (max-width: 560px) { #admin .grid2 { grid-template-columns: 1fr; } #admin .tile b { font-size: 1.2rem; } }

@@ -64,7 +64,74 @@ async function save(k, v, msg) {
   }
 }
 
+// 방문자 통계(sql/029). 기간을 한 번 고르면 모든 숫자가 그 기간으로 바뀐다.
+const REF = { google: "구글", naver: "네이버", daum: "다음", bing: "빙", kakao: "카카오", zum: "줌", jiwon: "나라지원", jip: "내집셈", 직접: "직접(주소·즐겨찾기)", instagram: "인스타그램", facebook: "페이스북", youtube: "유튜브" };
+const DEV = { mobile: "📱 휴대폰", tablet: "📟 태블릿", pc: "💻 컴퓨터" };
+const kday = (back = 0) => new Date(Date.now() + 9 * 3600000 - back * 86400000).toISOString().slice(0, 10);
+const num = (n) => Number(n || 0).toLocaleString("ko-KR");
+
+function bars(rows, label = (k) => k) {
+  const max = Math.max(1, ...rows.map((r) => r[1]));
+  if (!rows.length) return el("p", { className: "dim", textContent: "아직 없어요." });
+  return el("ol", { className: "bars" }, ...rows.map(([k, n]) =>
+    el("li", {}, el("span", { className: "k", textContent: label(k), title: label(k) }),
+      el("span", { className: "b" }, el("i", { style: `width:${(n / max) * 100}%` })), el("b", { textContent: num(n) }))));
+}
+
+function stats() {
+  const from = el("input", { type: "date", value: kday(6) });
+  const to = el("input", { type: "date", value: kday(0) });
+  const out = el("div", {}, el("p", { className: "dim", textContent: "불러오는 중…" }));
+  const presets = [["오늘", 0, 0], ["어제", 1, 1], ["7일", 6, 0], ["30일", 29, 0], ["90일", 89, 0]];
+  const chips = presets.map(([t, a, b]) => {
+    const c = el("button", { type: "button", className: "chip", textContent: t });
+    c.onclick = () => { from.value = kday(a); to.value = kday(b); load(); };
+    return c;
+  });
+  const mark = () => chips.forEach((c, i) => c.classList.toggle("on", from.value === kday(presets[i][1]) && to.value === kday(presets[i][2])));
+  async function load() {
+    if (!from.value || !to.value) return;
+    if (from.value > to.value) [from.value, to.value] = [to.value, from.value];
+    mark();
+    out.replaceChildren(el("p", { className: "dim", textContent: "불러오는 중…" }));
+    let s;
+    try {
+      s = await rpc("yakguk_admin_stats", { t: token, d1: from.value, d2: to.value });
+    } catch (err) {
+      if (/로그인/.test(err.message)) return login("로그인이 끝났어요. 다시 로그인해 주세요.");
+      return out.replaceChildren(el("p", { className: "msg bad", textContent: err.message }));
+    }
+    const pv = s.days.reduce((a, d) => a + d.pv, 0), uv = s.days.reduce((a, d) => a + d.uv, 0);
+    const tile = (icon, t, v, sub) => el("div", { className: "tile" }, el("span", { textContent: `${icon} ${t}` }), el("b", { textContent: v }), sub && el("small", { className: "dim", textContent: sub }));
+    const hours = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0"));
+    const hmax = Math.max(1, ...hours.map((h) => s.hour[h] || 0));
+    const dmax = Math.max(1, ...s.days.map((d) => d.uv));
+    out.replaceChildren(
+      el("div", { className: "tiles" },
+        tile("🙋", "방문자", num(uv), "하루에 처음 온 사람 수의 합"),
+        tile("📄", "본 쪽", num(pv), uv ? `한 사람이 ${(pv / uv).toFixed(1)}쪽` : ""),
+        tile("📅", "하루 평균", num(Math.round(uv / Math.max(1, s.days.length))), `${s.days.length}일`)),
+      s.days.length > 1 && el("div", { className: "card" }, el("h3", { textContent: "날짜별 방문자" }),
+        el("div", { className: "cols" }, ...s.days.map((d) => el("span", { title: `${d.day} · 방문자 ${num(d.uv)} · 본 쪽 ${num(d.pv)}` },
+          el("i", { style: `height:${(d.uv / dmax) * 100}%` }), el("small", { textContent: d.day.slice(8) }))))),
+      el("div", { className: "card" }, el("h3", { textContent: "시간대 (본 쪽)" }),
+        el("div", { className: "cols hours" }, ...hours.map((h) => el("span", { title: `${h}시 · ${num(s.hour[h])}` },
+          el("i", { style: `height:${((s.hour[h] || 0) / hmax) * 100}%` }), el("small", { textContent: +h % 3 ? "" : h }))))),
+      el("div", { className: "grid2" },
+        el("div", { className: "card" }, el("h3", { textContent: "들어온 곳" }), bars(s.ref, (k) => REF[k] || k)),
+        el("div", { className: "card" }, el("h3", { textContent: "기기" }), bars(Object.entries(s.device).sort((a, b) => b[1] - a[1]), (k) => DEV[k] || k))),
+      el("div", { className: "card" }, el("h3", { textContent: "많이 본 쪽" }), bars(s.page, (k) => (k === "/" ? "첫 화면" : k))),
+    );
+  }
+  from.onchange = to.onchange = load;
+  load();
+  return el("section", { className: "stats" }, el("h2", { textContent: "📊 방문자 통계" }),
+    el("div", { className: "range" }, ...chips, from, el("span", { textContent: "~" }), to), out,
+    el("p", { className: "dim", textContent: "로봇·관리자 본인은 세지 않아요. 사람을 알아볼 수 있는 값은 모으지 않고 날짜별 합계만 둬요." }));
+}
+
 async function panel() {
+  try { localStorage.setItem("yk-me", "1"); } catch { /* 이 브라우저는 세어질 수 있다 */ }
   const cfg = await settings().catch(() => ({}));
   const adsOn = cfg.ads_on === undefined ? true : cfg.ads_on === true || (cfg.ads_on && cfg.ads_on.on === true);
   const ads = cfg.ads || {};
@@ -142,6 +209,7 @@ async function panel() {
   };
 
   root.replaceChildren(
+    stats(),
     el("section", {}, el("h2", { textContent: "광고" }),
       el("p", { className: "dim", textContent: "켜 둔 자리만 보여요. 저장하면 방문자 화면에 바로(길어도 5분 안에) 나와요." }),
       el("label", { className: "sw card" }, on, " 광고 전체 켜기 (끄면 모든 자리가 사라져요)"),

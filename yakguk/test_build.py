@@ -117,6 +117,10 @@ pages = {"/" + unquote(f.parent.relative_to(out).as_posix() + "/").lstrip("."): 
 pages = {("/" if k == "//" else k): v for k, v in pages.items()}
 admin = pages.pop("/admin/")
 ok("noindex" in admin and "canonical" not in admin and "/admin.js" in admin and 'id="admin"' in admin, "관리자 쪽은 검색에서 빼고 admin.js 를 부른다")
+ok("/admin/a/" in admin and "/admin.css" in admin and "/app.js" not in admin, "관리자 쪽은 /admin/a/ 의 자기 코드만 읽고 손님 쪽 app.js 는 읽지 않는다")
+ok(not any("admin.js" in v or "admin.css" in v for v in pages.values()), "손님 쪽에는 관리자 코드가 없다")
+ok(not list((out / "a").rglob("admin*")), "손님 쪽 코드 폴더(/a/)에 관리자 파일이 없다")
+ok("#admin" not in next((out / "a").rglob("style.css")).read_text(encoding="utf-8"), "손님 쪽 style.css 에 관리자 모양이 없다")
 ok('data-ad=' not in admin, "관리자 쪽에는 광고 자리가 없다")
 want = {
     "/", "/about/", "/서울/", "/서울/강남구/", "/서울/강남구/역삼동/", "/서울/강남구/논현동/",

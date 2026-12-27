@@ -433,5 +433,39 @@ async function ads() {
   }
 }
 
+/** 방문 세기(sql/029). 날짜별 합계만 보낸다 — 사람을 알아볼 값은 보내지 않는다.
+ * 로봇·자동화 브라우저·관리자 본인·미리보기 주소는 세지 않는다. 그날 처음인지는 이 브라우저에 마지막 온 날짜만 적어 가린다. */
+function hit() {
+  const meta = document.querySelector('meta[name="yakguk-db"]');
+  if (!meta || location.hostname !== "yakguk.knowhow-it.com" || location.pathname.startsWith("/admin")) return;
+  const ua = navigator.userAgent || "";
+  if (navigator.webdriver || /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit/i.test(ua)) return;
+  let fresh = false;
+  try {
+    if (localStorage.getItem("yk-me")) return;
+    const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+    fresh = localStorage.getItem("yk-day") !== today;
+    localStorage.setItem("yk-day", today);
+  } catch { /* 저장소를 못 쓰면 처음 온 사람으로 세지 않는다 */ }
+  let ref = "";
+  try {
+    const h = document.referrer ? new URL(document.referrer).hostname : "";
+    if (h === location.hostname) ref = "";
+    else if (!h) ref = fresh ? "직접" : "";
+    else if (h.endsWith(".knowhow-it.com")) ref = h.split(".")[0]; // 나라지원(jiwon)·내집셈(jip)
+    else ref = (h.match(/(google|naver|daum|bing|kakao|zum|instagram|facebook|youtube)\./) || [])[1] || h.replace(/^www\./, "");
+  } catch { /* 주소를 못 읽으면 비워 둔다 */ }
+  const dev = /iPad|Tablet/i.test(ua) ? "tablet" : /Mobi|Android|iPhone/i.test(ua) ? "mobile" : "pc";
+  let page = location.pathname;
+  try { page = decodeURIComponent(page); } catch { /* 그대로 */ }
+  const [url, key] = meta.content.split("|");
+  fetch(`${url}/rest/v1/rpc/yakguk_hit`, {
+    method: "POST", keepalive: true,
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ p: page, r: ref, d: dev, fresh }),
+  }).catch(() => {});
+}
+
 if (box) start();
 ads();
+hit();
