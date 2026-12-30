@@ -3,6 +3,7 @@ indexing.py — 새로 생긴 쪽을 검색엔진에 바로 알린다(2026-10-15
 
 검색엔진이 스스로 찾아오기를 기다리면 채용 공고는 마감 뒤에야 색인되기도 한다. 하루치 새 주소를 모아
   1) IndexNow   — 네이버(서치어드바이저)·빙(api.indexnow.org, 빙·얀덱스 등이 나눠 받는다). 키 파일은 web/public/<KEY>.txt
+                  새 공고·사업이 붙은 기관·시·도 목록 쪽도 함께 보낸다(hubs, 2026-12-30).
   2) 구글 Indexing API — 채용 공고(JobPosting) 쪽만 허용된다. 서비스 계정(GOOGLE_INDEXING_SA) 또는 계정 로그인(GOOGLE_OAUTH_*)이 있을 때만.
                          하루 기본 한도 200건. 새 공고 먼저, 남으면 어제 마감된 공고(구글이 마감을 빨리 보게).
 에 보낸다. 주소는 정본 주소만(https://jiwon.knowhow-it.com/...). 실패해도 다른 쪽은 계속한다.
@@ -60,6 +61,50 @@ def collect(sb, hours: int) -> dict[str, list[str]]:
         "closed": [f"{SITE}/jobs/{enc(r['source_id'])}" for r in closed],
         "programs": [f"{SITE}/p/{enc(r['source_id'])}" for r in progs],
     }
+
+
+def enc_path(x: str) -> str:
+    """화면의 encodeURIComponent 와 같게( !'()* 는 그대로) — "한전KPS(주)" 같은 기관 이름이 정본 주소와 어긋나지 않게."""
+    return urllib.parse.quote(x, safe="!'()*")
+
+
+ORG_INDEX_MIN = 5  # web/lib/pubJobs.ts ORG_INDEX_MIN 과 같은 값 — 최근 365일 공고가 이보다 적은 기관 쪽은 noindex 다
+
+
+def hubs(sb, hours: int) -> list[str]:
+    """새 공고·새 사업이 붙은 목록 쪽(기관·시·도) 주소. IndexNow 로만 보낸다(2026-12-30).
+
+    최근 28일 네이버 채용 유입은 목록 쪽 939회 대 공고 상세 46회인데, 지금까지는 상세 주소만 알렸다.
+    목록 쪽은 새 공고가 붙은 날 내용이 바뀌니 그날만 알린다 — 바뀌지 않은 주소를 매일 다시 보내지 않는다.
+    기관 쪽은 화면이 색인을 켜는 기준(최근 365일 공고 ORG_INDEX_MIN 건 이상, getOrgRecentCounts)과 같게 고른다.
+    못 세면 기관 쪽은 보내지 않는다(noindex 쪽을 알리는 것보다 하루 거르는 편이 낫다).
+    """
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=hours)).isoformat()
+    cutoff = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)).date()
+    rows = (sb.table("job_posts").select("org,region").in_("source", ["gojobs", "alio"]).gte("first_seen_at", since)
+            .or_(f"end_date.gte.{cutoff.isoformat()},end_date.is.null").limit(2000).execute().data or [])
+    regions = sorted({r["region"] for r in rows if r.get("region")})
+    orgs = sorted({(r.get("org") or "").strip() for r in rows} - {""})
+    out = [f"{SITE}/jobs"] if rows else []
+    out += [f"{SITE}/jobs/region/{enc_path(s)}" for s in regions]
+    try:
+        n = {o: 0 for o in orgs}
+        year = (cutoff - dt.timedelta(days=365)).isoformat()
+        for i in range(0, len(orgs), 50):
+            chunk = orgs[i:i + 50]
+            for r in sb.table("job_org_recent").select("org,n12").in_("org", chunk).execute().data or []:
+                n[r["org"]] = n.get(r["org"], 0) + int(r.get("n12") or 0)
+            for r in (sb.table("job_posts").select("org").eq("source", "alio").gt("reg_date", year).in_("org", chunk)
+                      .limit(5000).execute().data or []):
+                n[r["org"]] = n.get(r["org"], 0) + 1
+        out += [f"{SITE}/jobs/org/{enc_path(o)}" for o in orgs if n.get(o, 0) >= ORG_INDEX_MIN]
+    except Exception as e:  # noqa: BLE001
+        print(f"목록 쪽: 기관 공고 수를 못 세어 기관 쪽은 거른다 {type(e).__name__}: {str(e)[:120]}", file=sys.stderr)
+    # 새 지원사업이 붙은 시·도 쪽(/area/<시·도>). 전국 사업(sido 없음)은 해당 없음.
+    progs = (sb.table("programs_public").select("sido").neq("source", "bizinfo_support").gte("first_seen_at", since)
+             .limit(2000).execute().data or [])
+    out += [f"{SITE}/area/{enc_path(s)}" for s in sorted({r["sido"] for r in progs if r.get("sido")})]
+    return out
 
 
 def indexnow(urls: list[str], dry: bool) -> None:
@@ -216,7 +261,15 @@ def main():
             print(f"  {k}: {u}")
     keep = google_worthy(sb, got["jobs"] + got["closed"])
     alio = lambda u: u.rsplit("/", 1)[-1].startswith("a")
-    indexnow([u for u in got["jobs"] if not alio(u) or u in keep] + got["programs"], a.dry)
+    try:
+        hub = hubs(sb, a.hours)
+    except Exception as e:  # noqa: BLE001 — 목록 쪽을 못 골라도 상세 주소는 보낸다
+        print(f"목록 쪽: 고르지 못해 거른다 {type(e).__name__}: {str(e)[:120]}", file=sys.stderr)
+        hub = []
+    print(f"목록 쪽(기관·시·도) {len(hub)}건")
+    for u in hub[:5]:
+        print(f"  hub: {urllib.parse.unquote(u)}")
+    indexnow([u for u in got["jobs"] if not alio(u) or u in keep] + got["programs"] + hub, a.dry)
     new_jobs = [u for u in got["jobs"] if u in keep]
     closed = [u for u in got["closed"] if u in keep]
     print(f"구글로 보낼 공고: 새 공고 {len(got['jobs'])} 중 {len(new_jobs)}, 어제 마감 {len(got['closed'])} 중 {len(closed)}"
