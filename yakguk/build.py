@@ -284,9 +284,22 @@ def by_place(p: dict) -> tuple:
     return (p["dong"] or "힣", p["name"])
 
 
+ICONS = ""  # site/icons.svg 의 주소. build() 가 채운다.
+# 화면의 꾸밈은 이모지 대신 한 벌의 선 아이콘(site/icons.svg)으로 그린다. 예전 이모지 자리는 여기서 아이콘으로 바꾼다.
+EMOJI_ICON = {"💊": "pill", "🏥": "clinic", "🚑": "siren", "🚨": "siren", "🌙": "moon", "☀️": "sun", "🗓️": "calendar", "📍": "pin",
+              "🗺️": "map", "💬": "help", "🧭": "layers", "🗂️": "layers", "⏰": "clock", "☎️": "phone", "📞": "phone", "📤": "share",
+              "🎁": "gift", "🏠": "house", "🔧": "shield"}
+
+
+def ic(name: str, cls: str = "i") -> str:
+    """선 아이콘 하나. 화면 읽어 주는 프로그램은 건너뛴다."""
+    return f'<svg class="{cls}" aria-hidden="true" focusable="false"><use href="{ICONS}#{name}"/></svg>'
+
+
 def em(icon: str) -> str:
-    """꾸밈 이모지. 화면 읽어 주는 프로그램은 건너뛴다."""
-    return f'<span class="e" aria-hidden="true">{icon}</span>'
+    """꾸밈. 아이콘이 있는 것은 선 아이콘으로, 없는 것은 이모지로 둔다."""
+    name = EMOJI_ICON.get(icon)
+    return ic(name) if name else f'<span class="e" aria-hidden="true">{icon}</span>'
 
 
 def h2(icon: str, text: str, anchor: str = "") -> str:
@@ -312,7 +325,46 @@ def fold(items: list[str], show: int, cls: str) -> str:
     return out
 
 
-def rows(places: list[dict], chips, cap: int | None = None, more: str = "", show: int = SHOW) -> str:
+LD_TYPE = {"pharmacy": "Pharmacy", "hospital": "MedicalClinic", "emergency": "Hospital"}
+LD_DAY = {"1": "Monday", "2": "Tuesday", "3": "Wednesday", "4": "Thursday", "5": "Friday", "6": "Saturday", "7": "Sunday", "8": "PublicHolidays"}
+
+
+def place_ld(p: dict) -> dict:
+    """한 곳의 schema.org 자료(Pharmacy·MedicalClinic·Hospital): 이름·전화·주소·좌표·요일별 영업시간."""
+    x: dict = {"@type": LD_TYPE.get(p["kind"], "MedicalOrganization"), "name": p["name"]}
+    if p.get("tel"):
+        x["telephone"] = p["tel"]
+    if p.get("addr"):
+        x["address"] = {"@type": "PostalAddress", "streetAddress": p["addr"], "addressCountry": "KR"}
+    if p.get("lat") is not None and p.get("lng") is not None:
+        x["geo"] = {"@type": "GeoCoordinates", "latitude": round(p["lat"], 5), "longitude": round(p["lng"], 5)}
+    same: dict = {}
+    for d, v in sorted((p.get("hours") or {}).items()):
+        if d in LD_DAY and v:
+            same.setdefault(tuple(v), []).append(LD_DAY[d])
+    spec = []
+    for (a, b), days in same.items():
+        b = "2400" if b == "2359" else b
+        spec.append({"@type": "OpeningHoursSpecification", "dayOfWeek": days, "opens": clock(a), "closes": "23:59" if b == "2400" else clock(b)})
+    if spec:
+        x["openingHoursSpecification"] = spec
+    if p["kind"] == "emergency":
+        x["medicalSpecialty"] = "Emergency"
+    return x
+
+
+def list_ld(name: str, places: list[dict]) -> dict:
+    """목록 쪽의 ItemList. 쪽에 글로 적은 곳만 넣는다."""
+    return {"@context": "https://schema.org", "@type": "ItemList", "name": name, "numberOfItems": len(places),
+            "itemListElement": [{"@type": "ListItem", "position": i, "item": place_ld(p)} for i, p in enumerate(places, 1)]}
+
+
+def pid(p: dict) -> str:
+    """목록의 한 곳을 가리키는 이름(검색 결과가 이 자리로 건너뛴다). 이름·주소로 만들어 자료를 다시 받아도 같다."""
+    return "p" + hashlib.md5(f'{p["name"]}|{p["addr"] or ""}'.encode()).hexdigest()[:7]
+
+
+def rows(places: list[dict], chips, cap: int | None = None, more: str = "", show: int = SHOW, ids: bool = False) -> str:
     """검색에 읽히라고 HTML 에 적는 목록: 이름 · 전화 · 영업시간 알약 · 주소. chips(p) 는 [(글, 여는 날인가)]."""
     cut = places if cap is None else places[:cap]
     off = ' class="off"'
@@ -320,7 +372,7 @@ def rows(places: list[dict], chips, cap: int | None = None, more: str = "", show
     def li(p: dict) -> str:
         call = f' <a class="r-call" href="tel:{p["tel"].replace("-", "")}">{em("📞")}{p["tel"]}</a>' if p["tel"] else ""
         hrs = " ".join(f"<span{'' if on else off}>{escape(t)}</span>" for t, on in chips(p))
-        return (f'<li><div class="r-top"><b>{escape(p["name"])}</b>{call}</div>' + (f'<p class="hrs">{hrs}</p>' if hrs else "")
+        return (f'<li{f' id="{pid(p)}"' if ids else ""}><div class="r-top"><h3 class="r-name">{escape(p["name"])}</h3>{call}</div>' + (f'<p class="hrs">{hrs}</p>' if hrs else "")
                 + (f'<p class="r-addr">{escape(p["addr"])}</p>' if p["addr"] else "") + "</li>")
 
     rest = f'<p class="dim">이 밖에 {len(places) - len(cut):,}곳이 더 있어요. {more}</p>' if len(places) > len(cut) else ""
@@ -355,7 +407,8 @@ class Site:
                 f'<a href="{u}"{cur if i == len(trail) - 1 else ""}>{e(n)}</a>' for i, (n, u) in enumerate(trail)) + "</nav>"
         ld = list(ld)
         if url == "/":
-            ld.append({"@context": "https://schema.org", "@type": "WebSite", "name": NAME, "alternateName": [f"{NAME} - {TAGLINE}", "문 연 약국"], "url": SITE + "/", "inLanguage": "ko"})
+            ld.append({"@context": "https://schema.org", "@type": "WebSite", "name": NAME, "alternateName": [f"{NAME} - {TAGLINE}", "문 연 약국"], "url": SITE + "/", "inLanguage": "ko",
+                       "publisher": {"@type": "Organization", "name": NAME, "url": SITE + "/", "logo": {"@type": "ImageObject", "url": SITE + "/apple-touch-icon.png", "width": 180, "height": 180}}})
         if crumbs:
             ld.append({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
                 {"@type": "ListItem", "position": i, "name": n, "item": SITE + u} for i, (n, u) in enumerate([(NAME, "/"), *crumbs], 1)]})
@@ -374,16 +427,24 @@ class Site:
 <title>{e(title)}</title><meta name="description" content="{e(desc)}">{robots}
 <meta property="og:site_name" content="{NAME}"><meta property="og:type" content="website"><meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{full}">
-<meta property="og:image" content="{SITE}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="{SITE}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="{NAME} — 지금 문 연 약국·병원을 지도와 영업시간으로 찾는 서비스"><meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark"><meta name="theme-color" content="#0b7a57">
 <link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="{self.assets}/style.css">{f'<link rel="stylesheet" href="{self.admin_assets}/admin.css">' if admin else f'<script type="module" src="{self.assets}/app.js"></script>'}
-<noscript><style>#finder,.quick,#near,#where{{display:none}}</style></noscript>{script}</head>
-<body><header class="bar"><a class="brand" href="/"><img src="/icon.svg" width="26" height="26" alt="">{NAME}</a><span class="bar-r"><button class="share" type="button" data-share hidden>{em("📤")}공유</button><a class="sos" href="tel:119">{em("🚨")}응급 119</a></span></header>
-<main>{nav}{body}{ad("bottom") if not noindex else ""}</main>
-<footer><p class="tip">{em("☎️")}<span><b>가기 전에 꼭 전화해 보세요.</b> 실제 영업시간은 자료와 다를 수 있어요. 공휴일과 명절에는 바뀌는 곳이 많아요.</span></p>
-<p>자료: 국립중앙의료원·한국천문연구원(공공데이터포털) · {e(self.updated)} 기준 · <a href="/about/">자료와 쓰는 법</a></p>
-<nav class="family" aria-label="함께 보면 좋은 곳"><a href="https://jiwon.knowhow-it.com/">{em("🎁")}<span><b>나라지원</b><small>받을 수 있는 정부지원금 찾기</small></span></a><a href="https://jip.knowhow-it.com/">{em("🏠")}<span><b>내집셈</b><small>매매·전세·월세 뭐가 나을까</small></span></a></nav></footer></body></html>
+<noscript><style>#finder,.quick,#near,#where,.sbox,.tabbar,.hero-search{{display:none}}</style></noscript>{script}</head>
+<body class="{'adm' if admin else ''}"><a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="bar"><div class="bar-in"><a class="brand" href="/" aria-label="{NAME} 첫 화면"><img src="/icon.svg" width="30" height="30" alt="{NAME} 로고"><span>{NAME}</span></a>
+{'' if admin else f'<button class="sbox" type="button" data-search aria-haspopup="dialog">{ic("search")}<span>동네·약국 이름으로 찾기</span></button>'}
+<span class="bar-r">{'' if admin else f'<button class="icon-btn" type="button" data-share hidden aria-label="이 쪽 공유">{ic("share")}</button>'}<a class="sos" href="tel:119">{ic("siren")}<span>119</span></a></span></div></header>
+<main id="main">{nav}{body}{ad("bottom") if not noindex else ""}</main>
+<footer><div class="foot-in">
+<p class="tip">{ic("phone")}<span><b>가기 전에 꼭 전화해 보세요</b>실제 영업시간은 자료와 다를 수 있어요. 공휴일과 명절에는 바뀌는 곳이 많아요.</span></p>
+<nav class="family" aria-label="함께 보면 좋은 곳"><a href="https://jiwon.knowhow-it.com/"><span class="fi fi-g">{ic("gift")}</span><span><b>나라지원</b><small>받을 수 있는 정부지원금 찾기</small></span>{ic("chev", "i go")}</a><a href="https://jip.knowhow-it.com/"><span class="fi fi-h">{ic("house")}</span><span><b>내집셈</b><small>매매·전세·월세 뭐가 나을까</small></span>{ic("chev", "i go")}</a></nav>
+<div class="foot-meta"><a class="brand sm" href="/"><img src="/icon.svg" width="22" height="22" alt="">{NAME}</a><p>{TAGLINE} · 가입 없이 무료</p>
+<p>자료: 국립중앙의료원·한국천문연구원(공공데이터포털) · {e(self.updated)} 기준</p><p><a href="/about/">자료와 쓰는 법</a> · <a href="/#regions">지역으로 찾기</a></p></div></div></footer>
+{'' if admin else f'<nav class="tabbar" aria-label="빠른 이동"><a href="/" data-tab="home">{ic("home")}<span>홈</span></a><a href="/#near" data-tab="near">{ic("locate")}<span>내 주변</span></a><button type="button" data-tab="search" data-search>{ic("search")}<span>찾기</span></button><button type="button" data-tab="fav" data-fav>{ic("star")}<span>즐겨찾기</span></button></nav>'}
+</body></html>
 """
 
     def finder(self, area: str = "", gu: str = "", dongs: list[tuple[str, str]] = (), picked: str = "", near: bool = True) -> str:
@@ -397,7 +458,7 @@ class Site:
                 f'<option value="{escape(v)}"{" selected" if v == picked else ""}>{escape(name)}</option>' for v, name in dongs) + "</select>"
         tab = lambda kind, icon, name, on="false": f'<button type="button" data-kind="{kind}" aria-pressed="{on}">{em(icon)}{name}</button>'
         chip = lambda when, label, on="false": f'<button type="button" data-when="{when}" aria-pressed="{on}">{label}</button>'
-        btn = f'<button id="near" type="button">{em("📍")}내 주변에서 찾기</button><p id="where" role="status"></p>' if near else ""
+        btn = f'<button id="near" type="button">{ic("locate")}내 주변에서 찾기</button><p id="where" role="status"></p>' if near else ""
         idle, wait = ("", ' aria-busy="true">' + '<li class="place skel"></li>' * 3) if area else (' class="idle"', ">")
         return f"""<section id="finder"{idle} data-area="{escape(area)}" data-gu="{escape(gu)}"><h2 class="sr">지금 문 연 곳 찾기</h2>
 {btn}<div class="ctrl"><div class="tabs" role="group" aria-label="찾는 곳">{tab("p", "💊", "약국", "true")}{tab("h", "🏥", "병원·의원")}{tab("e", "🚑", "응급실")}</div>
@@ -416,10 +477,11 @@ class Site:
             out += f'<li class="{cls}">{cell}</li>' if cls else f"<li>{cell}</li>"
         return f'<ul class="stats">{out}</ul>'
 
-    @staticmethod
-    def head(h1: str, lead: str, stats: str = "") -> str:
-        """쪽 머리: 오늘 날짜(app.js 가 적는다) · 제목 · 숫자 알약 · 한 줄 설명."""
-        return f'<p id="today" class="eyebrow"></p><h1>{h1}</h1>{stats}<p class="lead">{lead}</p>'
+    def head(self, h1: str, lead: str, stats: str = "", place: str = "") -> str:
+        """쪽 머리: 오늘 날짜(app.js 가 적는다) · 제목 · 숫자 알약 · 한 줄 설명. place 가 있으면 지역 지도 그림을 곁들인다."""
+        art = (f'<img class="head-art" src="{self.assets}/area.svg" width="120" height="96" alt="{escape(place)} 약국·병원 위치를 표시한 지도 그림">'
+               if place else "")
+        return f'<div class="phead">{art}<p id="today" class="eyebrow"></p><h1>{h1}</h1></div>{stats}<p class="lead">{lead}</p>'
 
     @staticmethod
     def crumbs(node: Node) -> list[tuple[str, str]]:
@@ -433,13 +495,13 @@ class Site:
         """시·군·구를 고르는 쪽. 세종은 시·군·구가 없어 area_page 로 만든다."""
         name, ph, er, e = node.label, n_of(node), sorted(node.of("emergency"), key=lambda p: (p["addr"] or "", p["name"])), escape
         body = self.head(f"{e(name)} 약국·병원 찾기", f"{e(name)}에서 지금 문 연 약국·병원·응급실을 찾아보세요. 시·군·구를 고르면 일요일·공휴일·밤늦게 여는 약국이 나와요.",
-                         self.stats([("💊", "약국", ph, "", ""), ("🏥", "병원·의원", n_of(node, "hospital"), "", ""), ("🚑", "응급실", len(er), "#er", "s-er")]))
+                         self.stats([("💊", "약국", ph, "", ""), ("🏥", "병원·의원", n_of(node, "hospital"), "", ""), ("🚑", "응급실", len(er), "#er", "s-er")]), name)
         body += self.finder() + ad("top") + h2("🗺️", f"{e(name)} 시·군·구") + links(sorted((k.name, k.url, n_of(k)) for k in node.kids.values()))
         if er:
             body += h2("🚑", f"{e(name)} 응급실 {len(er)}곳", "er") + ER_NOTE + rows(er, lambda p: [])
         title = f"{name} 약국·병원 찾기 · 일요일·공휴일·심야 문 여는 곳 | {NAME}"
         desc = f"{name} 약국 {ph:,}곳, 병원·의원 {n_of(node, 'hospital'):,}곳, 응급실 {len(er)}곳. 지금 영업 중인 곳과 일요일·공휴일·밤늦게 여는 약국을 시·군·구별로 찾아보세요."
-        return self.page(title, desc, node.url, body, self.crumbs(node))
+        return self.page(title, desc, node.url, body, self.crumbs(node), ld=[list_ld(f"{name} 응급실", er)] if er else [])
 
     def area_page(self, node: Node) -> str:
         """시·군·구(와 구가 있는 시의 구) 쪽."""
@@ -459,7 +521,7 @@ class Site:
         stats = self.stats([("💊", "약국", len(ph), "", ""), ("☀️", "일요일", len(sun), "#sun", "s-sun"), ("🗓️", "공휴일", len(hol), "#hol", "s-hol"),
                             *([("🌙", "심야", len(late), "#late", "s-late")] if late else []),
                             *([("🏥", "병원·의원", len(ho), "", "")] if ho else []), *([("🚑", "응급실", len(er), "#er", "s-er")] if er else [])])
-        body = self.head(f"{e(label)} 약국·병원", f"{e(label)}에서 지금 문 연 약국·병원·응급실을 찾아보세요.", stats)
+        body = self.head(f"{e(label)} 약국·병원", f"{e(label)}에서 지금 문 연 약국·병원·응급실을 찾아보세요.", stats, label)
         body += self.finder("/".join(city.path), node.path[-1] if node.level == "gu" else "", sorted(dongs, key=lambda x: x[1])) + ad("top")
         if er:
             where = e(city.label) if node.level == "gu" else e(label)
@@ -490,7 +552,8 @@ class Site:
         title = f"{label} 약국 · 일요일·공휴일·심야 문 여는 약국과 병원 | {NAME}"
         desc = (f"{label} 약국 {len(ph):,}곳 가운데 일요일에 {len(sun):,}곳, 공휴일에 {len(hol):,}곳이 문을 열어요. "
                 f"지금 영업 중인 약국·병원·응급실과 밤늦게 여는 약국을 전화번호·영업시간과 함께 찾아보세요.")
-        return self.page(title, desc, node.url, body, self.crumbs(node))
+        ld = [list_ld(f"{label} 일요일에 여는 약국", sun[:CAP])] if sun else []
+        return self.page(title, desc, node.url, body, self.crumbs(node), ld=ld)
 
     def dong_page(self, node: Node) -> str:
         """동네 쪽. 그 동네 약국을 모두, 병의원은 CAP_HOSPITAL 곳까지 글로 적는다."""
@@ -504,9 +567,9 @@ class Site:
         opts = [(f"{gu}|{d.path[-1]}" if gu else d.path[-1], d.path[-1]) for d in sibs]
         stats = self.stats([("💊", "약국", len(ph), "#ph", ""), ("☀️", "일요일", sun, "", "s-sun"), ("🗓️", "공휴일", hol, "", "s-hol"),
                             *([("🏥", "병원·의원", len(ho), "#ho", "")] if ho else [])])
-        body = self.head(f"{e(label)} 약국·병원", f"{e(label)} 약국 {len(ph):,}곳의 요일별 영업시간과 지금 문 연 곳이에요.", stats)
+        body = self.head(f"{e(label)} 약국·병원", f"{e(label)} 약국 {len(ph):,}곳의 요일별 영업시간과 지금 문 연 곳이에요.", stats, label)
         body += self.finder("/".join(city.path), gu, opts, f"{gu}|{dong}" if gu else dong) + ad("top")
-        body += h2("💊", f"{e(label)} 약국 {len(ph):,}곳 영업시간", "ph") + rows(ph, lambda p: week_parts(p["hours"])) + ad("mid")
+        body += h2("💊", f"{e(label)} 약국 {len(ph):,}곳 영업시간", "ph") + rows(ph, lambda p: week_parts(p["hours"]), ids=True) + ad("mid")
         if ho:
             body += h2("🏥", f"{e(label)} 병원·의원 {len(ho):,}곳", "ho") + rows(ho, lambda p: week_parts(p["hours"]), CAP_HOSPITAL, "위 목록에서 ‘병원·의원’을 누르면 모두 볼 수 있어요.")
         others = [d for d in sibs if d is not node]
@@ -515,24 +578,34 @@ class Site:
         title = f"{label} 약국 {len(ph):,}곳 영업시간 · 일요일·공휴일 문 여는 곳 | {NAME}"
         desc = (f"{label} 약국 {len(ph):,}곳" + (f"과 병원·의원 {len(ho):,}곳" if ho else "") + f"의 요일별 영업시간과 전화번호. "
                 f"일요일에 {sun:,}곳, 공휴일에 {hol:,}곳이 문을 열어요. 지금 영업 중인 곳을 바로 확인하세요.")
-        return self.page(title, desc, node.url, body, self.crumbs(node))
+        ld = [list_ld(f"{label} 약국", ph)] + ([list_ld(f"{label} 병원·의원", ho[:CAP_HOSPITAL])] if ho else [])
+        return self.page(title, desc, node.url, body, self.crumbs(node), ld=ld)
 
     def home(self, tops: list[Node]) -> str:
         n = {k: sum(n_of(t, k) for t in tops) for k in CODE}
         # 바로 찾기: 누르면 갈래·때를 고르고 내 주변에서 찾는다(site/app.js 의 data-go)
-        tile = lambda go, cls, icon, name: f'<li><button type="button" data-go="{go}"><span class="q {cls}" aria-hidden="true">{icon}</span>{name}</button></li>'
-        tiles = (tile("p,now", "q-now", "💊", "문 연 약국") + tile("p,late", "q-late", "🌙", "심야 약국") + tile("p,sun", "q-sun", "☀️", "일요일 약국")
-                 + tile("p,hol", "q-hol", "🗓️", "공휴일 약국") + tile("h,now", "q-hos", "🏥", "문 연 병원") + tile("e,now", "q-er", "🚑", "응급실"))
-        faq = "".join(f"<details><summary>{escape(q)}</summary><p>{escape(a)}</p></details>" for q, a in FAQ)
-        body = f"""<section class="hero"><img class="hero-art" src="{self.assets}/hero.svg" width="220" height="170" alt="" fetchpriority="high">
-<p id="today" class="eyebrow"></p><h1><span class="h1-brand">{NAME}</span> 지금 문 연 <span class="nb">약국·병원 찾기</span></h1>
+        tile = lambda go, cls, icon, name, sub: (f'<li><button type="button" data-go="{go}"><span class="q {cls}">{ic(icon)}</span>'
+                                                 f'<span class="qt"><b>{name}</b><small>{sub}</small></span></button></li>')
+        tiles = (tile("p,now", "q-now", "pill", "문 연 약국", "지금 영업 중") + tile("p,late", "q-late", "moon", "심야 약국", "밤 10시 이후")
+                 + tile("p,sun", "q-sun", "sun", "일요일 약국", "휴일 당번") + tile("p,hol", "q-hol", "calendar", "공휴일 약국", "명절·연휴")
+                 + tile("h,now", "q-hos", "clinic", "문 연 병원", "의원·치과·한의원") + tile("e,now", "q-er", "siren", "응급실", "24시간"))
+        faq = "".join(f'<details><summary>{escape(q)}{ic("down", "i tog")}</summary><p>{escape(a)}</p></details>' for q, a in FAQ)
+        steps = "".join(f'<li><span class="sn">{i}</span><b>{t}</b><small>{s}</small></li>' for i, (t, s) in enumerate((
+            ("위치 허용 또는 동네 고르기", "가입·설치 없이 바로 써요"), ("지금 문 연 곳만 골라 보기", "약국·병원·응급실, 심야·휴일까지"), ("전화하고 길찾기", "카카오맵·네이버 지도·티맵으로")), 1))
+        body = f"""<section class="hero" aria-labelledby="hero-t"><div class="hero-in">
+<p id="today" class="eyebrow live"></p>
+<h1 id="hero-t"><span class="h1-brand">{NAME}</span> <span class="nb">지금 문 연</span> <span class="nb">약국·병원 찾기</span></h1>
 <p class="hero-sub">일요일·공휴일·밤늦게도, 지금 여는 곳만 골라 보여 드려요.</p>
-<button id="near" type="button">{em("📍")}내 주변에서 찾기</button><p id="where" role="status"></p></section>
-<h2 class="sr">바로 찾기</h2><ul class="quick">{tiles}</ul>
+<div class="hero-cta"><button id="near" type="button">{ic("locate")}내 주변 문 연 곳 찾기</button>
+<button class="hero-search" type="button" data-search>{ic("search")}<span>동네·약국 이름</span></button></div><p id="where" role="status"></p></div>
+<img class="hero-art" src="{self.assets}/hero.svg" width="220" height="170" alt="밤에도 불이 켜진 약국과 위치 핀 그림" fetchpriority="high"></section>
+<section class="sec" aria-labelledby="quick-t"><h2 id="quick-t" class="sr">바로 찾기</h2><ul class="quick">{tiles}</ul></section>
+<section class="mine" id="mine" hidden aria-label="내가 저장한 곳"></section>
 {self.finder(near=False)}{ad("top")}
-<ul class="counts"><li><b>{n['pharmacy']:,}</b><span>전국 약국</span></li><li><b>{n['hospital']:,}</b><span>병원·의원</span></li><li><b>{n['emergency']:,}</b><span>응급실</span></li></ul>
-{h2("🗺️", "지역으로 찾기", "regions")}{links([(t.label, t.url, n_of(t)) for t in tops], "areas sido")}{ad("mid")}
-{h2("💬", "자주 묻는 것")}<div class="faq">{faq}</div>"""
+<ul class="counts" aria-label="전국 자료 수"><li><b>{n['pharmacy']:,}</b><span>전국 약국</span></li><li><b>{n['hospital']:,}</b><span>병원·의원</span></li><li><b>{n['emergency']:,}</b><span>응급실</span></li></ul>
+<section class="sec" aria-labelledby="regions"><div class="sec-h"><h2 id="regions">{ic("map")}지역으로 찾기</h2><span class="dim">시·도를 고르세요</span></div>{links([(t.label, t.url, n_of(t)) for t in tops], "areas sido")}</section>{ad("mid")}
+<section class="sec how" aria-labelledby="how-t"><h2 id="how-t">{ic("check")}이렇게 써요</h2><ol class="steps">{steps}</ol></section>
+<section class="sec" aria-labelledby="faq-t"><h2 id="faq-t">{ic("help")}자주 묻는 것</h2><div class="faq">{faq}</div></section>"""
         ld = [{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}]
         return self.page(f"{NAME} - {TAGLINE} (일요일·공휴일·심야)",
@@ -586,7 +659,7 @@ def build(places: list[dict], holidays: list[dict], out: Path, settings: dict | 
 
     js = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
     src = HERE / "site"
-    code = ("app.js", "open.js", "map.js", "style.css", "hero.svg", "empty.svg")  # 손님 쪽
+    code = ("app.js", "open.js", "map.js", "style.css", "hero.svg", "empty.svg", "area.svg", "icons.svg")  # 손님 쪽
     assets = "/a/" + hashlib.sha256(b"".join((src / f).read_bytes() for f in code)).hexdigest()[:12]
     for f in code:
         (out / assets[1:]).mkdir(parents=True, exist_ok=True)
@@ -599,12 +672,16 @@ def build(places: list[dict], holidays: list[dict], out: Path, settings: dict | 
         shutil.copyfile(src / "admin" / f, out / admin_assets[1:] / f)
     for f in (src / "static").iterdir():
         shutil.copyfile(f, out / f.name)
+    global ICONS
+    ICONS = f"{assets}/icons.svg"
     at = dt.datetime.fromisoformat(max(p["fetched_at"] for p in places)).astimezone(KST)
     seo = settings.get("seo") if isinstance(settings.get("seo"), dict) else {}
     site = Site(assets, f"{at.year}년 {at.month}월 {at.day}일", seo, db, admin_assets)
 
     tops, lost = tree(places)
     urls = ["/", "/about/"]
+    find_areas: list = []
+    find_places: list = []
     for top in tops:
         for node in top.walk():
             # 세종은 시·군·구가 없어 시·도 쪽이 곧 지역 쪽이다.
@@ -612,6 +689,10 @@ def build(places: list[dict], holidays: list[dict], out: Path, settings: dict | 
             html = site.dong_page(node) if node.level == "dong" else site.area_page(node) if is_area else site.sido_page(node)
             put("/".join(node.path) + "/index.html", html)
             urls.append(node.url)
+            # 찾기 칸(site/app.js)이 쓰는 목록: 지역 이름, 그리고 동네 쪽에 적힌 약국 이름
+            find_areas.append([node.label, node.url, n_of(node)])
+            if node.level == "dong":
+                find_places.extend([p["name"], len(find_areas) - 1, pid(p)[1:]] for p in node.rows if p["kind"] == "pharmacy")  # [이름, find-areas 의 차례, 자리 이름]
             if is_area and node.level != "gu":
                 got = sorted(node.rows, key=lambda p: p["name"])
                 for file, kinds in (("p", ("pharmacy", "emergency")), ("h", ("hospital",))):
@@ -628,6 +709,8 @@ def build(places: list[dict], holidays: list[dict], out: Path, settings: dict | 
         put(f"data/tiles-{file}.json", js(sorted(tiles)))
     put("data/e.json", js([row(p) for p in placed if p["kind"] == "emergency" and p["lat"] is not None]))
     put("data/holidays.json", js({h["day"]: h["name"] for h in holidays}))
+    put("data/find-areas.json", js(find_areas))
+    put("data/find-places.json", js(sorted(find_places)))
 
     put("index.html", site.home(tops))
     put("about/index.html", site.about())
