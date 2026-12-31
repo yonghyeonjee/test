@@ -413,6 +413,8 @@ def page(title: str, desc: str, path: str, body: str, crumbs: list[tuple[str, st
     _, alt, share = PICS.get(path) or PICS.get(og) or PICS[""]
     day = f'<time datetime="{updated.isoformat()}">{updated.year}년 {updated.month}월 {updated.day}일</time> 기준이에요. ' if updated else ""
     canon = f'<link rel="canonical" href="{url}">' if updated else ""
+    if updated and not path:  # 네이버 서치어드바이저 소유확인은 첫 화면만 본다. 지우면 소유확인이 풀린다
+        canon += '<meta name="naver-site-verification" content="8711447ee3b310f5892a13c9e71a96d5744a6a9e">'
     ld = graph(title, desc, path, full, kind, main, about, modified or updated) if updated else ""
     return f"""<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
