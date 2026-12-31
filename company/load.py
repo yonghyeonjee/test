@@ -144,4 +144,12 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit as e:
+        if e.code not in (None, 0):
+            print(f"::error::{e.code}")
+        raise
+    except Exception as e:  # 실행 요약에 까닭이 남게 한다
+        print(f"::error::{type(e).__name__}: {str(e)[:300]}")
+        raise
