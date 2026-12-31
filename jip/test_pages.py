@@ -186,6 +186,7 @@ faq = next(x for x in json.loads(re.search(r'ld\+json">(.*?)</script>', out["ind
 ok(all(q["name"] in out["index.html"][0] and q["acceptedAnswer"]["text"] in out["index.html"][0] for q in faq["mainEntity"]), "묻고 답하기 스키마는 쪽에 보이는 글과 같다")
 ok("canonical" not in out["404.html"][0] and "map.kakao.com" in out["apt/11680-1/index.html"][0] and "map.naver.com" in out["apt/11680-1/index.html"][0], "404 에는 canonical 이 없고 아파트 쪽에는 지도가 있다")
 ok("image:loc" in pages.sitemap(urls), "사이트맵의 그림")
+ok([p for p, v in out.items() if "naver-site-verification" in str(v[0])] == ["index.html"], "네이버 소유확인 태그는 첫 화면에만 있다")
 
 print("pages: 실패", fails)
 sys.exit(1 if fails else 0)
