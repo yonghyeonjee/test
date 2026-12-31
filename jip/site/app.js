@@ -4,6 +4,7 @@
 // 바깥에서 온 글자(아파트 이름 등)는 textContent 로만 넣는다.
 import P from "./params.js";
 import { buyCost, conversionRate, monthlyPayment, scenario } from "./calc.js";
+import { search } from "./search.js";
 import { paint, recent, share, toast, toggle, visited } from "./saved.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -158,6 +159,7 @@ function initCharts() {
  * 빈칸이면 최근 본 아파트를, 글자를 넣으면 지역과 아파트를 보여 준다. 위아래 화살표로 고른다.
  * 칸에 data-pick 이 있으면 쪽을 옮기지 않고 고른 일련번호를 pick 이벤트로 알린다.
  */
+const SHOW = 30;
 function initFind() {
   let all = null;
   let places = [];  // [이름, 덧말, 주소]
@@ -201,14 +203,9 @@ function initFind() {
           .sort((x, y) => norm(x[0]).indexOf(q) - norm(y[0]).indexOf(q) || x[0].length - y[0].length).slice(0, 3);
         for (const [name, sub, href] of near) list.append(item("📍", name, sub, encodeURI(href)));
       }
-      const hits = [];
-      for (const row of all) {  // [일련번호, 이름, 구, 동]
-        const at = norm(row[1]).indexOf(q);
-        if (at >= 0) hits.push([at, row]);
-        else if (norm(row[3] + row[1]).includes(q) || norm(row[2] + row[3]).includes(q)) hits.push([50, row]);
-      }
-      hits.sort((a, b) => a[0] - b[0] || a[1][1].length - b[1][1].length || a[1][1].localeCompare(b[1][1], "ko"));
-      for (const [, [seq, name, gu, dong]] of hits.slice(0, 12)) list.append(item("🏢", name, `${gu} ${dong}`, `/apt/${seq}/`, seq));
+      const hits = search(all, input.value);
+      for (const [seq, name, gu, dong] of hits.slice(0, SHOW)) list.append(item("🏢", name, `${gu} ${dong}`, `/apt/${seq}/`, seq));
+      if (hits.length > SHOW) list.append(h("li", { class: "none", text: `${num(hits.length - SHOW)}곳이 더 있어요. “시흥 신명”처럼 지역을 함께 넣어 보세요.` }));
       if (!list.children.length) list.append(h("li", { class: "none", text: "찾는 아파트가 없어요. 이름을 줄여서 넣어 보세요." }));
       list.hidden = false;
     };

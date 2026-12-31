@@ -97,6 +97,10 @@ ok("서울·경기·인천 아파트 10곳" in out["index.html"][0], "첫 화면
 ok("apt/99999-6/index.html" not in out, "서울 밖 단지는 만들지 않는다")
 ok(len(json.loads(out["search.json"][0])) == 10 and len(json.loads(out["match.json"][0])) == 10, "찾기 자료")
 
+ok(pages.name_key("신명 아파트") == "신명" and pages.name_key("아파트") == "아파트", "이름 끝의 아파트는 떼고 견준다")
+twin = out["apt/11140-7/index.html"][0]
+ok('id="same"' in twin and "/apt/28110-8/" in twin and "인천 중구 신당동" in twin and 'id="same"' not in out["apt/11440-5/index.html"][0], "이름이 같은 다른 아파트")
+
 SITE_DIR = Path(__file__).parent / "site"
 icons = set(re.findall(r'<symbol id="(\w+)"', (SITE_DIR / "icons.svg").read_text(encoding="utf-8")))
 app_icons = set(re.findall(r'": "(\w+)"', re.search(r"const ICON = \{(.*?)\};", (SITE_DIR / "app.js").read_text(encoding="utf-8"), re.S).group(1)))

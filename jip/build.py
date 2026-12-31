@@ -33,7 +33,7 @@ KST = dt.timezone(dt.timedelta(hours=9))
 PAGE = 1000      # PostgREST 가 한 번에 주는 줄 수
 WORKERS = 6
 ASSETS = ("app.js", "calc.js", "style.css", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "og.png", "find.js", "visit.js", "admin.js", "admin.css",
-          "saved.js", "compare.js", "icons.svg", "og-find.png", "og-price.png", "og-compare.png", "og-ratio.png", "og-convert.png", "og-support.png", "og-method.png",
+          "saved.js", "search.js", "compare.js", "icons.svg", "og-find.png", "og-price.png", "og-compare.png", "og-ratio.png", "og-convert.png", "og-support.png", "og-method.png",
           *sorted(f"img/{x.name}" for x in (HERE / "site" / "img").glob("*.svg")))
 PARAM_KEYS = ("rates", "acquisition", "brokerage", "propertyTax", "guaranteeFeeRate", "taxCredit", "mortgage",
               "conversionCap", "defaults")

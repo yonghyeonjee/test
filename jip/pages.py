@@ -22,6 +22,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import math
+import re
 from collections import Counter, defaultdict
 from html import escape as e
 from typing import Iterator
@@ -44,6 +45,7 @@ SISTERS = (
 TOP = 30       # 구 쪽에 적는 단지 수
 FOLD = 10      # 긴 목록은 이만큼만 보이고 나머지는 단추를 눌러 편다(style.css 의 .more-toggle 과 같은 수)
 NEAR = 8       # 단지 쪽에 적는 같은 동 단지 수
+SAME = 12  # 아파트 쪽에 보이는 이름이 같은 다른 아파트의 수
 INDEX_MIN = 3  # 최근 1년 거래가 이보다 적은 단지는 검색에 내놓지 않는다(noindex)
 HOT = 0.8      # 전세가율이 이보다 높으면 조심 표시를 단다
 
@@ -737,7 +739,13 @@ def type_rows(c: dict) -> str:
             + table(["전용", "매매", "전세", "전세가율", "월세(보증금 / 월세)", "전월세전환율"], rows, "num types", ["", "", "", "", "opt", "opt"]))
 
 
-def apt_page(c: dict, st: dict, p: dict, near: list[tuple[dict, dict]], dup: bool, updated: dt.date) -> str:
+def name_key(name: str) -> str:
+    """이름 끝의 "아파트"는 있으나 없으나 같은 이름이다(신명아파트 = 신명). search.js 의 nameKey 와 같다."""
+    return re.sub(r"(.)(아파트|apt)$", r"\1", re.sub(r"\s+", "", name).lower())
+
+
+def apt_page(c: dict, st: dict, p: dict, near: list[tuple[dict, dict]], dup: bool, updated: dt.date, same: list[tuple[dict, dict]] = ()) -> str:
+    """same: 이름이 같은 다른 아파트(지역은 어디든)."""
     sido, gu, dong, name = c["sido"], c["gu"], c["dong"], c["name"]
     t = st["main"]
     where = f"{sido} {gu} {dong}" + (f" {c['jibun']}" if c.get("jibun") else "")
@@ -750,7 +758,8 @@ def apt_page(c: dict, st: dict, p: dict, near: list[tuple[dict, dict]], dup: boo
             f'<a class="act" href="https://map.kakao.com/link/search/{q}" target="_blank" rel="noopener nofollow">{emo("🗺️")}카카오맵</a>'
             f'<a class="act" href="https://map.naver.com/p/search/{q}" target="_blank" rel="noopener nofollow">{emo("🗺️")}네이버지도</a>'
             f'<a class="act tmap" href="tmap://search?name={q}" rel="nofollow" hidden>{emo("🗺️")}티맵</a></div>')
-    top, desc_bits, body = head(name, "매매·전세·월세 실거래가", pills, icon="🏢") + acts + volume_bar(vol), [], ""
+    twin = (f'<p class="twin"><a href="#same">이름이 같은 아파트가 {len(same)}곳 더 있어요. 찾는 곳이 맞는지 확인하세요</a></p>') if same else ""
+    top, desc_bits, body = head(name, "매매·전세·월세 실거래가", pills, icon="🏢") + twin + acts + volume_bar(vol), [], ""
     if t:
         s, j, w = t["sale"], t["jeonse"], t["wolse"]
         items = []
@@ -797,8 +806,19 @@ def apt_page(c: dict, st: dict, p: dict, near: list[tuple[dict, dict]], dup: boo
             li += f'<li><a href="{href(apt_path(n["apt_seq"]))}"><b>{e(n["name"])}</b>{price}</a></li>'
         body += card(h2("🏘️", f"{e(dong)}의 다른 아파트") + '<p class="dim">대표 면적의 매매 시세예요.</p>' + f'<ul class="links">{li}</ul>'
                      f'<p class="more"><a class="btn" href="{href(dong_path(sido, gu, dong))}">{e(dong)} 아파트 모두 보기</a></p>', sid="near")
+    if same:
+        # 가까운 곳부터(같은 구 → 같은 시·도 → 나머지), 그 안에서는 거래가 많은 차례
+        order = sorted(same, key=lambda x: ((x[0]["sido"], x[0]["gu"]) != (sido, gu), x[0]["sido"] != sido, -sum(x[1]["vol"].values())))
+        li = ""
+        for n, ns in order[:SAME]:
+            m = ns["main"]
+            price = f"<small>{m['area']}㎡ · {eok(m['sale']['v'])}</small>" if m and m["sale"] else ""
+            spot = f"{n['sido']} {n['gu']} {n['dong']}" + (f" {n['jibun']}" if (n["sido"], n["gu"], n["dong"]) == (sido, gu, dong) and n.get("jibun") else "")
+            li += f'<li><a href="{href(apt_path(n["apt_seq"]))}"><span><b>{e(n["name"])}</b><br><span class="dim">{e(spot)}</span></span>{price}</a></li>'
+        more = f'<p class="dim">{len(same) - SAME}곳이 더 있어요. 위의 찾기 칸에 동네와 이름을 함께 넣으면 나와요.</p>' if len(same) > SAME else ""
+        body += card(h2("📍", "이름이 같은 다른 아파트") + f'<ul class="links">{li}</ul>{more}', sid="same")
     jump = "".join(f'<a href="#{i}">{label}</a>' for i, label in (("price", "시세"), ("cost", "비용 비교"), ("trend", "가격 흐름"), ("sizes", "면적별"),
-                                                              ("recent", "실거래"), ("near", "주변 아파트")) if f' id="{i}"' in body)
+                                                              ("recent", "실거래"), ("near", "주변 아파트"), ("same", "같은 이름")) if f' id="{i}"' in body)
     body = f'{top}<nav class="jump" aria-label="이 쪽의 차례">{jump}</nav>{body}' + quick("계산-방법")
 
     total = vol["s"] + vol["j"] + vol["w"]
@@ -1371,6 +1391,11 @@ def render_all(complexes: list[dict], deals: dict[int, tuple[list, list]], p: di
         if st["last"]:
             tree[c["sido"], c["gu"]][c["dong"]].append((c, st))
     names = Counter((c["sido"], c["gu"], c["dong"], c["name"]) for g in tree.values() for got in g.values() for c, _ in got)
+    twins: dict[str, list] = defaultdict(list)
+    for g in tree.values():
+        for got in g.values():
+            for x in got:
+                twins[name_key(x[0]["name"])].append(x)
     order = list(dict.fromkeys(s for s, _ in regions.values()))  # 시·도는 표에 적힌 순서(서울 먼저)
     sidos = [s for s in order if any(k[0] == s for k in tree)]
     gu_lists = {s: sorted(g for x, g in tree if x == s) for s in sidos}
@@ -1390,7 +1415,8 @@ def render_all(complexes: list[dict], deals: dict[int, tuple[list, list]], p: di
                 for c, st in items:
                     near = [x for x in ranked if x[0]["id"] != c["id"]][:NEAR]
                     total = sum(st["vol"].values())
-                    yield (apt_path(c["apt_seq"]) + "/index.html", apt_page(c, st, p, near, names[sido, gu, dong, c["name"]] > 1, updated),
+                    yield (apt_path(c["apt_seq"]) + "/index.html", apt_page(c, st, p, near, names[sido, gu, dong, c["name"]] > 1, updated,
+                                                                                    [x for x in twins[name_key(c["name"])] if x[0]["id"] != c["id"]]),
                            info(total >= INDEX_MIN, st["last"]))
                     found.append([c["apt_seq"], c["name"], where, dong])
                     m = st["main"]
