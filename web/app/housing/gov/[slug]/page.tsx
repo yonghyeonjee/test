@@ -146,8 +146,9 @@ export default async function Page({ params }: { params: { slug: string } }) {
               </table>
             </div>
           )}
-          {b.kind === "list" && (
-            <ul className="card mt-4 space-y-2.5 p-5 text-[14.5px] leading-relaxed text-ink2">
+          {/* 표 아래에 덧붙는 설명도 같은 목록으로 그린다(2027-01-01). */}
+          {b.items && b.items.length > 0 && (
+            <ul className={`card space-y-2.5 p-5 text-[14.5px] leading-relaxed text-ink2 ${b.kind === "table" ? "mt-3" : "mt-4"}`}>
               {b.items.map((t) => (
                 <li key={t} className="flex gap-2.5"><span aria-hidden className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-brand" /><span>{t}</span></li>
               ))}
