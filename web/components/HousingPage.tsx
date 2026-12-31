@@ -8,7 +8,7 @@ import ProgramEntry from "@/components/ProgramEntry";
 import PromoBanner from "@/components/PromoBanner";
 import ShareButton from "@/components/ShareButton";
 import {
-  CHECKED, KINDS, KIND_KEYS, WHO, WHO_KEYS, countFor, countOf, findPath, govFor,
+  CHECKED, KINDS, KIND_KEYS, WHO, WHO_KEYS, countFor, countOf, findPath, govFor, govPath,
   housingCounts, housingFaq, housingList, housingPath, housingTitle, shortSido, sidosFor,
   type Count, type KindKey, type WhoKey,
 } from "@/lib/housing";
@@ -109,24 +109,26 @@ export default async function HousingPage({ kind, who, sido }: { kind: KindKey; 
         <div className="mt-4 grid gap-3">
           {gov.map((g) => (
             <article key={g.name} className="card p-5">
-              <h3 className="text-[15px] font-extrabold leading-snug">{g.name}</h3>
+              <h3 className="text-[15px] font-extrabold leading-snug">
+                <Link href={govPath(g.slug)} className="hover:text-brand">{g.name}</Link>
+              </h3>
               <dl className="mt-3 space-y-2 text-[14.5px] leading-relaxed">
                 <div className="flex gap-3"><dt className="w-14 shrink-0 text-muted">대상</dt><dd className="text-ink2">{g.who}</dd></div>
                 <div className="flex gap-3"><dt className="w-14 shrink-0 text-muted">내용</dt><dd className="text-ink2">{g.what}</dd></div>
                 <div className="flex gap-3"><dt className="w-14 shrink-0 text-muted">조건</dt><dd className="text-ink2">{g.cond.join(" · ")}</dd></div>
               </dl>
               {g.note && <p className="mt-2 text-[13px] leading-relaxed text-muted">{g.note}</p>}
-              <div className="mt-4 flex flex-wrap gap-2">
+              {/* 2027-01-01 카드에서 곧장 기관 누리집으로 나가지 않는다. 조건·금리·신청 순서는 상세 쪽에서 읽고, 원문·신청 링크는 거기에 둔다. */}
+              <Link href={govPath(g.slug)} className="btn btn-primary mt-4 px-4 py-2.5 text-[14px]">
+                조건·금리·신청 방법 자세히 보기 →
+              </Link>
+              <div className="mt-3 flex flex-wrap gap-2">
                 {govTools(kind, who).map((t) => (
                   <Link key={t.href} href={t.href} className="chip !py-1.5 !text-[13px] font-semibold text-brand">
                     {t.label} →
                   </Link>
                 ))}
               </div>
-              <a href={g.href} target="_blank" rel="noopener noreferrer"
-                 className="mt-3 inline-block text-[13px] text-muted underline underline-offset-4 hover:text-brand">
-                기관 원문에서 조건 확인 ↗
-              </a>
             </article>
           ))}
         </div>

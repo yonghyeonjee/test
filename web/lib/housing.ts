@@ -37,7 +37,9 @@ export const shortSido = (s: string) =>
 
 export const CHECKED = "2026-11-27";
 
-type Gov = {
+export type Gov = {
+  /** 상품 상세 쪽(/housing/gov/<slug>)의 주소. 같은 상품은 여러 칸에 있어도 slug 가 같다. */
+  slug: string;
   name: string;
   who: string;
   what: string;
@@ -55,6 +57,7 @@ type Gov = {
 const GOV: Record<`${KindKey}-${WhoKey}`, Gov[]> = {
   "jeonse-newlywed": [
     {
+      slug: "newlywed-beotimmok",
       name: "신혼부부전용 버팀목 전세자금대출 (주택도시기금)",
       who: "혼인 7년 이내 또는 3개월 안에 결혼 예정, 부부합산 연소득 7,500만원 이하, 무주택 세대주",
       what: "임차보증금의 80% 안에서 수도권 최대 2.5억원·그 외 1.6억원. 금리는 소득과 보증금에 따라 연 1.9%~3.3%.",
@@ -64,6 +67,7 @@ const GOV: Record<`${KindKey}-${WhoKey}`, Gov[]> = {
   ],
   "jeonse-youth": [
     {
+      slug: "youth-beotimmok",
       name: "청년전용 버팀목 전세자금대출 (주택도시기금)",
       who: "만 19~34세 무주택 세대주, 부부합산 연소득 5,000만원 이하, 순자산 3.45억원 이하",
       what: "임차보증금의 80% 안에서 최대 1.5억원(만 25세 미만 단독세대주는 1.2억원). 한도는 정부 대책에 따라 바뀌어 왔으니 신청 시점에 확인.",
@@ -73,6 +77,7 @@ const GOV: Record<`${KindKey}-${WhoKey}`, Gov[]> = {
   ],
   "jeonse-nohouse": [
     {
+      slug: "beotimmok",
       name: "버팀목 전세자금대출 (주택도시기금)",
       who: "무주택 세대주, 부부합산 연소득 5,000만원 이하(신혼·2자녀 이상은 더 높음)",
       what: "임차보증금의 70~80% 안에서 대출. 신혼부부·청년·신생아 가구는 각각 전용 상품이 조건이 더 낫다.",
@@ -82,6 +87,7 @@ const GOV: Record<`${KindKey}-${WhoKey}`, Gov[]> = {
   ],
   "wolse-newlywed": [
     {
+      slug: "jugeo-geupyeo",
       name: "주거급여 (기초생활보장)",
       who: "소득인정액이 기준 중위소득 48% 이하인 가구. 신혼부부라는 이유로 따로 주는 국가 월세 지원은 없다.",
       what: "지역·가구원 수별 기준임대료 안에서 실제 월세를 지원.",
@@ -93,6 +99,7 @@ const GOV: Record<`${KindKey}-${WhoKey}`, Gov[]> = {
     {
       // 2026-11-27 복지로 안내와 다시 맞춤: "상시"는 한시 사업이 계속 사업이 됐다는 뜻이지 연중 접수가 아니다(2026년 신규 신청은
       // 3.30~5.29). 예전 한시 특별지원의 "보증금 5천만원·월세 70만원 이하" 조건은 지금 안내에 없어 뺐다.
+      slug: "youth-wolse",
       name: "청년월세지원 (국토교통부, 2026년부터 계속 사업)",
       who: "만 19~34세, 부모와 따로 사는 무주택 청년. 청년가구 소득 기준 중위소득 60% 이하이고 원가구 100% 이하.",
       what: "실제 내는 월세를 월 최대 20만원, 최대 24개월(480만원) 지원. 생애 1회. 정해진 신청 기간에만 받는다(2026년 신규 신청은 3월 30일~5월 29일이었다).",
@@ -102,6 +109,7 @@ const GOV: Record<`${KindKey}-${WhoKey}`, Gov[]> = {
   ],
   "wolse-nohouse": [
     {
+      slug: "jugeo-geupyeo",
       name: "주거급여 (기초생활보장)",
       who: "소득인정액이 기준 중위소득 48% 이하인 무주택 가구.",
       what: "지역·가구원 수별 기준임대료 안에서 실제 월세를 지원. 자가 가구는 수선비.",
@@ -111,6 +119,7 @@ const GOV: Record<`${KindKey}-${WhoKey}`, Gov[]> = {
   ],
   "buy-newlywed": [
     {
+      slug: "newlywed-didimdol",
       name: "신혼부부전용 주택구입자금대출 (디딤돌, 주택도시기금)",
       who: "혼인 7년 이내 또는 3개월 안에 결혼 예정, 부부합산 연소득 8,500만원 이하, 순자산 5.11억원 이하, 무주택 세대주",
       what: "집값의 일정 비율(LTV 70%, 생애최초 80%, 수도권·규제지역은 70%) 안에서 대출. 금리는 소득·만기에 따라 연 2%대 중반부터.",
@@ -118,6 +127,7 @@ const GOV: Record<`${KindKey}-${WhoKey}`, Gov[]> = {
       href: "https://www.myhome.go.kr/hws/portal/cont/selectSteppingStoneLoanView.do",
     },
     {
+      slug: "newborn-didimdol",
       name: "신생아 특례 디딤돌대출 (주택도시기금)",
       who: "대출 접수일 기준 2년 안에 출산·입양한 가구(2023년 이후 출생), 부부합산 연소득 1.3억원 이하(맞벌이 2억원)",
       what: "최대 4억원. 특례금리 연 1.8%~4.5%(2026년 8월 기준) 5년, 추가 출산 시 5년씩 연장.",
@@ -127,6 +137,7 @@ const GOV: Record<`${KindKey}-${WhoKey}`, Gov[]> = {
   ],
   "buy-youth": [
     {
+      slug: "didimdol",
       name: "내집마련 디딤돌대출 (주택도시기금)",
       who: "무주택 세대주. 부부합산 연소득 6,000만원 이하(생애최초 7,000만원, 신혼 8,500만원), 순자산 5.11억원 이하",
       what: "호당 최대 2억원(생애최초 2.4억원, 신혼·2자녀 이상 3.2억원). 금리 연 2.85%~4.15%, 만기 10~30년.",
@@ -137,6 +148,7 @@ const GOV: Record<`${KindKey}-${WhoKey}`, Gov[]> = {
   ],
   "buy-nohouse": [
     {
+      slug: "didimdol",
       name: "내집마련 디딤돌대출 (주택도시기금)",
       who: "무주택 세대주. 부부합산 연소득 6,000만원 이하(생애최초 7,000만원, 신혼 8,500만원), 순자산 5.11억원 이하",
       what: "호당 최대 2억원(생애최초 2.4억원, 신혼·2자녀 이상 3.2억원). 금리 연 2.85%~4.15%, 만기 10~30년.",
@@ -144,6 +156,7 @@ const GOV: Record<`${KindKey}-${WhoKey}`, Gov[]> = {
       href: "https://www.myhome.go.kr/hws/portal/cont/selectSteppingStoneLoanView.do",
     },
     {
+      slug: "bogeumjari",
       name: "보금자리론 (한국주택금융공사)",
       who: "소득 기준이 디딤돌보다 넓다(부부합산 7,000만원, 신혼·다자녀 등 우대 시 더 높음).",
       what: "주택 가격 6억원 이하, 최대 3.6억원(우대 시 4억원 대). 고정금리라 이자 변동이 없다.",
@@ -154,6 +167,28 @@ const GOV: Record<`${KindKey}-${WhoKey}`, Gov[]> = {
 };
 
 export const govFor = (kind: KindKey, who: WhoKey) => GOV[`${kind}-${who}`];
+
+/** 상품 상세 쪽 주소. */
+export const govPath = (slug: string) => `/housing/gov/${slug}`;
+
+/**
+ * slug 로 상품 하나와, 그 상품이 놓인 칸(대상×종류)을 찾는다(2027-01-01). 같은 상품이 여러 칸에 있으면
+ * 무주택 칸의 글을 쓴다 — 대상을 좁히지 않은 글이라 상세 쪽에 맞다.
+ */
+export function govBySlug(slug: string): { gov: Gov; cells: { kind: KindKey; who: WhoKey }[] } | null {
+  const cells: { kind: KindKey; who: WhoKey }[] = [];
+  let gov: Gov | null = null;
+  for (const who of ["nohouse", "newlywed", "youth"] as WhoKey[])
+    for (const kind of KIND_KEYS) {
+      const g = GOV[`${kind}-${who}`].find((x) => x.slug === slug);
+      if (!g) continue;
+      gov ??= g;
+      cells.push({ kind, who });
+    }
+  return gov ? { gov, cells } : null;
+}
+
+export const GOV_SLUGS = Array.from(new Set(Object.values(GOV).flat().map((g) => g.slug)));
 
 export type Count = { who: WhoKey; kind: KindKey; sido: string | null; n: number };
 
