@@ -3,6 +3,7 @@ import P from "./params.js";
 import { conversionRate, jeonseRatio, scenario } from "./calc.js";
 import { MAX, saved, share, toast, toggle } from "./saved.js";
 
+const REST = { ...P, ...P.rest };  // 수도권 밖은 대출 기준이 다르다
 const root = document.getElementById("compare");
 const NAME = { buy: "매매", jeonse: "전세", wolse: "월세" };
 const num = (v) => Math.round(v).toLocaleString("ko-KR");
@@ -45,7 +46,7 @@ if (root) {
     }
     const got = rows.map((r) => {
       const [, , , , area, sale, jeonse, wd, wm, total, year] = r;
-      const sc = scenario(P, { price: sale, area, jeonse, wolseDeposit: wd, wolseMonthly: wm, equity: money, years: +years.value });
+      const sc = scenario(/^(서울|경기|인천) /.test(r[2]) ? P : REST, { price: sale, area, jeonse, wolseDeposit: wd, wolseMonthly: wm, equity: money, years: +years.value });
       return { r, area, sale, jeonse, wd, wm, total, year, ratio: sale && jeonse ? jeonseRatio(jeonse, sale) : null,
         conv: jeonse && wm && jeonse > (wd || 0) ? conversionRate(jeonse, wd || 0, wm) : null, sc };
     });

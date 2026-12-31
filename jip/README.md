@@ -19,6 +19,7 @@ Lightsail 서버의 `/srv/jip` 에 풀면 Caddy 가 그대로 낸다.
 | `site/visit.js`, `003_visits.sql` | 방문 세기(날마다의 합계만)와 그 표·함수 |
 | `site/admin.js`, `site/admin.css`, `004_admin_series.sql` | 관리자 `/admin/`. 나라지원 관리자와 같은 배치의 따로 선 화면이고 손님 쪽 틀·`style.css` 를 쓰지 않는다 |
 | `001_units.sql`, `002_params.sql` | 건수 칸, 계산 기준값(금리·세율. 바뀌면 줄을 더한다) |
+| `003_params_rest.sql` | 수도권 밖에서 다른 대출 기준값(`rest`). `002` 의 mortgage·loans 를 고치면 함께 본다 |
 | `deploy/jip.caddy` | 서버 Caddy 설정 조각 |
 
 시험

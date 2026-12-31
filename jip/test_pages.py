@@ -3,6 +3,7 @@ import datetime as dt
 import json
 import re
 import sys
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote
@@ -25,6 +26,7 @@ def ok(cond, name):
 
 TODAY = dt.date(2026, 12, 26)
 P = json.loads((Path(__file__).parent / "cases.json").read_text(encoding="utf-8"))["params"]
+P["rest"] = json.loads(re.search(r"\('rest', '[\d-]+', '(\{.*\})',", (Path(__file__).parent / "003_params_rest.sql").read_text(encoding="utf-8")).group(1))
 P["loans"] = json.loads(re.search(r"\('loans', '[\d-]+', '(\{.*\})',", (Path(__file__).parent / "002_params.sql").read_text(encoding="utf-8")).group(1))
 day = lambda n: TODAY - dt.timedelta(days=n)
 
@@ -85,8 +87,11 @@ sup = out["주거-지원/index.html"][0]
 ok("housing/jeonse/youth/%EA%B2%BD%EA%B8%B0%EB%8F%84" in sup and "<b>29건</b>" in sup and "<b>5건</b>" in sup and "부산" not in sup, "지원사업 건수와 나라지원 고리")
 ok("청년 전용 버팀목" in sup and "nhuf.molit.go.kr" in sup and "2026년 12월 26일에 확인" in sup, "대출 출처와 확인한 날")
 ok('<option value="인천 중구">' in out["조건-검색/index.html"][0] and ["28110-8", "남산타운", "인천 중구", "신당동"] in json.loads(out["search.json"][0]), "집 찾기의 지역")
-from jip_deals import GYEONGGI, INCHEON, SEOUL  # noqa: E402
-for sido, codes in (("서울", SEOUL), ("경기", GYEONGGI), ("인천", INCHEON)):
+from jip_deals import SIDOS  # noqa: E402
+ok(set(SIDOS) == set(pages.KOREA) == set(pages.FULL) == set(pages.UNIT) and len(set(pages.KOREA.values())) == 17, "시·도 17곳")
+for sido, codes in SIDOS.items():
+    if sido == "세종":
+        continue  # 나눌 구가 없다
     grid = pages.GRID[sido]
     ok(set(grid) == set(codes.values()), f"{sido} 약도에 모든 지역이 있다 {set(grid) ^ set(codes.values())}")
     spots = list(grid.values()) + [(r, c + i) for _, r, c, n in pages.HOLES.get(sido, ()) for i in range(n)]
@@ -100,6 +105,24 @@ ok(len(json.loads(out["search.json"][0])) == 10 and len(json.loads(out["match.js
 ok(pages.name_key("신명 아파트") == "신명" and pages.name_key("아파트") == "아파트", "이름 끝의 아파트는 떼고 견준다")
 twin = out["apt/11140-7/index.html"][0]
 ok('id="same"' in twin and "/apt/28110-8/" in twin and "인천 중구 신당동" in twin and 'id="same"' not in out["apt/11440-5/index.html"][0], "이름이 같은 다른 아파트")
+
+# ── 전국 ──
+far = [{**comp[0], "id": 21, "apt_seq": "26350-1", "name": "해운대자이", "sigungu_code": "26350", "dong": "우동"},
+       {**comp[0], "id": 22, "apt_seq": "12270-1", "name": "봉선제일", "sigungu_code": "12270", "dong": "봉선동"},
+       {**comp[0], "id": 23, "apt_seq": "12130-1", "name": "여수엑스포", "sigungu_code": "12130", "dong": "웅천동"},
+       {**comp[0], "id": 24, "apt_seq": "36110-1", "name": "새뜸마을", "sigungu_code": "36110", "dong": "새롬동"}]
+from jip_deals import REGIONS  # noqa: E402
+wide = {path: text for path, text, _ in pages.render_all(comp[:1] + far, {1: data[1], **{c["id"]: deals(9_0000_0000, 4_0000_0000) for c in far}}, P, REGIONS, TODAY,
+                                                         [{"who": "youth", "kind": "jeonse", "sido": "전남광주통합특별시", "n": 7}])}
+ok("전국 아파트 5곳" in wide["index.html"] and "전국 아파트값 한눈에" in wide["index.html"] and "%EB%B6%80%EC%82%B0/" in wide["index.html"], "첫 화면의 전국 약도")
+ok('"rest":1' in unescape(wide["apt/26350-1/index.html"]).replace(" ", "") and '"rest"' not in unescape(wide["apt/11680-1/index.html"]), "지방 아파트는 지방 대출 기준")
+ok("지방·무주택 기준" not in wide["apt/11680-1/index.html"] and "한도 넘음" not in wide["apt/26350-1/index.html"], "지방은 6억 한도가 없다")
+ok("(광주 남구 봉선동)" in wide["apt/12270-1/index.html"] and "(여수시 웅천동)" in wide["apt/12130-1/index.html"], "광역시는 제목에 시 이름을 단다")
+ok(wide["주거-지원/index.html"].count("광주·전남 <b>7건</b>") == 1, "광주와 전남의 사업은 한 번만 적는다")
+ok("지방 0.8억" in wide["주거-지원/index.html"] or "지방 8,000만" in wide["주거-지원/index.html"], "정책대출의 지방 한도")
+ok("전국 아파트 전세가율" in wide["전세가율/index.html"] and 'id="부산"' in wide["전세가율/index.html"] and "세종/세종시/새롬동/index.html" in wide, "전국 전세가율과 세종")
+far_p = pages.local(P, "부산")
+ok([x["id"] for x in far_p["loans"]["items"]] == [x["id"] for x in P["loans"]["items"]] and far_p["mortgage"]["ltv"] == 0.7 and pages.local(P, "경기") is P, "지방 기준값의 모양")
 
 SITE_DIR = Path(__file__).parent / "site"
 icons = set(re.findall(r'<symbol id="(\w+)"', (SITE_DIR / "icons.svg").read_text(encoding="utf-8")))

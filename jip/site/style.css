@@ -159,6 +159,11 @@ footer nav.sis b { font-size: .98rem; color: var(--text); }
 .chips.go a[aria-current] { background: var(--pick); border-color: var(--pick); color: var(--on-pick); }
 .chips.go a b { margin-left: .35em; color: var(--link); }
 .sidos { margin: 0 0 20px; }
+.sidos.many { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 6px; }
+.sidos.many a { justify-content: center; min-height: 40px; padding: 6px 4px; }
+.sidos.under { margin: 18px 0 0; }
+.scale .night { display: none; }
+@media (prefers-color-scheme: dark) { .scale .day { display: none; } .scale .night { display: inline; } }
 .volbar { margin: 0 0 20px; }
 .volbar .legend { margin-bottom: 8px; font-size: .9rem; }
 .volbar .legend b { color: var(--text); font-variant-numeric: tabular-nums; }
@@ -366,6 +371,11 @@ h2 + .fold { border-top: 0; }
 .tilemap > * { display: grid; align-content: center; justify-items: center; aspect-ratio: 1.18; padding: 2px; border-radius: 13px; font-size: .9rem; line-height: 1.3; text-decoration: none; transition: transform .15s; }
 .tilemap b { font-weight: 700; white-space: nowrap; }
 .tilemap span span { font-variant-numeric: tabular-nums; }
+.tilemap.c1, .tilemap.c2, .tilemap.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 380px; }
+.tilemap.c5 { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 580px; }
+h2 .now { margin-left: 8px; color: var(--link); font-variant-numeric: tabular-nums; }
+.card > details.panel { margin-top: 16px; }
+.field.spot { margin-bottom: 14px; }
 .tilemap.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 480px; }
 .tilemap.c4 > * { aspect-ratio: 1.3; }
 .tilemap.c7 { grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 740px; }

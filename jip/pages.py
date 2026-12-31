@@ -34,8 +34,12 @@ from stats import MIN_N, area_stats, complex_stats, months_back, type_conv
 SITE = "https://jip.knowhow-it.com"
 NAME = "내집셈"
 SIDO = "서울"   # 메뉴의 '시세'가 여는 쪽
-UNIT = {"서울": "구", "경기": "시·구", "인천": "구·군"}          # 시·도 아래 한 칸을 부르는 말
-FULL = {"서울": "서울특별시", "경기": "경기도", "인천": "인천광역시"}  # 나라지원 주소에 쓰는 정식 이름
+UNIT = {"서울": "구", "경기": "시·구", "인천": "구·군", "부산": "구·군", "대구": "구·군", "광주": "구", "대전": "구", "울산": "구·군", "세종": "지역",
+        **dict.fromkeys(("강원", "충북", "충남", "전북", "전남", "경북", "경남"), "시·군"), "제주": "시"}          # 시·도 아래 한 칸을 부르는 말
+METRO = ("서울", "경기", "인천")  # 수도권. 밖은 대출 기준이 다르다(jip_params 의 rest)
+FULL = {"서울": "서울특별시", "경기": "경기도", "인천": "인천광역시", "부산": "부산광역시", "대구": "대구광역시", "광주": "전남광주통합특별시",
+        "대전": "대전광역시", "울산": "울산광역시", "세종": "세종특별자치시", "강원": "강원특별자치도", "충북": "충청북도", "충남": "충청남도",
+        "전북": "전북특별자치도", "전남": "전남광주통합특별시", "경북": "경상북도", "경남": "경상남도", "제주": "제주특별자치도"}  # 나라지원 주소에 쓰는 정식 이름
 JIWON = "https://jiwon.knowhow-it.com"
 # 모든 쪽 아래에 두는 이웃 사이트. 주소, 그림, 이름, 한 줄 설명.
 SISTERS = (
@@ -82,6 +86,73 @@ GRID = {
         "영종구": (3, 1), "제물포구": (3, 2), "미추홀구": (3, 3), "부평구": (3, 4),
         "옹진군": (4, 1), "연수구": (4, 3), "남동구": (4, 4),
     },
+    "부산": {
+        "금정구": (1, 3), "기장군": (1, 4), "북구": (2, 2), "동래구": (2, 3), "해운대구": (2, 4), "강서구": (3, 1),
+        "사상구": (3, 2), "연제구": (3, 3), "수영구": (3, 4), "사하구": (4, 1), "서구": (4, 2), "부산진구": (4, 3),
+        "남구": (4, 4), "중구": (5, 2), "동구": (5, 3), "영도구": (6, 3),
+    },
+    "대구": {
+        "군위군": (1, 2), "북구": (2, 2), "동구": (2, 3), "서구": (3, 1), "중구": (3, 2), "수성구": (3, 3),
+        "달서구": (4, 1), "남구": (4, 2), "달성군": (5, 1),
+    },
+    "광주": {
+        "북구": (1, 2), "광산구": (2, 1), "서구": (2, 2), "동구": (2, 3), "남구": (3, 2),
+    },
+    "대전": {
+        "유성구": (1, 1), "대덕구": (1, 2), "서구": (2, 1), "중구": (2, 2), "동구": (2, 3),
+    },
+    "울산": {
+        "북구": (1, 3), "울주군": (2, 1), "중구": (2, 2), "동구": (2, 3), "남구": (3, 2),
+    },
+    "강원": {
+        "철원군": (1, 1), "화천군": (1, 2), "양구군": (1, 3), "고성군": (1, 4), "춘천시": (2, 2), "인제군": (2, 3),
+        "속초시": (2, 4), "홍천군": (3, 2), "양양군": (3, 4), "횡성군": (4, 2), "평창군": (4, 3), "강릉시": (4, 4),
+        "원주시": (5, 2), "영월군": (5, 3), "정선군": (5, 4), "동해시": (5, 5), "태백시": (6, 4), "삼척시": (6, 5),
+    },
+    "충북": {
+        "제천시": (1, 4), "단양군": (1, 5), "진천군": (2, 1), "음성군": (2, 2), "충주시": (2, 3), "청주시 흥덕구": (3, 1),
+        "청주시 청원구": (3, 2), "증평군": (3, 3), "괴산군": (3, 4), "청주시 서원구": (4, 1), "청주시 상당구": (4, 2), "보은군": (4, 3),
+        "옥천군": (5, 2), "영동군": (5, 3),
+    },
+    "충남": {
+        "태안군": (1, 1), "서산시": (1, 2), "당진시": (1, 3), "아산시": (1, 4), "천안시 서북구": (1, 5), "홍성군": (2, 2),
+        "예산군": (2, 3), "천안시 동남구": (2, 5), "보령시": (3, 2), "청양군": (3, 3), "공주시": (3, 4), "서천군": (4, 2),
+        "부여군": (4, 3), "논산시": (4, 4), "계룡시": (4, 5), "금산군": (5, 5),
+    },
+    "전북": {
+        "군산시": (1, 1), "익산시": (1, 2), "완주군": (1, 3), "김제시": (2, 1), "전주시 덕진구": (2, 2), "진안군": (2, 3),
+        "무주군": (2, 4), "부안군": (3, 1), "전주시 완산구": (3, 2), "임실군": (3, 3), "장수군": (3, 4), "고창군": (4, 1),
+        "정읍시": (4, 2), "순창군": (4, 3), "남원시": (4, 4),
+    },
+    "전남": {
+        "영광군": (1, 2), "장성군": (1, 3), "담양군": (1, 4), "곡성군": (1, 5), "구례군": (1, 6), "함평군": (2, 2),
+        "나주시": (2, 3), "화순군": (2, 4), "순천시": (2, 5), "광양시": (2, 6), "신안군": (3, 1), "무안군": (3, 2),
+        "영암군": (3, 3), "장흥군": (3, 4), "보성군": (3, 5), "여수시": (3, 6), "목포시": (4, 2), "강진군": (4, 3),
+        "고흥군": (4, 5), "진도군": (5, 1), "해남군": (5, 2), "완도군": (5, 3),
+    },
+    "경북": {
+        "영주시": (1, 3), "봉화군": (1, 4), "울진군": (1, 5), "울릉군": (1, 6), "문경시": (2, 2), "예천군": (2, 3),
+        "안동시": (2, 4), "영양군": (2, 5), "영덕군": (2, 6), "상주시": (3, 2), "의성군": (3, 3), "청송군": (3, 4),
+        "포항시 북구": (3, 5), "김천시": (4, 1), "구미시": (4, 2), "칠곡군": (4, 3), "영천시": (4, 4), "포항시 남구": (4, 5),
+        "성주군": (5, 2), "경산시": (5, 4), "경주시": (5, 5), "고령군": (6, 2), "청도군": (6, 4),
+    },
+    "경남": {
+        "함양군": (1, 1), "거창군": (1, 2), "합천군": (1, 3), "창녕군": (1, 4), "밀양시": (1, 5), "양산시": (1, 6),
+        "산청군": (2, 1), "의령군": (2, 2), "함안군": (2, 3), "창원시 의창구": (2, 4), "김해시": (2, 5), "하동군": (3, 1),
+        "진주시": (3, 2), "창원시 마산회원구": (3, 3), "창원시 성산구": (3, 4), "창원시 진해구": (3, 5), "남해군": (4, 1), "사천시": (4, 2),
+        "고성군": (4, 3), "창원시 마산합포구": (4, 4), "통영시": (5, 3), "거제시": (5, 4),
+    },
+    "제주": {
+        "제주시": (1, 1), "서귀포시": (2, 1),
+    },
+}
+# 전국 약도. 시·도를 놓은 자리.
+KOREA = {
+    "인천": (1, 1), "서울": (1, 2), "경기": (1, 3), "강원": (1, 4),
+    "충남": (2, 1), "세종": (2, 2), "충북": (2, 3), "경북": (2, 4),
+    "전북": (3, 1), "대전": (3, 2), "대구": (3, 3), "울산": (3, 4),
+    "광주": (4, 1), "전남": (4, 2), "경남": (4, 3), "부산": (4, 4),
+    "제주": (5, 1),
 }
 # 약도에서 다른 시·도가 있는 빈자리: (이름, 줄, 첫 칸, 칸 수). 어디쯤인지 알아보게 이름만 적는다.
 HOLES = {"경기": (("서울", 4, 3, 3), ("인천", 6, 1, 1))}
@@ -111,7 +182,7 @@ PICS = {
     "주거-지원": ("housing-support", "커다란 우산 아래 집과 가족이 있는 주거 지원사업 그림", "og-support"),
     "계산-방법": ("cost-breakdown", "취득세·이자·중개보수 같은 비용 항목을 적은 영수증과 계산기 그림", "og-method"),
 }
-PICS["경기"] = PICS["인천"] = PICS[SIDO]
+PICS.update({s: PICS[SIDO] for s in FULL})
 FONT = "https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css"
 
 
@@ -166,12 +237,18 @@ def dong_path(sido: str, gu: str, dong: str) -> str:
 
 
 def gu_title(sido: str, gu: str) -> str:
-    """제목에 적는 이름. 인천은 서울과 구 이름이 겹쳐(중구) 시 이름을 붙인다."""
-    return f"{sido} {gu}" if sido == "인천" else gu
+    """제목에 적는 이름. 광역시는 구 이름이 서로 겹쳐(중구·남구) 시 이름을 붙인다. 고성군은 강원과 경남에 있다."""
+    return f"{sido} {gu}" if sido in ("인천", "부산", "대구", "광주", "대전", "울산") or gu == "고성군" else gu
 
 
 def names_of(sidos) -> str:
-    return "·".join(sidos)
+    sidos = list(sidos)
+    return "·".join(sidos) if len(sidos) <= 3 else "전국"
+
+
+def local(p: dict, sido: str) -> dict:
+    """그 지역에 맞는 기준값. 수도권 밖은 대출 기준(mortgage, loans)이 다르다."""
+    return p if sido in METRO else {**p, **p.get("rest", {})}
 
 
 def apt_path(seq: str) -> str:
@@ -209,7 +286,7 @@ def month_marks(months: list[str]) -> set[int]:
 def short_gu(gu: str) -> str:
     """약도 칸에 적는 이름: 마포구 → 마포, 수원시 영통구 → 영통. 중구는 그대로."""
     gu = gu.split()[-1]
-    return gu if len(gu) <= 2 else gu[:-1]
+    return gu if len(gu) <= 2 else gu[:-1].removeprefix("마산")  # 마산합포구는 네 글자라 칸을 넘는다
 
 
 # ── 조각 ──────────────────────────────────────────────────────────────────
@@ -548,13 +625,14 @@ def shade(i: int, k: int) -> int:
     return 1 + round(i * 4 / k) if k else 3
 
 
-def tile_map(sido: str, gus: dict[str, dict], value, show, title: str, deeper: str) -> str:
+def tile_map(sido: str, gus: dict[str, dict], value, show, title: str, deeper: str, whole: bool = False) -> str:
     """시·도 약도. 값이 클수록 짙은 한 가지 색. 값은 칸 안에 글자로도 적는다(색만으로 읽히지 않게). 표는 따로 있다.
 
     색은 구를 같은 수씩 다섯 무리로 나눠 칠한다 — 몇 군데 비싼 구 때문에 나머지가 모두 같은 색이 되지 않게.
-    무리의 아래끝은 범례에 적는다.
+    무리의 아래끝은 범례에 적는다. whole 이면 전국 약도다(gus 는 시·도 → 값).
     """
-    grid = GRID.get(sido, {})
+    grid = KOREA if whole else GRID.get(sido, {})
+    link = href if whole else lambda g: href(gu_path(sido, g))
     got = {g: value(a) for g, a in gus.items() if g in grid and value(a)}
     if not got:
         return ""
@@ -567,9 +645,9 @@ def tile_map(sido: str, gus: dict[str, dict], value, show, title: str, deeper: s
         at = f'style="grid-area:{r}/{c}"'
         if g in got:
             b = shade(sum(got[g] >= x for x in cuts), k)
-            cells += f'<a class="b{b}" {at} href="{href(gu_path(sido, g))}"><b>{e(short_gu(g))}</b><span>{show(got[g])}</span></a>'
+            cells += f'<a class="b{b}" {at} href="{link(g)}"><b>{e(short_gu(g))}</b><span>{show(got[g])}</span></a>'
         elif g in gus:
-            cells += f'<a class="b0" {at} href="{href(gu_path(sido, g))}"><b>{e(short_gu(g))}</b><span>–</span></a>'
+            cells += f'<a class="b0" {at} href="{link(g)}"><b>{e(short_gu(g))}</b><span>–</span></a>'
         else:
             cells += f'<span class="b0" {at}><b>{e(short_gu(g))}</b></span>'
     for name, r, c, n in HOLES.get(sido, ()):
@@ -577,7 +655,7 @@ def tile_map(sido: str, gus: dict[str, dict], value, show, title: str, deeper: s
     cols = max(c for _, c in grid.values())
     scale = "".join(f'<span><i class="b{shade(i, k)}"></i>{show(b)}부터</span>' for i, b in enumerate([vs[0]] + cuts))
     return (f'<figure class="map"><figcaption>{title}</figcaption><div class="tilemap c{cols}">{cells}</div>'
-            f'<p class="scale"><span>{deeper}</span>{scale}</p></figure>')
+            f'<p class="scale"><span class="day">{deeper}</span><span class="night">{deeper.replace('짙을수록', '밝을수록')}</span>{scale}</p></figure>')
 
 
 def locator(sido: str, gu: str) -> str:
@@ -747,6 +825,7 @@ def name_key(name: str) -> str:
 def apt_page(c: dict, st: dict, p: dict, near: list[tuple[dict, dict]], dup: bool, updated: dt.date, same: list[tuple[dict, dict]] = ()) -> str:
     """same: 이름이 같은 다른 아파트(지역은 어디든)."""
     sido, gu, dong, name = c["sido"], c["gu"], c["dong"], c["name"]
+    p = local(p, sido)
     t = st["main"]
     where = f"{sido} {gu} {dong}" + (f" {c['jibun']}" if c.get("jibun") else "")
     vol = st["vol"]
@@ -786,7 +865,7 @@ def apt_page(c: dict, st: dict, p: dict, near: list[tuple[dict, dict]], dup: boo
             equity, how = equity_for(t)
             data = {"name": name, "types": [[x["area"], x["exact"], x["sale"] and x["sale"]["v"], x["jeonse"] and x["jeonse"]["v"],
                                              x["wolse"] and x["wolse"]["deposit"], x["wolse"] and x["wolse"]["monthly"]] for x in st["types"]],
-                    "main": t["area"]}
+                    "main": t["area"], **({} if sido in METRO else {"rest": 1})}
             shown = result_html(p, sc, j and j["v"], (w["deposit"], w["monthly"]) if w else None,
                                 assume_html(p, sc, f"전용 {t['area']}㎡", equity, how))
             body += card(h2("🧮", "살 때·빌릴 때 얼마나 들까") + f'<div id="calc" data-apt=\'{attr(data)}\'><div class="controls"></div><div class="result">{shown}</div></div>', "calc", "cost")
@@ -974,7 +1053,9 @@ def switcher(sidos: list[str], here: str) -> str:
     if len(sidos) < 2:
         return ""
     on = ' aria-current="page"'
-    return '<p class="chips go sidos">' + "".join(f'<a href="{href(s)}"{on if s == here else ""}>{emo("📍")}{e(s)}</a>' for s in sidos) + "</p>"
+    many = len(sidos) > 5
+    return (f'<p class="chips go sidos{" many" if many else ""}">'
+            + "".join(f'<a href="{href(s)}"{on if s == here else ""}>{"" if many else emo("📍")}{e(s)}</a>' for s in sidos) + "</p>")
 
 
 def sido_page(sido: str, gus: dict[str, dict], a: dict, today: dt.date, updated: dt.date, sidos: list[str]) -> str:
@@ -995,6 +1076,23 @@ def sido_page(sido: str, gus: dict[str, dict], a: dict, today: dt.date, updated:
                 kind="CollectionPage", og=SIDO, main=items_ld((g, gu_path(sido, g)) for g in sorted(gus, key=lambda g: -(gus[g]["level"][84] or {"v": 0})["v"])))
 
 
+def sido_map(by: dict[str, tuple[dict, dict]], value, show, name: str, title: str, deeper: str, chips: bool = True) -> str:
+    """시·도를 한눈에 보는 전국 약도. 누르면 그 시·도 쪽으로 간다. chips 는 이 쪽 안의 시·도 자리로 가는 단추."""
+    if len(by) < 4:
+        return ""
+    m = tile_map("", {s: a for s, (_, a) in by.items()}, value, show, title, deeper, whole=True)
+    jump = '<p class="chips go sidos many under">' + "".join(f'<a href="#{s}">{e(s)}</a>' for s in by) + "</p>" if chips else ""
+    return card(h2("🗺️", name) + '<p class="dim">칸을 누르면 그 지역의 시세가 나와요.</p>' + m + jump) if m else ""
+
+
+def sido_card(sido: str, name: str, value: str, m: str, order: str, tbl: str) -> str:
+    """시·도 하나의 약도와 표. 약도가 있으면 표는 접어 둔다(여러 시·도가 한 쪽에 길게 이어지지 않게)."""
+    big = f' <span class="now">{value}</span>' if value else ""
+    if not m:
+        return card(h2("📋", e(name) + big) + f'<p class="dim">{order}</p>' + tbl, sid=sido)
+    return card(h2("📋", e(name) + big) + m + f'<details class="panel"><summary>{emo("📋")}표로 보기</summary><p class="dim">{order}</p>{tbl}</details>', sid=sido)
+
+
 def gauge(x: float) -> str:
     """전세가율이 어느 쯤인지 보여 주는 눈금자. 구간은 색과 글자로 함께 알린다."""
     return (f'<div class="gauge" role="img" aria-label="전세가율 {pct(x)}. 60% 아래는 낮은 편, 60~80%는 보통, 80% 위는 조심">'
@@ -1004,23 +1102,22 @@ def gauge(x: float) -> str:
             f'<span>{emo("⚠️")}조심<small>80% 위</small></span></div></div>')
 
 
-def ratio_page(by: dict[str, tuple[dict, dict]], updated: dt.date) -> str:
+def ratio_page(by: dict[str, tuple[dict, dict]], updated: dt.date, nation: dict | None = None) -> str:
     """by: 시·도 → (구별 값, 시·도 전체 값)."""
     names = names_of(by)
     unit = UNIT[next(iter(by))] if len(by) == 1 else "지역"
     body = head(f"{names} 아파트 전세가율", f"{unit}별 순위", [], pic="전세가율",
                 lead="전세보증금이 집값의 몇 %인지예요. 높을수록 집값이 조금만 내려도 보증금을 다 돌려받지 못할 위험이 커져요.")
-    said = []
+    said = [f"{sido} {pct(a['ratio'])}" for sido, (_, a) in by.items() if a["ratio"]]
+    top = nation or next(iter(by.values()))[1]
+    if top["ratio"]:
+        body += card(h2("📍", f"지금 {names if nation else next(iter(by))} 아파트는 {pct(top['ratio'])}") + gauge(top["ratio"])
+                     + '<p class="dim">같은 아파트·같은 면적의 최근 전세와 매매 실거래 중앙값으로 냈어요.</p>')
+    body += sido_map(by, lambda x: x["ratio"], pct, "시·도별 전세가율", "아파트·면적별 전세 ÷ 매매의 중앙값", "짙을수록 높아요")
     for sido, (gus, a) in by.items():
-        if a["ratio"]:
-            body += card(h2("📍", f"지금 {sido} 아파트는 {pct(a['ratio'])}") + gauge(a["ratio"])
-                         + '<p class="dim">같은 아파트·같은 면적의 최근 전세와 매매 실거래 중앙값으로 냈어요.</p>')
-            said.append(f"{sido} {pct(a['ratio'])}")
         m = tile_map(sido, gus, lambda x: x["ratio"], pct, "아파트·면적별 전세 ÷ 매매의 중앙값", "짙을수록 높아요")
-        if m:
-            body += card(h2("🗺️", f"{sido} {UNIT[sido]}별 전세가율 한눈에") + m)
-        body += card(h2("📋", f"{sido} {UNIT[sido]}별 전세가율") + '<p class="dim">전세가율이 높은 순서예요.</p>'
-                     + table(gu_head(sido), gu_rows(sido, gus, key=lambda x: -(x[1]["ratio"] or 0)), "num", GU_COLS))
+        body += sido_card(sido, f"{sido} {UNIT[sido]}별 전세가율", pct(a["ratio"]) if a["ratio"] else "", m, "전세가율이 높은 순서예요.",
+                          table(gu_head(sido), gu_rows(sido, gus, key=lambda x: -(x[1]["ratio"] or 0)), "num", GU_COLS))
     body += card(h2("💡", "전세가율 보는 법") + '<ul class="insights">'
                  + insight("🏢", "같은 동네 안에서도", "아파트마다 달라요", "살 집을 정했다면 그 아파트 페이지에서 면적별 전세가율을 보세요.")
                  + insight("🛡️", "전세가율이 높은 집은", "보증보험 먼저", "전세보증금 반환보증에 들 수 있는지 계약 전에 확인하세요.")
@@ -1028,7 +1125,7 @@ def ratio_page(by: dict[str, tuple[dict, dict]], updated: dt.date) -> str:
                  + "</ul>")
     body += quick("전세가율")
     n = sum(len(gus) for gus, _ in by.values())
-    desc = f"{names} {n}개 {unit} 아파트 전세가율을 실거래가로 계산했어요." + (f" {', '.join(said)}." if said else "") + f" {unit}별 순위와 전세가율 보는 법."
+    desc = f"{names} {n}개 {unit} 아파트 전세가율을 실거래가로 계산했어요." + (f" {', '.join(said[:5])}." if said else "") + f" {unit}별 순위와 전세가율 보는 법."
     return page(f"{names} 아파트 전세가율 - {unit}별 순위 | {NAME}", desc, "전세가율", body, [("전세가율", "전세가율")], updated=updated)
 
 
@@ -1086,7 +1183,8 @@ def home_page(p: dict, by: dict[str, tuple[dict, dict]], total: int, updated: dt
     body += card("<div><h2>집값이 얼마나 오를지는 아무도 몰라요</h2>"
                  '<p class="lead">그래서 <b>해마다 얼마 넘게 올라야 사는 쪽이 나은지</b>를 알려 드려요. 그 숫자가 내 생각보다 높으면 빌리는 쪽이, 낮으면 사는 쪽이 유리해요.</p></div>'
                  '<img src="/img/price-change.svg" alt="집값이 오르는 선이 전세 비용 선과 만나는 점, 손익분기 상승률을 나타낸 그림" width="480" height="320" loading="lazy" decoding="async">', "withpic")
-    others = "".join(f'<a class="btn" href="{href(s)}">{e(s)} 시세 보기</a>' for s in by if s != home)
+    body += sido_map(by, lambda x: (x["level"][84] or {}).get("v"), eok, f"{names} 아파트값 한눈에", "전용 84㎡(34평형) 매매 실거래 중앙값", "짙을수록 비싸요", chips=False)
+    others = "" if len(by) > 3 else "".join(f'<a class="btn" href="{href(s)}">{e(s)} 시세 보기</a>' for s in by if s != home)
     if home == SIDO:
         body += card(h2("🗺️", f"{SIDO} 구별 아파트값 한눈에") + '<p class="dim">구를 누르면 동과 아파트별 시세가 나와요.</p>' + price_map(home, gus)
                      + f'<p class="more gos"><a class="btn" href="{href(SIDO)}">구별 시세 표로 보기</a>{others}</p>')
@@ -1129,17 +1227,15 @@ def conv_page(p: dict, by: dict[str, tuple[dict, dict]], updated: dt.date) -> st
                  + insight("📜", "살던 집의 전세를 월세로 바꿀 때 상한", pct(cap, 2),
                            f"한국은행 기준금리 {pct(p['rates']['base'], 2)} + {pct(p['conversionCap']['add'], 0)}p예요. 법이 정한 값이라 이보다 높게 받을 수 없어요.")
                  + "</ul>")
-    said = []
+    said = [f"{sido} {pct(a['conv'], 1)}" for sido, (_, a) in by.items() if a["conv"]]
+    show = lambda v: pct(v, 1)
+    body += sido_map(by, lambda x: x["conv"], show, "시·도별 전월세전환율", "같은 아파트·같은 면적의 전세와 월세 실거래로 낸 값", "짙을수록 높아요")
     for sido, (gus, a) in by.items():
-        if a["conv"]:
-            said.append(f"{sido} {pct(a['conv'], 1)}")
-            body += card(h2("📍", f"지금 {sido} 아파트는 {pct(a['conv'], 1)}")
-                         + '<p class="dim">같은 아파트·같은 면적의 최근 전세와 월세 실거래로 냈어요.</p>'
-                         + tile_map(sido, gus, lambda x: x["conv"], lambda v: pct(v, 1), f"{UNIT[sido]}별 전월세전환율", "짙을수록 높아요"))
-        body += card(h2("📋", f"{sido} {UNIT[sido]}별 전월세전환율") + '<p class="dim">높은 순서예요.</p>'
-                     + table(gu_head(sido), gu_rows(sido, gus, key=lambda x: -(x[1]["conv"] or 0)), "num", ["", "opt", "opt", "", "opt", "opt", ""]))
+        m = tile_map(sido, gus, lambda x: x["conv"], show, "같은 아파트·같은 면적의 전세와 월세 실거래로 낸 값", "짙을수록 높아요")
+        body += sido_card(sido, f"{sido} {UNIT[sido]}별 전월세전환율", show(a["conv"]) if a["conv"] else "", m, "전환율이 높은 순서예요.",
+                          table(gu_head(sido), gu_rows(sido, gus, key=lambda x: -(x[1]["conv"] or 0)), "num", ["", "opt", "opt", "", "opt", "opt", ""]))
     body += quick("전월세전환율-계산기")
-    desc = ("전세를 월세로, 월세를 전세로 바꿀 때의 전월세전환율을 계산해요." + (f" 아파트 실거래로 본 전환율은 {', '.join(said)}." if said else "")
+    desc = ("전세를 월세로, 월세를 전세로 바꿀 때의 전월세전환율을 계산해요." + (f" 아파트 실거래로 본 전환율은 {', '.join(said[:5])}." if said else "")
             + f" {unit}별 전환율과 법정 상한도 함께.")
     return page(f"전월세전환율 계산기 - {names} {unit}별 전환율 | {NAME}", desc, "전월세전환율-계산기", body, [("전월세전환율 계산기", "전월세전환율-계산기")], updated=updated,
                 main=app_ld("전월세전환율 계산기", "전월세전환율-계산기"))
@@ -1156,6 +1252,9 @@ def method_page(p: dict, updated: dt.date) -> str:
             bits.append(f"{name} {won(cap)}" if cap else f"{name} 한도 없음")
             prev = up_to
         caps = f"<li><b>대출 한도</b>: 집값의 {pct(m['ltv'])}까지, 그리고 집값에 따라 {', '.join(bits)}({e(m['basis'])}). {e(m['note'])}</li>"
+        r2 = (p.get("rest") or {}).get("mortgage")
+        if r2:
+            caps += f"<li><b>지방의 대출 한도</b>: 수도권(서울·경기·인천) 밖은 집값의 {pct(r2['ltv'])}까지예요. {e(r2['note'])}</li>"
     if a.get("firstBuyer"):
         fb = a["firstBuyer"]
         first = f"<li>생애 처음 사는 집({money(fb['maxPrice'])}원 이하)은 취득세를 {won(fb['cut'])}까지 덜 내요. 계산에는 넣지 않았어요.</li>"
@@ -1214,12 +1313,15 @@ def loans_card(p: dict) -> str:
     if not L:
         return ""
     rows = ""
+    far = {x["id"]: x for x in ((p.get("rest") or {}).get("loans") or {"items": []})["items"]}  # 지방 값이 다르면 칸 안에 작게 적는다
     for x in L["items"]:
+        o = far.get(x["id"], x)
+        also = lambda k, text: f"<small>지방 {text}</small>" if o[k] != x[k] else ""
         word = "보증금" if x["kind"] == "jeonse" else "집값"
         name = out_link(x["src"], e(x["name"])) if x.get("src") else e(x["name"])
         rows += (f'<tr><th scope="row">{emo(EMO[x["kind"]])}{name}<small>{e(x["who"])}</small></th>'
-                 f'<td data-l="금리">{rate_range(x["rate"])}</td><td data-l="한도">{eok(x["cap"])}</td>'
-                 f'<td data-l="{word}">{eok(x["maxPrice"])} 이하</td><td data-l="소득">{e(x["income"])}</td></tr>')
+                 f'<td data-l="금리">{rate_range(x["rate"])}{also("rate", rate_range(o["rate"]))}</td><td data-l="한도">{eok(x["cap"])}{also("cap", eok(o["cap"]))}</td>'
+                 f'<td data-l="{word}">{eok(x["maxPrice"])} 이하{also("maxPrice", eok(o["maxPrice"]) + " 이하")}</td><td data-l="소득">{e(x["income"])}</td></tr>')
     src = (f'<p class="dim src">{emo("📌")}{e(L["source"])} 안내를 {checked_text(L["checked"])}에 확인한 값이에요. 대출 이름을 누르면 공식 안내가 열려요.</p>'
            if L.get("source") and L.get("checked") else "")
     return card(h2("🏦", "나라에서 싸게 빌려주는 대출")
@@ -1250,11 +1352,19 @@ def support_count(support: list[dict] | None, kind: str | None = None, who: str 
                and (sido == "*" or (c.get("sido") or None) == (FULL[sido] if sido else None)))
 
 
+def same_gov(sidos: list[str]) -> dict[str, str]:
+    """지원사업을 내는 지자체마다 하나: 적는 이름 → 시·도. 광주와 전남은 한 지자체라 사업도 함께 센다."""
+    groups: dict[str, list[str]] = {}
+    for s in sidos:
+        groups.setdefault(FULL[s], []).append(s)
+    return {"·".join(g): g[0] for g in groups.values()}
+
+
 def support_card(support: list[dict] | None, sidos: list[str]) -> str:
     """첫 화면의 지원사업 바로가기. 갈래마다 큰 단추 하나."""
     li = ""
     for kind in ("jeonse", "wolse", "buy"):
-        n = sum(support_count(support, kind, None, s) for s in [*sidos, None])  # 이 사이트가 다루는 지역 + 전국 사업
+        n = sum(support_count(support, kind, None, s) for s in [*same_gov(sidos).values(), None])  # 이 사이트가 다루는 지역 + 전국 사업
         li += (f'<li><a href="{href("주거-지원")}#{kind}">{ico(EMO[kind], CLS[kind])}<span><b>{LABEL[kind]} 지원</b>'
                f'<small>{e(KIND_WORD[kind])}{f" · {n:,}건" if n else ""}</small></span></a></li>')
     return card('<div>' + h2("🎁", "받을 수 있는 지원사업") + '<p class="lead">청년·신혼부부·무주택 가구가 받을 수 있는 대출과 지원금을 지역별로 모았어요.</p></div>'
@@ -1277,10 +1387,10 @@ def support_page(p: dict, support: list[dict] | None, sidos: list[str], updated:
             if kind == "wolse":
                 gov += f"<li><b>{e(WOLSE[who][0])}</b><span>{e(WOLSE[who][1])}</span></li>"
             links = ""
-            for sido in sidos:
+            for spot, sido in same_gov(sidos).items():
                 n = support_count(support, kind, who, sido)
                 if n:
-                    links += out_link(jiwon_url(kind, who, sido), f"{emo('📍')}{e(sido)} <b>{n:,}건</b>")
+                    links += out_link(jiwon_url(kind, who, sido), f"{emo('📍')}{e(spot)} <b>{n:,}건</b>")
             n = support_count(support, kind, who, None)
             links += out_link(jiwon_url(kind, who), f"{emo('🇰🇷')}전국" + (f" <b>{n:,}건</b>" if n else " 조건 보기"))
             items += (f'<li>{ico(icon)}<div><h3>{label} {LABEL[kind]}<small>{e(cond)}</small></h3>'
@@ -1312,7 +1422,7 @@ def match_page(places: dict[str, list[str]], n: int, p: dict, updated: dt.date) 
             + f'<div class="field"><label for="m-size">{emo("📐")}면적</label><select id="m-size" name="size"><option value="">모든 면적</option>'
               '<option value="s">소형(전용 60㎡ 미만)</option><option value="m">중형(60~85㎡)</option><option value="l">대형(85㎡ 초과)</option></select></div>'
             + f'<div class="field"><label for="m-loan">{emo("🏦")}대출 상품</label><select id="m-loan" name="loan"><option value="">일반 은행 대출</option>'
-            + "".join(f'<option value="{e(x["id"])}">{e(x["name"])} ({rate_range(x["rate"])})</option>' for x in (p.get("loans") or {"items": []})["items"])
+            + "".join(f'<option value="{e(x["id"])}">{e(x["name"])}</option>' for x in (p.get("loans") or {"items": []})["items"])
             + "</select></div>"
             + "</div></form>")
     body = head("갈 수 있는 매물 찾기", "내 돈과 한 달 예산에 맞는 아파트", [], pic="조건-검색",
@@ -1320,7 +1430,7 @@ def match_page(places: dict[str, list[str]], n: int, p: dict, updated: dt.date) 
     body += card(h2("🙋", "내 조건") + f'<div id="match" hidden>{form}<div class="found"></div></div>'
                  + "<noscript>" + note("집을 찾으려면 자바스크립트를 켜 주세요.") + "</noscript>", "calc")
     body += card(h2("🧾", "이렇게 골라요") + '<ul class="insights">'
-                 + insight("🏠", "매매", "집값 + 취득세·중개보수", f"내 돈을 뺀 나머지를 빌려요. 대출 한도({e(p['mortgage']['basis'])}) 안이고, 30년 동안 나눠 갚는 돈(연 {pct(r['mortgage'], 2)})이 한 달 예산 안이면 골라요.")
+                 + insight("🏠", "매매", "집값 + 취득세·중개보수", f"내 돈을 뺀 나머지를 빌려요. 대출 한도(수도권은 집값의 {pct(p['mortgage']['ltv'])}와 금액 한도, 지방은 {pct(local(p, '').get('mortgage', p['mortgage'])['ltv'])}) 안이고, 30년 동안 나눠 갚는 돈(연 {pct(r['mortgage'], 2)})이 한 달 예산 안이면 골라요.")
                  + insight("🔑", "전세", "보증금 − 내 돈 = 대출", f"보증금의 80%까지 빌린다고 보고, 대출 이자(연 {pct(r['jeonse'], 2)})가 한 달 예산 안이면 골라요.")
                  + insight("📅", "월세", "월세 + 보증금 대출 이자", "보증금이 모자라면 빌린다고 보고, 월세와 이자를 더한 돈이 한 달 예산 안이면 골라요.")
                  + "</ul>" + f'<p class="dim">{names} 아파트 {n:,}곳의 대표 면적 시세(최근 실거래 중앙값)로 골라요. 관리비와 이사비는 넣지 않았어요.</p>')
@@ -1429,13 +1539,14 @@ def render_all(complexes: list[dict], deals: dict[int, tuple[list, list]], p: di
             yield gu_path(sido, gu) + "/index.html", gu_page(sido, gu, dongs, dong_stats, by[sido][0][gu], today, updated, gu_lists[sido]), info()
 
     stats_by = {s: (gus, area_stats(flat, today)) for s, (gus, flat) in by.items()}
+    nation = area_stats([st for _, flat in by.values() for st in flat], today) if len(by) > 3 else None
     for sido, (gus, a) in stats_by.items():
         yield sido + "/index.html", sido_page(sido, gus, a, today, updated, sidos), info()
     if not stats_by:
         return
     total = sum(a["n"] for _, a in stats_by.values())
     hot = [c for c, _ in by_volume([x for g in tree.values() for got in g.values() for x in got])[:5]]
-    yield "전세가율/index.html", ratio_page(stats_by, updated), info()
+    yield "전세가율/index.html", ratio_page(stats_by, updated, nation), info()
     yield "전월세전환율-계산기/index.html", conv_page(p, stats_by, updated), info()
     yield "계산-방법/index.html", method_page(p, updated), info()
     yield "주거-지원/index.html", support_page(p, support, sidos, updated), info()

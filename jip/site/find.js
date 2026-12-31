@@ -20,11 +20,12 @@ const el = (tag, cls, text) => {
 };
 
 /** 이 집을 이 방식으로 살 때: 대출, 한 달에 나가는 돈. 조건에 안 맞으면 까닭(why)을 단다. */
-const LOANS = (P.loans && P.loans.items) || [];
+const REST = { ...P, ...P.rest };  // 수도권 밖은 대출 기준이 다르다
+const baseOf = (r) => (/^(서울|경기|인천) /.test(r[2]) ? P : REST);
 const mid = (x) => (x[0] + x[1]) / 2;
 
 function plan(kind, r, equity, loanId) {
-  const lp = LOANS.find((l) => l.id === loanId && l.kind === (kind === "buy" ? "buy" : "jeonse") && kind !== "wolse");
+  const lp = ((baseOf(r).loans || {}).items || []).find((l) => l.id === loanId && l.kind === (kind === "buy" ? "buy" : "jeonse") && kind !== "wolse");
   const p = plain(kind, r, equity, lp ? mid(lp.rate) : null);
   if (p && lp) {
     p.ok = p.ok && p.price <= lp.maxPrice && r[4] <= lp.maxArea && p.loan <= lp.cap;
@@ -39,7 +40,8 @@ function plain(kind, r, equity, rate) {
     if (!sale) return null;
     const need = sale + acquisitionCosts(sale, r[4], P.acquisition, P.brokerage.sale).total;
     const loan = Math.max(0, need - equity);
-    const limit = P.mortgage ? mortgageLimit(sale, P.mortgage.ltv, P.mortgage.caps) : Infinity;
+    const m = baseOf(r).mortgage;
+    const limit = m ? mortgageLimit(sale, m.ltv, m.caps) : Infinity;
     return { price: sale, loan, monthly: monthlyPayment(loan, rate ?? P.rates.mortgage), ok: loan <= limit, label: `매매 ${eok(sale)}` };
   }
   if (kind === "jeonse") {
