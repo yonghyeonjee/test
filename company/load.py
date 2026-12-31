@@ -1,0 +1,147 @@
+"""
+load.py — 국민연금 가입 사업장 내역을 받아 DB 에 넣는다. 달마다 한 번(.github/workflows/company.yml).
+
+  python company/load.py                  # 가장 새 달
+  python company/load.py --months 12      # 최근 12달. 오래된 달부터 넣는다(지난 달은 추이와 묶음 통계만)
+  python company/load.py --dry            # DB 에 쓰지 않고 받기·검사·요약만
+  python company/load.py --file a.csv     # 이미 받은 파일로(시험용). 여러 번 줄 수 있다
+
+넣는 순서(달 하나): nps_monthly → nps_group_stats → (가장 새 달이면) nps_workplaces → nps_finish_month → nps_months.
+nps_months 는 맨 끝에 쓴다 — 사이트는 이 표에 있는 달만 "넣은 달"로 본다.
+멈추는 때: 줄 수가 모자랄 때, 보험료율 검사가 틀릴 때(nps.check_rate), DB 에 더 새 달이 이미 있는데 사업장 표를 덮으려 할 때.
+
+환경변수: SUPABASE_URL, SUPABASE_SERVICE_KEY(쓰기). --dry 는 SUPABASE_ANON_KEY 만 있어도 된다(기준값을 읽는다).
+받은 파일은 --data 폴더(기본: 임시 폴더)에 두고 끝나면 지운다. 저장소에 넣지 않는다.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import nps  # noqa: E402
+from db import Db  # noqa: E402
+
+MIN_ROWS = 400_000   # 등록 사업장은 55만 곳 안팎이다. 이보다 적으면 파일이 잘린 것이다
+
+
+def notice(msg: str) -> None:
+    """GitHub Actions 의 실행 요약에 남는다(기록을 열지 않아도 보인다). 다른 곳에서는 그냥 찍힌다."""
+    print(f"::notice::{msg}")
+
+
+def prepare(path: Path, params: list[dict]) -> dict:
+    """파일 하나를 읽어 넣을 줄들을 만든다. 검사에 걸리면 SystemExit."""
+    rows = list(nps.read(path))
+    if len(rows) < MIN_ROWS:
+        sys.exit(f"{path.name}: 등록 사업장이 {len(rows)}줄뿐이다(건너뛴 줄 {nps.read.skipped})")
+    yms = {r.ym for r in rows}
+    if len(yms) != 1:
+        sys.exit(f"{path.name}: 자료월이 섞여 있다 {sorted(yms)[:5]}")
+    ym = yms.pop()
+    rate, cap = nps.pick_param(params, "rate", ym), nps.pick_param(params, "income_cap", ym)
+    chk = nps.check_rate(rows, rate, cap)
+    if not chk["ok"]:
+        sys.exit(f"{ym}: 보험료율·상한이 파일과 맞지 않는다. 기준값 {rate} × {int(cap)} = {chk['expected']}, "
+                 f"파일의 1인당 고지액 최댓값 {chk['observed']}. nps_params 에 새 줄을 넣은 뒤 다시 돌릴 것")
+    keys = nps.assign_keys(rows)
+    if len({r.wkey for r in rows}) != len(rows):
+        sys.exit(f"{ym}: 사업장 키가 겹친다")
+    stats, top = nps.group_stats(rows, rate)
+    return {"ym": ym, "rate": rate, "cap": int(cap), "rows": rows, "stats": stats, "top": top, "keys": keys,
+            "subs": sum(r.subs for r in rows), "skipped": nps.read.skipped}
+
+
+def workplace_rows(p: dict) -> list[dict]:
+    out = []
+    limit = p["cap"] * nps.CAP_RATIO
+    for r in p["rows"]:
+        pay = nps.estimate(r.amount, r.subs, p["rate"])
+        out.append({
+            "wkey": r.wkey, "ym": r.ym, "name": r.name, "name_key": nps.name_key(r.name), "bizno6": r.bizno6, "kind": r.kind,
+            "zip": r.zip or None, "addr_jibun": r.addr_jibun or None, "addr_road": r.addr_road or None,
+            "bdong": r.bdong or None, "hdong": r.hdong or None, "sido": r.sido, "sigungu": r.sigungu,
+            "ind_code": r.ind_code or None, "ind_name": r.ind_name or None,
+            "applied": r.applied or None, "rejoined": r.rejoined or None,
+            "subs": r.subs, "amount": r.amount, "joined": r.joined, "lost": r.lost,
+            "pay": pay, "pay_capped": pay is not None and pay >= limit, "ind_top_pct": p["top"].get(r.wkey)})
+    return out
+
+
+def monthly_rows(p: dict) -> list[dict]:
+    return [{"wkey": r.wkey, "ym": r.ym, "subs": r.subs, "amount": r.amount, "joined": r.joined, "lost": r.lost} for r in p["rows"]]
+
+
+def save(db: Db, p: dict, label: str, newest_in_db: int) -> None:
+    ym, t0 = p["ym"], time.time()
+    db.upsert("nps_monthly", monthly_rows(p), "wkey,ym", chunk=5000)
+    db.upsert("nps_group_stats", [{"ym": ym, **s} for s in p["stats"]], "ym,kind,code,sido")
+    gone = None
+    if ym >= newest_in_db:
+        db.upsert("nps_workplaces", workplace_rows(p), "wkey")
+        gone = db.rpc("nps_finish_month", {"p_ym": ym})
+    db.upsert("nps_months", [{"ym": ym, "rate": p["rate"], "income_cap": p["cap"], "workplaces": len(p["rows"]),
+                              "subs": p["subs"], "source": label}], "ym")
+    notice(f"{ym} 넣음: 사업장 {len(p['rows'])}곳, 가입자 {p['subs']}명, 묶음 {len(p['stats'])}줄"
+           + (f", 사업장 표에서 지운 줄 {gone}" if gone is not None else ", 사업장 표는 그대로(지난 달)")
+           + f" ({time.time() - t0:.0f}초)")
+
+
+def summary(p: dict) -> str:
+    a = next(s for s in p["stats"] if s["kind"] == "all")
+    kinds: dict[str, int] = {}
+    for s in p["stats"]:
+        kinds[s["kind"]] = kinds.get(s["kind"], 0) + 1
+    return (f"{p['ym']}: 등록 {len(p['rows'])}곳, 가입자 {p['subs']}명, 보험료율 {p['rate']}, 상한 {p['cap']}, 키 {p['keys']}, "
+            f"전체 평균 {a['mean']} / 가중 {a['mean_w']} / 중앙 {a['median']} / 가중 중앙 {a['median_w']} / 최빈 {a['mode']} / 가중 최빈 {a['mode_w']}, "
+            f"묶음 {kinds}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--months", type=int, default=1, help="가장 새 달부터 거꾸로 몇 달")
+    ap.add_argument("--dry", action="store_true", help="DB 에 쓰지 않는다")
+    ap.add_argument("--file", action="append", default=[], help="이미 받은 CSV(시험용)")
+    ap.add_argument("--data", default="", help="받은 파일을 둘 폴더. 비우면 임시 폴더")
+    a = ap.parse_args()
+
+    db = Db.from_env(write=not a.dry)
+    if db is None:
+        sys.exit("SUPABASE_URL 과 열쇠(SUPABASE_SERVICE_KEY, --dry 면 SUPABASE_ANON_KEY 도 된다)가 없다")
+    params = db.select("nps_params", "select=key,effective_from,value")
+    if not params:
+        sys.exit("nps_params 가 비어 있다(sql/030_nps_workplaces.sql 을 넣었는지 볼 것)")
+    newest = db.select("nps_months", "select=ym&order=ym.desc&limit=1")
+    newest_in_db = newest[0]["ym"] if newest else 0
+
+    with tempfile.TemporaryDirectory() as tmp:
+        if a.file:
+            todo = [(Path(f), Path(f).name) for f in a.file]
+        else:
+            op = nps.opener()
+            listed = nps.files(op)[:a.months]
+            print("받을 파일:", [f["label"] for f in listed])
+            folder = Path(a.data or tmp)
+            todo = []
+            for f in reversed(listed):   # 오래된 달부터
+                dest = folder / f"nps_{f['ym']}.csv"
+                if not dest.exists():
+                    nps.download(f["uddi"], dest, op)
+                todo.append((dest, f["label"]))
+        for path, label in todo:
+            p = prepare(path, params)
+            print(summary(p))
+            if not a.dry:
+                save(db, p, label, newest_in_db)
+                newest_in_db = max(newest_in_db, p["ym"])
+            del p
+            if not a.file and not a.data:
+                path.unlink()
+    print("끝")
+
+
+if __name__ == "__main__":
+    main()
