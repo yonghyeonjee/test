@@ -419,6 +419,8 @@ class Site:
         for name, k in (("naver-site-verification", "naver"), ("google-site-verification", "google")):
             if str(self.seo.get(k) or "").strip():
                 robots += f'<meta name="{name}" content="{e(str(self.seo[k]).strip())}">'
+        if url == "/":  # 빙 웹마스터 도구 소유확인은 첫 화면만 본다. 지우면 소유확인이 풀린다
+            robots += '<meta name="msvalidate.01" content="B13EE73930773CAF8A1185B6B91E3B72">'
         # 광고 설정을 읽을 DB 주소와 공개 키(anon — 읽기만 된다)
         if self.db:
             robots += f'<meta name="yakguk-db" content="{e(self.db[0])}|{e(self.db[1])}">'

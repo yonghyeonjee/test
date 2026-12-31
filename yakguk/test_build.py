@@ -209,6 +209,7 @@ ok(home.count('data-ad="top"') == 1 and 'data-ad="mid"' in home and 'data-ad="bo
 ok(all('<aside class="ad" data-ad="bottom" aria-label="광고" hidden></aside>' in h for h in pages.values()), "모든 쪽 맨 아래 광고 자리(채우기 전에는 숨김)")
 ok('data-ad="top"' in gn and 'data-ad="mid"' in gn and 'data-ad="mid"' in ys, "지역·동네 쪽 광고 자리")
 ok(all('<meta name="naver-site-verification" content="nv123">' in h and '<meta name="google-site-verification" content="gg456">' in h for h in pages.values()), "검색엔진 확인 토큰")
+ok("msvalidate.01" in home and sum("msvalidate.01" in h for h in pages.values()) == 1, "빙 소유확인 태그는 첫 화면에만 있다")
 ok('<meta name="yakguk-db" content="https://db.example|anon-key">' in home, "광고 설정을 읽을 DB 주소")
 eq((out / "ads.txt").read_text(encoding="utf-8"), "google.com, pub-1, DIRECT, f08c47fec0942fa0\n", "ads.txt")
 ok("/admin/" not in (out / "sitemap.xml").read_text(encoding="utf-8"), "관리자 쪽은 사이트맵에 없다")
