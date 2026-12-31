@@ -415,6 +415,7 @@ def page(title: str, desc: str, path: str, body: str, crumbs: list[tuple[str, st
     canon = f'<link rel="canonical" href="{url}">' if updated else ""
     if updated and not path:  # 네이버 서치어드바이저 소유확인은 첫 화면만 본다. 지우면 소유확인이 풀린다
         canon += '<meta name="naver-site-verification" content="8711447ee3b310f5892a13c9e71a96d5744a6a9e">'
+        canon += '<meta name="msvalidate.01" content="B13EE73930773CAF8A1185B6B91E3B72">'  # 빙 웹마스터 도구
     ld = graph(title, desc, path, full, kind, main, about, modified or updated) if updated else ""
     return f"""<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
