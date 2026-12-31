@@ -28,8 +28,21 @@ function el(tag, props = {}, ...kids) {
   return node;
 }
 
-/** 꾸밈 이모지. 화면 읽어 주는 프로그램은 건너뛴다. */
+/** 선 아이콘(icons.svg). 화면 읽어 주는 프로그램은 건너뛴다. */
+function svg(name, className = "i") {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("class", className);
+  s.setAttribute("aria-hidden", "true");
+  s.setAttribute("focusable", "false");
+  const u = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  u.setAttribute("href", `${ART}icons.svg#${name}`);
+  s.append(u);
+  return s;
+}
+const EMOJI = { "📞": "phone", "🧭": "route", "🗺️": "map", "📤": "share", "🚨": "siren", "💊": "pill", "🚑": "siren", "🏥": "clinic" };
+/** 예전 이모지 자리. 아이콘이 있으면 아이콘으로 그린다. */
 function ico(text, className = "e") {
+  if (EMOJI[text]) return svg(EMOJI[text], className === "e" ? "i" : `i ${className}`);
   const s = el("span", { className, textContent: text });
   s.setAttribute("aria-hidden", "true");
   return s;
@@ -290,16 +303,31 @@ function tone(kind, hours, today) {
   return [st.s, { open: "영업 중", soon: "곧 닫음", closed: "닫힘", unknown: "확인 필요" }[st.s], t ? `오늘 ${range(t)}` : st.t];
 }
 
+// ── 즐겨찾기(이 기기에만 둔다) ─────────────────────────────────────────
+const FAV = "yk-fav", RECENT = "yk-recent";
+const keyOf = (r) => `${r[1]}|${r[2]}`;
+const load_ = (k) => { try { return JSON.parse(localStorage.getItem(k) || "[]"); } catch { return []; } };
+const save_ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장소를 못 쓰는 브라우저 */ } };
+const isFav = (r) => load_(FAV).some((x) => keyOf(x) === keyOf(r));
+function toggleFav(r, b) {
+  const list = load_(FAV);
+  const on = !list.some((x) => keyOf(x) === keyOf(r));
+  save_(FAV, on ? [r, ...list].slice(0, 40) : list.filter((x) => keyOf(x) !== keyOf(r)));
+  for (const o of document.querySelectorAll(`[data-fav-key="${CSS.escape(keyOf(r))}"]`)) o.setAttribute("aria-pressed", String(on));
+  toast(on ? "즐겨찾기에 담았어요. 아래 ‘즐겨찾기’에서 바로 볼 수 있어요." : "즐겨찾기에서 뺐어요.");
+  mine();
+  b && b.focus();
+}
+
 function card(r, dist, today, n = 0) {
   const [kind, name, addr, tel, , , lat, lng, hours] = r;
   const [cls, badge, text] = tone(kind, hours, today);
   const far = dist == null ? "" : dist < 1 ? `${Math.round(dist * 100) * 10}m` : `${dist.toFixed(1)}km`;
-  const q = encodeURIComponent(name.replace(/[,/]/g, " "));
   const act = el("div", { className: "act" });
-  if (tel) act.append(el("a", { className: "call", href: `tel:${tel.replace(/\D/g, "")}` }, ico("📞"), tel));
+  if (tel) act.append(el("a", { className: "call", href: `tel:${tel.replace(/\D/g, "")}` }, svg("phone"), tel));
   const apps = el("div", { className: "apps", hidden: true });
   const menu = (icon, text, list) => {
-    const b = el("button", { type: "button" }, ico(icon), text);
+    const b = el("button", { type: "button" }, ico(icon), el("span", { textContent: text }));
     b.setAttribute("aria-expanded", "false");
     b.onclick = () => {
       const open = b.getAttribute("aria-expanded") !== "true" || apps.dataset.for !== text;
@@ -312,17 +340,27 @@ function card(r, dist, today, n = 0) {
     return b;
   };
   act.append(menu("🧭", "길찾기", () => maps(name, addr, lat, lng, true)), menu("🗺️", "지도", () => maps(name, addr, lat, lng, false)));
-  const sh = el("button", { type: "button", className: "share-one", title: "공유" }, ico("📤"));
+  // 전화가 없는 곳은 길찾기를 앞세운다
+  if (!tel) act.firstChild.classList.add("call");
+  const sh = el("button", { type: "button", className: "only", title: "공유" }, svg("share"));
   sh.setAttribute("aria-label", `${name} 공유`);
   sh.onclick = () => share(name, [name, text && `${badge} ${text}`, addr, tel && `☎ ${tel}`].filter(Boolean).join("\n"), location.href, sh);
+  const fav = el("button", { type: "button", className: "fav", title: "즐겨찾기" }, svg("star"));
+  fav.setAttribute("aria-label", `${name} 즐겨찾기`);
+  fav.setAttribute("aria-pressed", String(isFav(r)));
+  fav.dataset.favKey = keyOf(r);
+  fav.onclick = () => toggleFav(r, fav);
+  const sub = kind === "h" ? sort(name) : kind === "e" ? "응급실" : "약국";
   const li = el("li", { className: `place ${cls}` },
     el("div", { className: "top" },
-      n ? el("span", { className: `ava num ${cls}`, textContent: String(n), title: "지도의 번호" }) : ico(FACE[kind === "h" ? sort(name) : kind], "ava"),
-      el("div", { className: "who" }, el("h3", { textContent: name }), el("p", { className: "when" }, el("span", { className: "badge", textContent: badge }), text)),
-      far && el("span", { className: "far", textContent: far }), sh),
-    addr && el("p", { className: "addr", textContent: addr }),
+      n ? el("span", { className: `ava num ${cls}`, textContent: String(n), title: "지도의 번호" }) : el("span", { className: `ava k-${kind}` }, svg(kind === "e" ? "siren" : kind === "h" ? "clinic" : "pill")),
+      el("div", { className: "who" }, el("h3", { textContent: name }),
+        el("p", { className: "when" }, el("span", { className: "badge", textContent: badge }), el("span", { className: "t", textContent: text }),
+          far && el("span", { className: "far", textContent: far }), el("span", { className: "kind", textContent: sub }))),
+      el("div", { className: "tools" }, sh, fav)),
+    addr && el("p", { className: "addr" }, svg("pin", "i sm"), addr),
     act, apps);
-  if (hours.replace(/\|/g, "")) li.append(el("details", {}, el("summary", { textContent: "요일별 영업시간" }), week(hours, today)));
+  if (hours.replace(/\|/g, "")) li.append(el("details", {}, el("summary", {}, svg("clock", "i sm"), "요일별 영업시간", svg("down", "i tog")), week(hours, today)));
   return li;
 }
 
@@ -466,6 +504,128 @@ function hit() {
   }).catch(() => {});
 }
 
-if (box) start();
+// ── 아래에서 올라오는 창(찾기·즐겨찾기) ───────────────────────────────
+function sheet(title, cls) {
+  const d = el("dialog", { className: `sheet ${cls}` });
+  d.setAttribute("aria-label", title);
+  const close = el("button", { type: "button", className: "icon-btn x" }, svg("x"));
+  close.setAttribute("aria-label", "닫기");
+  close.onclick = () => d.close();
+  const body = el("div", { className: "sheet-b" });
+  d.append(el("div", { className: "sheet-h" }, el("span", { className: "grab" }), el("h2", { textContent: title }), close), body);
+  d.addEventListener("click", (e) => { if (e.target === d) d.close(); }); // 바깥을 누르면 닫는다
+  d.addEventListener("close", () => d.remove());
+  document.body.append(d);
+  d.showModal();
+  return body;
+}
+
+/** 찾기: 지역(시·도~동) 이름과 동네 쪽에 적힌 약국 이름. 목록은 처음 열 때 받는다. */
+let areasP = null, placesP = null;
+function search(from) {
+  const body = sheet("동네·약국 찾기", "find");
+  const input = el("input", { type: "search", placeholder: "예: 역삼동, 해운대구, 365약국", autocomplete: "off", enterKeyHint: "search" });
+  input.setAttribute("aria-label", "동네나 약국 이름");
+  const out = el("ul", { className: "hits" });
+  out.setAttribute("aria-live", "polite");
+  body.append(el("label", { className: "field" }, svg("search"), input), out);
+  areasP ||= get("/data/find-areas.json").catch(() => []);
+  const go = (label, url, sub, icon) => el("li", {}, el("a", { href: url, onclick: () => remember(label, url.split("#")[0]) },
+    el("span", { className: `hi k-${icon}` }, svg(icon)), el("span", { className: "ht" }, el("b", { textContent: label }), sub && el("small", { textContent: sub })), svg("chev", "i go")));
+  const idle = () => {
+    const rec = load_(RECENT);
+    out.replaceChildren(...(rec.length ? [el("li", { className: "hits-h", textContent: "최근 본 지역" }), ...rec.map((x) => go(x[0], x[1], "", "history"))]
+      : [el("li", { className: "hits-h", textContent: "동네 이름이나 약국 이름을 적어 보세요." })]));
+  };
+  let seq = 0;
+  input.oninput = async () => {
+    const q = input.value.trim().replace(/\s+/g, " ");
+    const mine = ++seq;
+    if (!q) return idle();
+    const areas = await areasP;
+    if (q.length >= 2) placesP ||= get("/data/find-places.json").catch(() => []);
+    const places = q.length >= 2 ? await placesP : [];
+    if (mine !== seq) return;
+    const has = (s) => s.replace(/\s/g, "").includes(q.replace(/\s/g, ""));
+    const a = areas.filter((x) => has(x[0])).sort((x, y) => (y[0].endsWith(q) - x[0].endsWith(q)) || y[2] - x[2]).slice(0, 8);
+    const p = places.filter((x) => has(x[0])).slice(0, 12);
+    out.replaceChildren(
+      ...(a.length ? [el("li", { className: "hits-h", textContent: "지역" }), ...a.map((x) => go(x[0], x[1], `약국 ${num(x[2])}곳`, "pin"))] : []),
+      ...(p.length ? [el("li", { className: "hits-h", textContent: "약국" }), ...p.map((x) => go(x[0], `${areas[x[1]][1]}#p${x[2]}`, areas[x[1]][0], "pill"))] : []),
+      ...(!a.length && !p.length ? [el("li", { className: "hits-h", textContent: `‘${q}’에 맞는 지역이나 약국이 없어요. 동 이름(예: 역삼동)으로 찾아보세요.` })] : []));
+  };
+  input.onkeydown = (e) => { if (e.key === "Enter") { const a = out.querySelector("a"); if (a) a.click(); } };
+  idle();
+  input.focus();
+  from && from.blur();
+}
+
+/** 최근 본 지역(이 기기에만 둔다). 지역 쪽에 들어오면 적는다. */
+function remember(label, url) {
+  save_(RECENT, [[label, url], ...load_(RECENT).filter((x) => x[1] !== url)].slice(0, 8));
+}
+
+/** 즐겨찾기 창: 담은 곳을 지금 영업 상태와 함께 보인다. */
+function favs() {
+  const body = sheet("즐겨찾기", "favs");
+  const list = load_(FAV);
+  if (!list.length) {
+    body.append(el("div", { className: "empty" }, svg("star", "i big"), el("p", { textContent: "아직 담은 곳이 없어요" }),
+      hint("약국·병원 카드의 별을 누르면 여기에 모여요. 자주 가는 곳의 영업 여부를 바로 볼 수 있어요.")));
+    return;
+  }
+  const now = kst(Date.now());
+  const today = holidays[now.day] ? 8 : now.dow;
+  body.append(el("ul", { className: "list" }, ...list.map((r) => card(r, null, today))));
+}
+
+/** 첫 화면의 ‘내가 저장한 곳’: 즐겨찾기 수와 최근 본 지역. */
+function mine() {
+  const host = $("#mine");
+  if (!host) return;
+  const fav = load_(FAV), rec = load_(RECENT);
+  host.hidden = !fav.length && !rec.length;
+  if (host.hidden) return;
+  const kids = [];
+  if (fav.length) {
+    const b = el("button", { type: "button", className: "mine-fav" }, el("span", { className: "q q-fav" }, svg("star")),
+      el("span", { className: "qt" }, el("b", { textContent: `즐겨찾기 ${fav.length}곳` }), el("small", { textContent: "지금 영업 중인지 바로 보기" })), svg("chev", "i go"));
+    b.onclick = favs;
+    kids.push(b);
+  }
+  if (rec.length) kids.push(el("div", { className: "recent" }, el("span", { className: "rl" }, svg("history", "i sm"), "최근 본 지역"),
+    el("div", { className: "rchips" }, ...rec.slice(0, 6).map((x) => el("a", { href: x[1], textContent: x[0].split(" ").slice(-1)[0], title: x[0] })))));
+  host.replaceChildren(...kids);
+}
+
+function chrome() {
+  for (const b of document.querySelectorAll("[data-search]")) b.onclick = () => search(b);
+  for (const b of document.querySelectorAll("[data-fav]")) b.onclick = favs;
+  const tab = location.pathname === "/" ? "home" : "";
+  for (const a of document.querySelectorAll(".tabbar [data-tab]")) if (a.dataset.tab === tab) a.setAttribute("aria-current", "page");
+  const near = document.querySelector('.tabbar [data-tab="near"]');
+  if (near && $("#near")) near.onclick = (e) => { e.preventDefault(); locate(); };
+  // 지역 쪽: 최근 본 지역에 적는다(h1 의 지역 이름)
+  if (box && box.dataset.area) {
+    const crumbs = [...document.querySelectorAll(".crumbs a")].slice(1).map((a) => a.textContent);
+    if (crumbs.length) remember(crumbs.join(" "), location.pathname);
+  }
+  mine();
+  // 찾기에서 고른 약국: 접힌 목록 안에 있어도 펼치고 그 자리를 비춘다
+  const hit_ = /^#p[0-9a-f]{7}$/.test(location.hash) && document.getElementById(location.hash.slice(1));
+  if (hit_) {
+    for (let d = hit_.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
+    hit_.classList.add("found");
+    requestAnimationFrame(() => hit_.scrollIntoView({ block: "center" }));
+  }
+  // 머리: 내려가면 그림자를 단다
+  const bar = document.querySelector(".bar");
+  const onScroll = () => bar && bar.classList.toggle("up", scrollY > 8);
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+}
+
+chrome();
+if (box) start().then(() => { if (location.hash === "#near" && $("#near")) locate(); });
 ads();
 hit();

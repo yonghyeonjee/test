@@ -146,7 +146,7 @@ for url, html in pages.items():
     eq(len(re.findall(r' id="today"', html)), 0 if url == "/about/" else 1, f"{url} 오늘 날짜 칸")
     eq(len(re.findall(r' id="near"', html)), 0 if url == "/about/" else 1, f"{url} 내 주변 단추")
     for href in re.findall(r'(?:href|src)="(/[^"]*)"', html):
-        f = out / unquote(href).lstrip("/")
+        f = out / unquote(href.split("#")[0]).lstrip("/")
         ok(f.is_file() or (f / "index.html").is_file(), f"{url} 의 링크 {unquote(href)}")
 eq([t for t, n in titles.items() if n > 1], [], "제목이 겹치는 쪽")
 
@@ -155,7 +155,7 @@ gn = pages["/서울/강남구/"]
 ok("서울 강남구 약국·병원</h1>" in gn, "지역 쪽 h1")
 ok("서울 강남구 응급실 1곳" in gn and "02-111-1119</a>" in gn and 'href="tel:021111119"' in gn, "응급실과 전화")
 ok('<section id="finder" data-area' in gn and 'aria-busy="true"><li class="place skel">' in gn, "지역 쪽은 받는 동안 빈 카드를 보인다")
-ok('<a href="#sun"><span class="e" aria-hidden="true">☀️</span>일요일 <b>2</b></a>' in gn and '<h2 id="sun">' in gn, "쪽 머리의 알약이 그 목록으로 건너뛴다")
+ok(re.search(r'<a href="#sun"><svg class="i"[^>]*><use href="/a/[0-9a-f]{12}/icons\.svg#sun"/></svg>일요일 <b>2</b></a>', gn) and '<h2 id="sun">' in gn, "쪽 머리의 알약이 그 목록으로 건너뛴다")
 ok('aria-current="page">강남구</a>' in gn and '<a href="/">홈</a>' in gn, "현재 위치")
 ok("일요일에 여는 약국 2곳" in gn and "공휴일에 여는 약국 2곳" in gn, "일요일·공휴일 약국 수")
 ok("밤늦게 여는 약국(밤 10시 이후) 2곳" in gn, "밤늦게 여는 약국")
@@ -184,8 +184,19 @@ home = pages["/"]
 ok('"@type":"WebSite"' in home and f'"name":"{b.NAME}"' in home and '"@type":"FAQPage"' in home, "첫 화면 구조화 자료")
 ok('<section id="finder" class="idle"' in home and "skel" not in home, "첫 화면은 위치를 받기 전에 고르는 칸을 숨긴다")
 ok(all(f'data-go="{go}"' in home for go in ("p,now", "p,late", "p,sun", "p,hol", "h,now", "e,now")), "바로 찾기 단추")
-ok(re.search(r'<img class="hero-art" src="/a/[0-9a-f]{12}/hero\.svg" width="220" height="170" alt=""', home), "첫 화면 그림(자리를 미리 잡는다)")
-eq(re.sub(r"<[^>]+>", "", re.findall(r"<h1>(.*?)</h1>", home)[0]), f"{b.NAME} {b.TAGLINE}", "첫 화면 h1 에 이름과 찾는 말")
+ok(re.search(r'<img class="hero-art" src="/a/[0-9a-f]{12}/hero\.svg" width="220" height="170" alt="[^"]+"', home), "첫 화면 그림(자리를 미리 잡고 무슨 그림인지 적는다)")
+ok('"publisher"' in home and '"Organization"' in home and 'og:image:alt' in home, "운영 주체(Organization)와 공유 그림 설명")
+for path, html in pages.items():
+    for img in re.findall(r"<img [^>]*>", html):
+        ok(' alt="' in img, f"그림마다 alt 가 있다 {path}")
+dong_ld = [json.loads(x) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>', pages["/서울/강남구/역삼동/"])]
+items = [x for x in dong_ld if x.get("@type") == "ItemList"]
+ok(items and items[0]["itemListElement"][0]["item"]["@type"] == "Pharmacy", "동네 쪽에 약국 목록 스키마(Pharmacy)")
+ph0 = items[0]["itemListElement"][0]["item"]
+ok("address" in ph0 and "openingHoursSpecification" in ph0, "약국 스키마에 주소·영업시간")
+ok('alt="서울 강남구 역삼동 약국·병원 위치를 표시한 지도 그림"' in pages["/서울/강남구/역삼동/"] or 'class="head-art"' in pages["/서울/강남구/역삼동/"], "지역 쪽 지도 그림")
+ok('<h3 class="r-name">' in pages["/서울/강남구/역삼동/"], "목록의 곳 이름은 제목(h3)")
+eq(re.sub(r"<[^>]+>", "", re.findall(r"<h1[^>]*>(.*?)</h1>", home)[0]), f"{b.NAME} {b.TAGLINE}", "첫 화면 h1 에 이름과 찾는 말")
 sw_tel = pages["/경기/수원시/영통구/영통동/"]
 ok('href="tel:0313857570"' in sw_tel and "031-385-7570</a>" in sw_tel and "~3" not in sw_tel, "여러 회선을 적은 번호는 첫 번호로 건다")
 eq(b.fold(["<li>x</li>"] * 9, 6, "rows").count("<details"), 0, "두세 개 남은 것은 접지 않는다")
