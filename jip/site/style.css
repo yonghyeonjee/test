@@ -167,6 +167,8 @@ footer nav.sis b { font-size: .98rem; color: var(--text); }
 .segbar .s1 { background: var(--series-1); } .segbar .s2 { background: var(--series-2); } .segbar .s3 { background: var(--series-3); }
 
 /* 아파트 쪽: 담기·공유·지도 단추와 쪽 안 차례 */
+.twin { margin: 0 0 14px; }
+.twin a { display: inline-flex; padding: 9px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--link); font-size: .92rem; font-weight: 600; text-decoration: none; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
 .act { display: inline-flex; align-items: center; height: 42px; padding: 0 15px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font-size: .93rem; font-weight: 600; text-decoration: none; cursor: pointer; transition: border-color .15s; }
 .act:hover { border-color: var(--accent); }

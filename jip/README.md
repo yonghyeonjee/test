@@ -13,7 +13,7 @@ Lightsail 서버의 `/srv/jip` 에 풀면 Caddy 가 그대로 낸다.
 | `cost.py` | 거주 기간 주거비용, 손익분기 상승률, 임계 금리(쪽을 만들 때 쓴다) |
 | `pages.py` | HTML 을 찍는다. 주소와 쪽 구성은 머리말에 |
 | `build.py` | DB 읽기 → 파일 쓰기 |
-| `site/` | 화면: `calc.js`(cost.py 와 같은 계산), `app.js`(계산기), `find.js`(내 조건으로 집 찾기), `compare.js`(아파트 비교), `saved.js`(관심·최근 본 아파트와 공유, 브라우저에만 저장), `style.css` |
+| `site/` | 화면: `calc.js`(cost.py 와 같은 계산), `app.js`(계산기), `search.js`(아파트 이름·지역으로 찾기), `find.js`(내 조건으로 집 찾기), `compare.js`(아파트 비교), `saved.js`(관심·최근 본 아파트와 공유, 브라우저에만 저장), `style.css` |
 | `site/icons.svg`, `site/img/`, `site/og*.png` | 선 아이콘 모음, 쪽마다 놓는 그림, 공유할 때 뜨는 그림. 어느 쪽에 무엇을 놓고 alt 를 뭐라고 할지는 `pages.py` 의 `PICS` |
 | `cases.json` | `cost.py` 와 `calc.js` 가 같은 답을 내는지 양쪽 시험이 푸는 문제 |
 | `site/visit.js`, `003_visits.sql` | 방문 세기(날마다의 합계만)와 그 표·함수 |
@@ -28,5 +28,6 @@ Lightsail 서버의 `/srv/jip` 에 풀면 Caddy 가 그대로 낸다.
     python jip/test_pages.py
     node jip/test_calc.mjs
     node jip/test_visit.mjs
+    node jip/test_search.mjs
 
 내 PC 에서 만들어 보기(한 구만): `SUPABASE_URL`, `SUPABASE_ANON_KEY` 를 넣고 `python jip/build.py --gu 11440 --out <폴더>`.
