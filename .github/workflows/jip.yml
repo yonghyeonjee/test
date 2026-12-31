@@ -60,7 +60,7 @@ jobs:
       - run: python jip/test_pages.py
       - run: node jip/test_calc.mjs
       - run: node jip/test_visit.mjs
-      - run: node --check jip/site/app.js && node --check jip/site/find.js && node --check jip/site/admin.js
+      - run: node --check jip/site/app.js && node --check jip/site/find.js && node --check jip/site/saved.js && node --check jip/site/compare.js && node --check jip/site/admin.js
       - name: Caddy 설정 검사
         run: |
           # yakguk.yml 과 같은 방법: 바이너리를 60초 안에 못 받으면 건너뛴다(서버에서 올릴 때 다시 검사한다).

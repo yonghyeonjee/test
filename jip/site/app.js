@@ -4,6 +4,7 @@
 // 바깥에서 온 글자(아파트 이름 등)는 textContent 로만 넣는다.
 import P from "./params.js";
 import { buyCost, conversionRate, monthlyPayment, scenario } from "./calc.js";
+import { paint, recent, share, toast, toggle, visited } from "./saved.js";
 
 const NS = "http://www.w3.org/2000/svg";
 
@@ -21,8 +22,13 @@ function make(ns, tag, props, kids) {
 }
 const h = (tag, props, ...kids) => make(null, tag, props, kids);
 const s = (tag, props, ...kids) => make(NS, tag, props, kids);
-/** 글자 옆에 붙이는 이모지와, 둥근 네모 안에 든 이모지. 꾸밈이라 화면 읽어 주는 프로그램에는 숨긴다(pages.py 의 emo, ico 와 같다). */
-const emo = (ch) => h("span", { class: "e", "aria-hidden": "true", text: ch });
+/** 글자 옆에 붙이는 선 아이콘(icons.svg)과, 둥근 네모 안에 든 이모지. 꾸밈이라 화면 읽어 주는 프로그램에는 숨긴다(pages.py 의 emo, ico 와 같다). */
+const ICON = {
+  "🏠": "home", "🔑": "key", "📅": "calendar", "🏦": "bank", "⚠️": "warn", "💳": "card", "💰": "wallet", "🗓️": "calendar",
+  "📈": "up", "📊": "bars", "🧾": "receipt", "🏷️": "tag", "🙋": "user", "📉": "down", "⚖️": "scale", "🎯": "target",
+  "🔄": "swap", "🌡️": "thermo", "⏱️": "clock", "🧮": "calc", "🔁": "swap", "📍": "pin", "🏢": "building",
+};
+const emo = (ch) => s("svg", { class: "e", "aria-hidden": "true" }, s("use", { href: `/icons.svg#${ICON[ch]}` }));
 const ico = (ch, cls) => h("span", { class: cls ? `ico ${cls}` : "ico", "aria-hidden": "true", text: ch });
 
 const num = (v) => v.toLocaleString("ko-KR");
@@ -147,19 +153,54 @@ function initCharts() {
 
 // ── 아파트 찾기 ─────────────────────────────────────────────────────────────
 
-/** 찾기 칸은 쪽에 여럿 있을 수 있다(머리, 첫 화면). 목록은 처음 쓸 때 한 번만 받아 함께 쓴다. */
+/**
+ * 찾기 칸은 쪽에 여럿 있을 수 있다(머리, 첫 화면, 비교). 목록은 처음 쓸 때 한 번만 받아 함께 쓴다.
+ * 빈칸이면 최근 본 아파트를, 글자를 넣으면 지역과 아파트를 보여 준다. 위아래 화살표로 고른다.
+ * 칸에 data-pick 이 있으면 쪽을 옮기지 않고 고른 일련번호를 pick 이벤트로 알린다.
+ */
 function initFind() {
   let all = null;
+  let places = [];  // [이름, 덧말, 주소]
   let loading = null;
   const norm = (t) => t.replace(/\s+/g, "").toLowerCase();
+  const gather = (rows) => {
+    const seen = new Map();
+    for (const [, , where, dong] of rows) {
+      const [sido, ...gu] = where.split(" ");
+      const at = `/${sido}/${gu.join("-")}/`;
+      seen.set(`/${sido}/`, [sido, "지역", `/${sido}/`]);
+      seen.set(at, [gu.join(" "), sido, at]);
+      seen.set(`${at}${dong}`, [dong, where, `${at}${dong.replaceAll(" ", "-")}/`]);
+    }
+    places = [...seen.values()];
+  };
   for (const form of document.querySelectorAll("form.find")) {
     form.hidden = false;
     const input = form.querySelector("input");
     const list = form.querySelector("ul");
+    const pick = "pick" in form.dataset;
+    const item = (icon, name, sub, href, seq) => h("li", {}, h("a", { href, onclick: pick && ((ev) => {
+      ev.preventDefault();
+      form.dispatchEvent(new CustomEvent("pick", { detail: seq }));
+      input.value = "";
+      list.hidden = true;
+      input.focus();
+    }) }, emo(icon), name, h("span", { text: sub })));
     const show = () => {
       const q = norm(input.value);
       list.replaceChildren();
-      if (!q || !all) { list.hidden = true; return; }
+      if (!q) {
+        const last = recent();
+        if (last.length) list.append(h("li", { class: "cap", text: "최근 본 아파트" }), ...last.map(([seq, name, where]) => item("⏱️", name, where, `/apt/${seq}/`, seq)));
+        list.hidden = !last.length;
+        return;
+      }
+      if (!all) { list.hidden = true; return; }
+      if (!pick) {
+        const near = places.filter(([name, sub]) => norm(name).includes(q) || norm(sub + name).includes(q))
+          .sort((x, y) => norm(x[0]).indexOf(q) - norm(y[0]).indexOf(q) || x[0].length - y[0].length).slice(0, 3);
+        for (const [name, sub, href] of near) list.append(item("📍", name, sub, encodeURI(href)));
+      }
       const hits = [];
       for (const row of all) {  // [일련번호, 이름, 구, 동]
         const at = norm(row[1]).indexOf(q);
@@ -167,26 +208,58 @@ function initFind() {
         else if (norm(row[3] + row[1]).includes(q) || norm(row[2] + row[3]).includes(q)) hits.push([50, row]);
       }
       hits.sort((a, b) => a[0] - b[0] || a[1][1].length - b[1][1].length || a[1][1].localeCompare(b[1][1], "ko"));
-      for (const [, [seq, name, gu, dong]] of hits.slice(0, 12)) {
-        list.append(h("li", {}, h("a", { href: `/apt/${seq}/` }, name, h("span", { text: `${gu} ${dong}` }))));
-      }
-      if (!hits.length) list.append(h("li", { class: "none", text: "찾는 아파트가 없어요. 이름을 줄여서 넣어 보세요." }));
+      for (const [, [seq, name, gu, dong]] of hits.slice(0, 12)) list.append(item("🏢", name, `${gu} ${dong}`, `/apt/${seq}/`, seq));
+      if (!list.children.length) list.append(h("li", { class: "none", text: "찾는 아파트가 없어요. 이름을 줄여서 넣어 보세요." }));
       list.hidden = false;
     };
     const load = () => {
-      loading ??= fetch("/search.json").then((r) => r.json()).then((d) => { all = d; }).catch(() => { all = []; });
-      loading.then(show);
+      show();
+      loading ??= fetch("/search.json").then((r) => r.json()).then((d) => { all = d; gather(d); }).catch(() => { all = []; });
+      loading.then(() => { if (form.contains(document.activeElement)) show(); });
     };
     input.addEventListener("focus", load);
     input.addEventListener("input", load);
-    input.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { list.hidden = true; input.blur(); } });
+    form.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") { list.hidden = true; input.blur(); }
+      if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return;
+      const links = [...list.querySelectorAll("a")];
+      if (list.hidden || !links.length) return;
+      ev.preventDefault();
+      const to = links.indexOf(document.activeElement) + (ev.key === "ArrowDown" ? 1 : -1);
+      (to < 0 ? input : links[Math.min(to, links.length - 1)]).focus({ preventScroll: to < 0 });
+    });
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
-      const first = list.querySelector("a");
-      if (first) location.href = first.href;
+      const first = !list.hidden && input.value.trim() && list.querySelector("a");
+      if (first) first.click();
     });
     document.addEventListener("pointerdown", (ev) => { if (!form.contains(ev.target)) list.hidden = true; });
+    form.addEventListener("focusout", (ev) => { if (ev.relatedTarget && !form.contains(ev.relatedTarget)) list.hidden = true; });
   }
+}
+
+/** 아파트 쪽의 담기·공유·티맵 단추, 최근 본 아파트, 쪽 안 차례. */
+function initApt() {
+  const box = document.querySelector(".acts");
+  if (!box) return;
+  const { seq, name, where } = box.dataset;
+  visited([seq, name, where]);
+  const heart = box.querySelector(".heart");
+  heart.addEventListener("click", () => {
+    if (toggle(seq)) toast("담았어요.", [encodeURI("/아파트-비교/"), "나란히 비교하기"]);
+  });
+  const tmap = box.querySelector(".tmap");
+  tmap.hidden = !/Android|iPhone|iPad/i.test(navigator.userAgent);  // 티맵은 앱에서만 열린다
+  heart.hidden = false;
+  const links = [...document.querySelectorAll(".jump a")];
+  const spots = links.map((a) => document.getElementById(a.hash.slice(1)));
+  const mark = () => {
+    let at = 0;
+    spots.forEach((n, i) => { if (n && n.getBoundingClientRect().top < 180) at = i; });
+    links.forEach((a, i) => a.classList.toggle("on", i === at));
+  };
+  document.addEventListener("scroll", mark, { passive: true });
+  mark();
 }
 
 // ── 계산기 ──────────────────────────────────────────────────────────────────
@@ -271,12 +344,12 @@ function fit(loan, price, area, equity, rate, bank, notes) {
   const word = loan.kind === "jeonse" ? "보증금" : "집값";
   notes.push(`${loan.name}: ${loan.who}, ${loan.income}. ${range(loan.rate)}(소득에 따라 달라 가운데 값을 넣었어요), 한도 ${short(loan.cap)}.`);
   if (price > loan.maxPrice || area > loan.maxArea) {
-    notes.push(`⚠️ ${loan.name}은 ${word} ${short(loan.maxPrice)} 이하, 전용 ${loan.maxArea}㎡ 이하인 집만 돼요. 이 집은 일반 은행 금리(${pct(bank, 2)})로 계산했어요.`);
+    notes.push(`!${loan.name}은 ${word} ${short(loan.maxPrice)} 이하, 전용 ${loan.maxArea}㎡ 이하인 집만 돼요. 이 집은 일반 은행 금리(${pct(bank, 2)})로 계산했어요.`);
     return bank;
   }
   const need = Math.max(0, price - equity);
   if (need > loan.cap) {
-    notes.push(`⚠️ ${loan.name} 한도는 ${short(loan.cap)}이에요. 넘는 ${short(need - loan.cap)}은 일반 은행 금리(${pct(bank, 2)})로 계산했어요.`);
+    notes.push(`!${loan.name} 한도는 ${short(loan.cap)}이에요. 넘는 ${short(need - loan.cap)}은 일반 은행 금리(${pct(bank, 2)})로 계산했어요.`);
     return (loan.cap * rate + (need - loan.cap) * bank) / need;
   }
   return rate;
@@ -296,7 +369,7 @@ function loanTable(sc, input) {
   });
   return [h("div", { class: "group loanbox" }, h("b", {}, emo("💳"), `보유 현금 ${won(input.equity)}으로 빌리면`),
     h("div", { class: "scroll" }, h("table", { class: "num" },
-      h("thead", {}, h("tr", {}, h("th", { text: "방식" }), h("th", { text: "대출금" }), h("th", { text: "이자율" }), h("th", { text: "한 달" }))),
+      h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "방식" }), h("th", { scope: "col", text: "대출금" }), h("th", { scope: "col", text: "이자율" }), h("th", { scope: "col", text: "한 달" }))),
       h("tbody", {}, rows))))];
 }
 
@@ -316,8 +389,18 @@ function initCalc() {
   let type = data && (data.types.find((t) => t[0] === data.main) || data.types[0]);
   // 쪽에 미리 적혀 있는 결과 자리를 그대로 쓴다(기본 조건의 결과가 들어 있다). 조건을 바꾸면 여기를 다시 그린다.
   const result = root.querySelector(".result") || root.appendChild(h("div", { class: "result" }));
-  result.setAttribute("aria-live", "polite");
-  const update = () => render();
+  const controls = root.querySelector(".controls") || h("div", { class: "controls" });
+  if (!controls.parentNode) root.prepend(controls);
+  // 휴대전화에서 조건을 고치는 동안 결론이 화면 아래에 따라다닌다. 누르면 결과로 간다.
+  const peek = h("button", { type: "button", class: "peek", hidden: true, onclick: () => result.scrollIntoView({ block: "start" }) });
+  document.body.append(peek);
+  const peekAt = () => {
+    const [c, r] = [controls.getBoundingClientRect(), result.getBoundingClientRect()];
+    peek.hidden = !peek.firstChild || !(c.top < innerHeight * 0.6 && r.top > innerHeight * 0.75);
+  };
+  document.addEventListener("scroll", peekAt, { passive: true });
+  let guest = false;  // 받은 주소로 열었을 때는 손님이 고치기 전까지 저장해 둔 내 조건을 덮어쓰지 않는다
+  const update = () => { guest = false; render(); };
 
   const f = {
     price: moneyField("🏠", "매매가", update),
@@ -384,14 +467,30 @@ function initCalc() {
     h("div", { class: "fields" }, f.deposit.node,
       h("div", { class: "field" }, caption(creditId, null, "월세 세액공제"), credit)),
     h("p", { class: "dim", text: `기본 금리는 ${P.rates.source}, ${P.rates.month} 기준이에요.` }), reset);
-  const controls = home
+  const parts = home
     ? [data && h("p", { class: "dim", text: `${data.name} 아파트의 최근 실거래 중앙값으로 채워 뒀어요. 내가 보는 집의 값으로 바꿔 보세요.` }),
       h("div", { class: "group" }, h("b", {}, emo("🏷️"), "집값과 보증금"), prices),
       h("div", { class: "group" }, h("b", {}, emo("🙋"), "내 조건"), me), loans, rates]
     : [seg, me, loans, h("details", { class: "panel" }, h("summary", {}, emo("🏷️"), "집값·보증금 바꾸기"), prices), rates];
-  result.before(...controls.filter(Boolean));
+  controls.replaceChildren(...parts.filter(Boolean));
   start();
+  // 공유한 주소(#v=매매.전세.월세보증금.월세.내돈.기간.변동.매매금리.전세금리). 돈은 만원, 비율은 %. 빈칸은 비워 둔다.
+  if (location.hash.startsWith("#v=")) {
+    const v = decodeURIComponent(location.hash.slice(3)).split("_").map((x) => (x === "" || !Number.isFinite(+x) ? null : +x));
+    if (v.length === 9) {
+      guest = true;
+      const won4 = (x) => (x === null ? null : x * 1e4);
+      f.price.set(won4(v[0])); f.jeonse.set(won4(v[1])); f.wolseDeposit.set(won4(v[2])); f.wolseMonthly.set(won4(v[3])); f.equity.set(won4(v[4]));
+      if (v[5]) f.years.set(v[5]);
+      f.growth.set(v[6] || 0);
+      if (v[7] !== null) f.mortgage.set(v[7] / 100);
+      if (v[8] !== null) f.lease.set(v[8] / 100);
+      f.jl.set(""); f.bl.set("");
+      requestAnimationFrame(() => root.scrollIntoView());
+    }
+  }
   render();
+  peekAt();
 
   function render() {
     const years = f.years.get();
@@ -403,14 +502,23 @@ function initCalc() {
       depositRate: f.deposit.get() ?? P.rates.depositNet, taxCreditRate: Number(credit.value),
     };
     Object.assign(mine, { years, growth: input.growth, mortgage: input.mortgageRate, lease: input.jeonseRate, deposit: input.depositRate, credit: input.taxCreditRate });
-    keep(mine);
+    if (!guest) keep(mine);
     const typed = { mortgage: input.mortgageRate, lease: input.jeonseRate };
     const notes = [];
     input.jeonseRate = fit(f.jl.get(), input.jeonse ?? input.wolseDeposit, input.area, input.equity, typed.lease, P.rates.jeonse, notes);
     input.mortgageRate = fit(f.bl.get(), input.price, input.area, input.equity, typed.mortgage, P.rates.mortgage, notes);
     const sc = scenario(P, input);
     const out = view(sc, input, result.clientWidth || 640);
-    if (sc.ranking.length) out.splice(2, 0, ...loanTable(sc, input), ...notes.map((t) => h("p", { class: "dim", text: t })));
+    if (sc.ranking.length) out.splice(2, 0, ...loanTable(sc, input), ...notes.map((t) => (t[0] === "!" ? h("p", { class: "note" }, emo("⚠️"), h("span", { text: t.slice(1) })) : h("p", { class: "dim", text: t }))));
+    if (sc.ranking.length) {
+      const m4 = (v) => (v === null || v === undefined ? "" : Math.round(v / 1e4));
+      const link = [m4(input.price), m4(input.jeonse), m4(input.wolseDeposit), m4(input.wolseMonthly), m4(input.equity), years, +(input.growth * 100).toFixed(1),
+        +(typed.mortgage * 100).toFixed(2), +(typed.lease * 100).toFixed(2)].join("_");
+      out.push(h("p", { class: "more" }, h("button", { type: "button", class: "btn", text: "이 계산 결과 공유하기",
+        onclick: () => share("매매·전세·월세 비교 결과 | 내집셈", `${location.origin}${location.pathname}#v=${link}`) })));
+      const { total } = sc.costs[sc.best];
+      peek.replaceChildren(h("b", { text: `${NAME[sc.best]}가 가장 ${total < 0 ? "남아요" : "덜 들어요"}` }), h("span", { text: "결과 보기 ↓" }));
+    } else peek.replaceChildren();
     result.replaceChildren(...out);
     Object.assign(mine, typed);
   }
@@ -495,11 +603,11 @@ function view(sc, input, width) {
   const cols = ["buy", "jeonse", "wolse"].filter((k) => costs[k]);
   out.push(h("details", { class: "more" }, h("summary", { text: "항목별로 보기" }),
     h("div", { class: "scroll" }, h("table", { class: "num" },
-      h("thead", {}, h("tr", {}, h("th", { text: "항목" }), cols.map((k) => h("th", { text: NAME[k] })))),
+      h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "항목" }), cols.map((k) => h("th", { scope: "col", text: NAME[k] })))),
       h("tbody", {},
-        keys.map((key) => h("tr", {}, h("th", { text: ITEM[key] || key }),
+        keys.map((key) => h("tr", {}, h("th", { scope: "row", text: ITEM[key] || key }),
           cols.map((k) => { const v = costs[k].items[key]; return h("td", { text: v === undefined ? "–" : won(v) }); }))),
-        h("tr", {}, h("th", { text: "합계" }), cols.map((k) => h("td", {}, h("b", { text: won(costs[k].total) })))))))));
+        h("tr", {}, h("th", { scope: "row", text: "합계" }), cols.map((k) => h("td", {}, h("b", { text: won(costs[k].total) })))))))));
   const used = [costs.buy && `주택담보대출 ${pct(rate.mortgage, 2)}`, `전세·보증금 대출 ${pct(rate.jeonse, 2)}`, `예금 ${pct(rate.deposit, 2)}`].filter(Boolean);
   out.push(h("p", { class: "dim" }, `${used.join(", ")}로 계산했어요. 양도소득세와 이사비는 넣지 않았어요. `,
     h("a", { href: encodeURI("/계산-방법/"), text: "계산 방법 보기" })));
@@ -558,8 +666,8 @@ function growthChart(sc, width) {
   const figure = h("figure", { class: "chart" }, legend, svg,
     h("figcaption", { text: `가로는 집값이 해마다 오르내리는 폭, 세로는 ${years}년 동안 드는 돈이에요.` }),
     h("details", {}, h("summary", { text: "표로 보기" }), h("div", { class: "scroll" }, h("table", { class: "num" },
-      h("thead", {}, h("tr", {}, h("th", { text: "집값 변동(해마다)" }), lines.map(([k]) => h("th", { text: NAME[k] })))),
-      h("tbody", {}, rows.map(([g, i]) => h("tr", {}, h("th", { text: tidy(g) }), lines.map(([, vals]) => h("td", { text: won(vals[i]) })))))))));
+      h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "집값 변동(해마다)" }), lines.map(([k]) => h("th", { scope: "col", text: NAME[k] })))),
+      h("tbody", {}, rows.map(([g, i]) => h("tr", {}, h("th", { scope: "row", text: tidy(g) }), lines.map(([, vals]) => h("td", { text: won(vals[i]) })))))))));
   crosshair(figure, svg, geo, xs.length, (i) => [`집값 ${tidy(xs[i])}`, lines.map(([k, vals]) => [CLS[k], won(vals[i]), NAME[k]])],
     xs.findIndex((g) => g >= now));
   return [h("h3", {}, emo("📉"), "집값이 달라지면 매매 비용은"), figure];
@@ -598,7 +706,13 @@ function initConv() {
   go();
 }
 
+for (const b of document.querySelectorAll(".act.share")) {
+  b.hidden = false;
+  b.addEventListener("click", () => share(document.title, location.origin + location.pathname));
+}
+paint();
 initFind();
+initApt();
 initCalc();
 initConv();
 initCharts();

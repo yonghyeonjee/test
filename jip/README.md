@@ -13,7 +13,8 @@ Lightsail 서버의 `/srv/jip` 에 풀면 Caddy 가 그대로 낸다.
 | `cost.py` | 거주 기간 주거비용, 손익분기 상승률, 임계 금리(쪽을 만들 때 쓴다) |
 | `pages.py` | HTML 을 찍는다. 주소와 쪽 구성은 머리말에 |
 | `build.py` | DB 읽기 → 파일 쓰기 |
-| `site/` | 화면: `calc.js`(cost.py 와 같은 계산), `app.js`(계산기), `find.js`(내 조건으로 집 찾기), `style.css` |
+| `site/` | 화면: `calc.js`(cost.py 와 같은 계산), `app.js`(계산기), `find.js`(내 조건으로 집 찾기), `compare.js`(아파트 비교), `saved.js`(관심·최근 본 아파트와 공유, 브라우저에만 저장), `style.css` |
+| `site/icons.svg`, `site/img/`, `site/og*.png` | 선 아이콘 모음, 쪽마다 놓는 그림, 공유할 때 뜨는 그림. 어느 쪽에 무엇을 놓고 alt 를 뭐라고 할지는 `pages.py` 의 `PICS` |
 | `cases.json` | `cost.py` 와 `calc.js` 가 같은 답을 내는지 양쪽 시험이 푸는 문제 |
 | `site/visit.js`, `003_visits.sql` | 방문 세기(날마다의 합계만)와 그 표·함수 |
 | `site/admin.js`, `site/admin.css`, `004_admin_series.sql` | 관리자 `/admin/`. 나라지원 관리자와 같은 배치의 따로 선 화면이고 손님 쪽 틀·`style.css` 를 쓰지 않는다 |
