@@ -32,7 +32,9 @@ HERE = Path(__file__).parent
 KST = dt.timezone(dt.timedelta(hours=9))
 PAGE = 1000      # PostgREST 가 한 번에 주는 줄 수
 WORKERS = 6
-ASSETS = ("app.js", "calc.js", "style.css", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "og.png", "hero.svg", "find.js", "visit.js", "admin.js", "admin.css")
+ASSETS = ("app.js", "calc.js", "style.css", "favicon.svg", "favicon.ico", "apple-touch-icon.png", "og.png", "find.js", "visit.js", "admin.js", "admin.css",
+          "saved.js", "compare.js", "icons.svg", "og-find.png", "og-price.png", "og-compare.png", "og-ratio.png", "og-convert.png", "og-support.png", "og-method.png",
+          *sorted(f"img/{x.name}" for x in (HERE / "site" / "img").glob("*.svg")))
 PARAM_KEYS = ("rates", "acquisition", "brokerage", "propertyTax", "guaranteeFeeRate", "taxCredit", "mortgage",
               "conversionCap", "defaults")
 MIN_ROWS = {"jip_complexes": 5000, "jip_sales": 80000, "jip_rents": 300000}  # 서울만 있을 때의 수. 이보다 적으면 만들지 않는다
@@ -151,6 +153,7 @@ def build(comp: list[dict], deals: dict, p: dict, out: Path, today: dt.date, sup
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(text, encoding="utf-8", newline="\n")
 
+    (out / "img").mkdir()
     for name in ASSETS:
         shutil.copyfile(HERE / "site" / name, out / name)
     put("params.js", "export default " + pages.js(p) + ";\n")

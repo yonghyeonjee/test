@@ -89,12 +89,28 @@ MENU = [
     ("", "🧮", "계산기", "비교 계산기", "살 때와 빌릴 때 드는 돈 견주기"),
     ("조건-검색", "🎯", "집 찾기", "갈 수 있는 매물 찾기", "내 돈과 한 달 예산에 맞는 아파트"),
     (SIDO, "🗺️", "시세", "지역별 시세", "구·동·아파트별 실거래가"),
+    ("아파트-비교", "📊", "비교", "아파트 비교", "관심 아파트를 나란히 놓고 보기"),
     ("전세가율", "⚖️", "전세가율", "전세가율", "보증금이 집값의 몇 %인지"),
     ("전월세전환율-계산기", "🔄", "전환율", "전환율 계산기", "전세 ↔ 월세 바꿔 보기"),
     ("주거-지원", "🎁", "지원", "주거 지원사업", "전세·월세·매매 대출과 지원금"),
     ("계산-방법", "📘", "계산법", "계산 방법", "무엇을 넣고 뺐는지"),
 ]
-NO_TAB = ("계산-방법", "주거-지원")  # 아래 메뉴는 다섯 칸까지만
+NO_TAB = ("계산-방법", "주거-지원", "전월세전환율-계산기")  # 아래 메뉴는 다섯 칸까지만
+TOP_NAME = {"조건-검색": "매물 찾기"}  # 위 메뉴에서만 짧게 적는 이름
+
+# 쪽마다 놓는 그림(site/img): 경로 → (파일, 화면을 못 보는 사람과 검색 로봇에게 읽어 줄 말, 공유할 때 뜨는 그림)
+PICS = {
+    "": ("apartment-compare", "아파트 단지와 집 앞에 매매·전세·월세 비용을 막대로 견준 카드가 떠 있는 그림", "og"),
+    "조건-검색": ("find-apartment", "아파트 단지에서 돋보기로 예산에 맞는 집 한 채를 찾는 그림", "og-find"),
+    SIDO: ("region-price-map", "값에 따라 색이 다른 지역별 아파트 시세 약도에 위치 핀을 꽂은 그림", "og-price"),
+    "아파트-비교": ("apartment-versus", "아파트 두 곳을 나란히 세우고 시세와 비용을 막대로 견준 그림", "og-compare"),
+    "전세가율": ("jeonse-ratio", "집값 기둥에서 전세보증금이 차지하는 비율, 전세가율을 나타낸 그림", "og-ratio"),
+    "전월세전환율-계산기": ("jeonse-wolse-convert", "전세 열쇠와 월세 달력이 화살표로 서로 바뀌는 전월세전환율 그림", "og-convert"),
+    "주거-지원": ("housing-support", "커다란 우산 아래 집과 가족이 있는 주거 지원사업 그림", "og-support"),
+    "계산-방법": ("cost-breakdown", "취득세·이자·중개보수 같은 비용 항목을 적은 영수증과 계산기 그림", "og-method"),
+}
+PICS["경기"] = PICS["인천"] = PICS[SIDO]
+FONT = "https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css"
 
 
 # ── 글자 ──────────────────────────────────────────────────────────────────
@@ -196,9 +212,25 @@ def short_gu(gu: str) -> str:
 
 # ── 조각 ──────────────────────────────────────────────────────────────────
 
+ICON = {
+    "🏠": "home", "🔑": "key", "📅": "calendar", "🎁": "gift", "💊": "pill", "🧮": "calc", "🎯": "target", "🗺️": "map", "⚖️": "scale", "🔄": "swap",
+    "📘": "book", "💡": "bulb", "🔍": "search", "🔎": "search", "⚠️": "warn", "📈": "up", "📉": "down", "🏦": "bank", "🗓️": "calendar", "🌡️": "thermo",
+    "📍": "pin", "🏗️": "building", "🏢": "building", "🏘️": "building", "📊": "bars", "📦": "bars", "📐": "ruler", "📝": "doc", "🔥": "flame", "📋": "list",
+    "🧾": "receipt", "💰": "wallet", "🙋": "user", "📌": "pin", "🇰🇷": "globe",
+}
+
+
 def emo(ch: str) -> str:
-    """글자 옆에 붙이는 이모지. 꾸밈이라 화면 읽어 주는 프로그램은 건너뛴다."""
+    """글자 옆에 붙이는 선 아이콘(site/icons.svg). 아이콘이 없는 것은 이모지 그대로. 꾸밈이라 화면 읽어 주는 프로그램은 건너뛴다."""
+    if ch in ICON:
+        return f'<svg class="e" aria-hidden="true"><use href="/icons.svg#{ICON[ch]}"/></svg>'
     return f'<span class="e" aria-hidden="true">{ch}</span>'
+
+
+def picture(path: str, lazy: bool = True) -> str:
+    """그 쪽의 그림. 첫 화면에 보이는 것은 미루지 않고 바로 받는다."""
+    name, alt, _ = PICS[path]
+    return f'<img src="/img/{name}.svg" alt="{e(alt)}" width="480" height="320"{" loading=\"lazy\"" if lazy else ""} decoding="async">'
 
 
 def ico(ch: str, cls: str = "") -> str:
@@ -211,8 +243,9 @@ def h2(icon: str, text: str) -> str:
     return f"<h2>{emo(icon)}{text}</h2>"
 
 
-def card(inner: str, cls: str = "") -> str:
-    return f'<section class="card{" " + cls if cls else ""}">{inner}</section>'
+def card(inner: str, cls: str = "", sid: str = "") -> str:
+    """sid 는 쪽 안 차례(jump)가 부르는 이름."""
+    return f'<section class="card{" " + cls if cls else ""}"{' id="' + sid + '"' if sid else ""}>{inner}</section>'
 
 
 def note(text: str) -> str:
@@ -225,8 +258,11 @@ def chips(items: list[tuple[str, str]], cls: str = "") -> str:
     return f'<p class="chips{" " + cls if cls else ""}">' + "".join(f"<span>{emo(i) if i else ''}{e(t)}</span>" for i, t in items) + "</p>"
 
 
-def head(main: str, rest: str, pills: list[tuple[str, str]], side: str = "", icon: str = "") -> str:
-    """쪽 머리. main 과 rest 가 합쳐 h1 이다(rest 는 작게 적는다). side 는 오른쪽에 두는 그림."""
+def head(main: str, rest: str, pills: list[tuple[str, str]], side: str = "", icon: str = "", lead: str = "", pic: str | None = None) -> str:
+    """쪽 머리. main 과 rest 가 합쳐 h1 이다(rest 는 작게 적는다). side 는 오른쪽에 두는 그림. pic 은 PICS 의 경로로, 큰 그림을 곁들인다."""
+    if pic is not None:
+        return (f'<div class="head pic"><div><h1>{e(main)} <span>{e(rest)}</span></h1>{chips(pills) if pills else ""}'
+                f'{'<p class="lead">' + lead + "</p>" if lead else ""}</div>{picture(pic, lazy=False)}</div>')
     return (f'<div class="head">{ico(icon, "big") if icon else ""}<div><h1>{e(main)} <span>{e(rest)}</span></h1>'
             f'{chips(pills) if pills else ""}</div>{side}</div>')
 
@@ -246,9 +282,9 @@ def fold(icon: str, title: str, gist: str, inner: str, opened: bool = False) -> 
             f'<div class="in">{inner}</div></details>')
 
 
-def find_form(placeholder: str = "아파트 이름이나 동") -> str:
-    """아파트 찾기. 자바스크립트가 켜질 때만 보인다(app.js 가 hidden 을 푼다)."""
-    return (f'<form class="find" role="search" hidden>{emo("🔍")}<input type="search" placeholder="{e(placeholder)}" '
+def find_form(placeholder: str = "아파트·동 찾기", pick: bool = False) -> str:
+    """아파트 찾기. 자바스크립트가 켜질 때만 보인다(app.js 가 hidden 을 푼다). pick 이면 쪽을 옮기지 않고 고르기만 한다(비교)."""
+    return (f'<form class="find" role="search"{" data-pick" if pick else ""} hidden>{emo("🔍")}<input type="search" placeholder="{e(placeholder)}" '
             'aria-label="아파트 찾기" autocomplete="off"><ul hidden></ul></form>')
 
 
@@ -287,10 +323,10 @@ def table(head_cells: list[str], rows: list[list[str]], cls: str = "", cols: lis
 
     def cell(i: int, x: str) -> str:
         if i == 0:
-            return f'<th{c(i)}{role("rowheader")}>{x}</th>'
+            return f'<th scope="row"{c(i)}{role("rowheader")}>{x}</th>'
         return f'<td{c(i)}' + (f' data-l="{e(head_cells[i])}"' if as_list else "") + f'{role("cell")}>{x}</td>'
 
-    th = "".join(f'<th{c(i)}{role("columnheader")}>{h}</th>' for i, h in enumerate(head_cells))
+    th = "".join(f'<th scope="col"{c(i)}{role("columnheader")}>{h}</th>' for i, h in enumerate(head_cells))
     tr = "".join(f'<tr{role("row")}>' + "".join(cell(i, x) for i, x in enumerate(r)) + "</tr>" for r in rows)
     return (f'<div class="scroll"><table class="{cls}"{role("table")}><thead{role("rowgroup")}><tr{role("row")}>{th}</tr></thead>'
             f'<tbody{role("rowgroup")}>{tr}</tbody></table></div>')
@@ -321,37 +357,76 @@ LOGO = ('<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rec
         '<path d="M6 16 16 7l10 9v9a1 1 0 0 1-1 1h-6v-7h-6v7H7a1 1 0 0 1-1-1z" fill="#fff"/></svg>')
 
 
-def page(title: str, desc: str, path: str, body: str, crumbs: list[tuple[str, str]] | None = None,
-         noindex: bool = False, ld: list[dict] | None = None, updated: str = "", tab: str | None = None, search: bool = True) -> str:
-    """tab 은 메뉴에서 불을 켤 자리(MENU 의 경로). 안 적으면 path. search 는 머리의 찾기 칸을 둘지."""
+def items_ld(pairs) -> dict:
+    """ItemList 스키마. (이름, 경로)를 쪽에 보이는 차례대로."""
+    return {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i, "name": n, "url": SITE + href(p)} for i, (n, p) in enumerate(pairs, 1)]}
+
+
+def app_ld(name: str, path: str) -> dict:
+    """계산기·찾기 도구의 스키마."""
+    return {"@type": "WebApplication", "name": name, "url": SITE + href(path), "applicationCategory": "FinanceApplication", "operatingSystem": "Any",
+            "inLanguage": "ko", "isAccessibleForFree": True, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}}
+
+
+def graph(title: str, desc: str, path: str, crumbs: list[tuple[str, str]], kind: str, main: dict | list | None, about: dict | None, day: dt.date) -> str:
+    """검색 로봇이 읽는 스키마 한 묶음: 사이트(운영하는 곳) ← 이 쪽 ← 경로·그림·쪽의 알맹이. 쪽에 보이는 것만 적는다."""
     url = SITE + href(path)
-    lds = list(ld or [])
-    trail = ""
+    site = {"@type": "WebSite", "@id": SITE + "/#site", "name": NAME, "alternateName": "매매·전세·월세 비교 계산기", "url": SITE + "/", "inLanguage": "ko",
+            "publisher": {"@type": "Organization", "@id": SITE + "/#org", "name": NAME, "url": SITE + "/", "logo": SITE + "/apple-touch-icon.png"}}
+    me = {"@type": kind, "@id": url + "#page", "url": url, "name": title.rsplit(" | ", 1)[0], "description": desc, "inLanguage": "ko",
+          "isPartOf": {"@id": SITE + "/#site"}, "dateModified": day.isoformat()}
+    if path in PICS:
+        name, alt, _ = PICS[path]
+        me["primaryImageOfPage"] = {"@type": "ImageObject", "url": f"{SITE}/img/{name}.svg", "caption": alt}
+    if about:
+        me["about"] = about
+    if main:
+        me["mainEntity"] = main
+    nodes = [site, me]
     if crumbs:
-        full = [(NAME, "")] + crumbs
-        lds.append({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
-            {"@type": "ListItem", "position": i + 1, "name": n, "item": SITE + href(p)} for i, (n, p) in enumerate(full)]})
-        trail = '<nav class="crumbs" aria-label="위치">' + " › ".join(
-            f'<a href="{href(p)}">{e(n)}</a>' if i < len(full) - 1 else f"<span>{e(n)}</span>" for i, (n, p) in enumerate(full)) + "</nav>"
-    robots = '<meta name="robots" content="noindex,follow">' if noindex else ""
+        me["breadcrumb"] = {"@id": url + "#path"}
+        nodes.append({"@type": "BreadcrumbList", "@id": url + "#path", "itemListElement": [
+            {"@type": "ListItem", "position": i, "name": n, "item": SITE + href(p)} for i, (n, p) in enumerate(crumbs, 1)]})
+    return f'<script type="application/ld+json">{js({"@context": "https://schema.org", "@graph": nodes})}</script>'
+
+
+def page(title: str, desc: str, path: str, body: str, crumbs: list[tuple[str, str]] | None = None, noindex: bool = False,
+         updated: dt.date | None = None, tab: str | None = None, search: bool = True, cls: str = "", kind: str = "WebPage",
+         main: dict | list | None = None, about: dict | None = None, modified: dt.date | None = None, og: str = "") -> str:
+    """tab 은 메뉴에서 불을 켤 자리(MENU 의 경로). 안 적으면 path. search 는 머리의 찾기 칸을 둘지. kind·main·about 은 스키마의 쪽 갈래와 알맹이.
+    updated 가 없으면(404) 자기 주소(canonical)와 스키마를 적지 않는다."""
+    url = SITE + href(path)
+    trail = ""
+    full = [(NAME, "")] + crumbs if crumbs else []
+    if full:
+        last = len(full) - 1
+        trail = '<nav class="crumbs" aria-label="위치"><ol>' + "".join(
+            f'<li><a href="{href(p)}">{e(n)}</a></li>' if i < last else f'<li aria-current="page">{e(n)}</li>' for i, (n, p) in enumerate(full)) + "</ol></nav>"
+    robots = f'<meta name="robots" content="{"noindex,follow" if noindex else "index,follow,max-image-preview:large,max-snippet:-1"}">'
     here = path if tab is None else tab
     on = ' aria-current="page"'
-    top = "".join(f'<a href="{href(p)}"{on if p == here else ""}>{e(name)}</a>' for p, _, _, name, _ in MENU[1:])
-    bottom = "".join(f'<a href="{href(p)}"{on if p == here else ""}>{emo(icon)}{e(short)}</a>' for p, icon, short, _, _ in MENU if p not in NO_TAB)
+    link = lambda p, inner: f'<a href="{href(p)}"{on if p == here else ""}{" data-count" if p == "아파트-비교" else ""}>{inner}</a>'
+    top = "".join(link(p, e(TOP_NAME.get(p, name))) for p, _, _, name, _ in MENU[1:] if p != "계산-방법")
+    bottom = "".join(link(p, emo(icon) + e(short)) for p, icon, short, _, _ in MENU if p not in NO_TAB)
     foot = "".join(f'<a href="{href(p)}">{e(name)}</a>' for p, _, _, name, _ in MENU)
     sis = "".join(f'<a href="{u}/">{emo(icon)}<span><b>{e(name)}</b>{e(word)}</span></a>' for u, icon, name, word in SISTERS)
+    _, alt, share = PICS.get(path) or PICS.get(og) or PICS[""]
+    day = f'<time datetime="{updated.isoformat()}">{updated.year}년 {updated.month}월 {updated.day}일</time> 기준이에요. ' if updated else ""
+    canon = f'<link rel="canonical" href="{url}">' if updated else ""
+    ld = graph(title, desc, path, full, kind, main, about, modified or updated) if updated else ""
     return f"""<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="canonical" href="{url}">{robots}
-<meta property="og:type" content="website"><meta property="og:site_name" content="{NAME}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{url}"><meta property="og:locale" content="ko_KR"><meta property="og:image" content="{SITE}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
-<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/style.css">
-<script type="module" src="/app.js"></script><script type="module" src="/visit.js"></script>{"".join(f'<script type="application/ld+json">{js(d)}</script>' for d in lds)}</head>
-<body><header class="top"><div class="in"><a class="logo" href="/">{LOGO}{NAME}</a><nav class="menu" aria-label="주요 메뉴">{top}</nav>{find_form() if search else ""}</div></header>
-<main>{trail}{body}</main>
-<footer><div class="in"><p>실거래가는 국토교통부 실거래가 공개시스템 자료예요. {e(updated)} 계약은 30일 안에 신고하면 되기 때문에 최근 한 달 치는 아직 덜 들어와 있어요.</p>
+<title>{e(title)}</title><meta name="description" content="{e(desc)}">{canon}{robots}
+<meta property="og:type" content="website"><meta property="og:site_name" content="{NAME}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{url}"><meta property="og:locale" content="ko_KR"><meta property="og:image" content="{SITE}/{share}.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="{e(alt)}"><meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark"><meta name="theme-color" content="{"#0f1f3d" if cls == "home" else "#ffffff"}" media="(prefers-color-scheme: light)"><meta name="theme-color" content="{"#0e1a31" if cls == "home" else "#141b26"}" media="(prefers-color-scheme: dark)"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="{FONT}" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="{FONT}"></noscript>
+<script type="module" src="/app.js"></script><script type="module" src="/visit.js"></script>{ld}</head>
+<body{' class="' + cls + '"' if cls else ""}><a class="skip" href="#main">본문 바로 가기</a><header class="top"><div class="in"><a class="logo" href="/">{LOGO}{NAME}</a><nav class="menu" aria-label="주요 메뉴">{top}</nav>{find_form() if search else ""}</div></header>
+<main id="main">{trail}{body}</main>
+<footer><div class="in"><p class="gos"><button type="button" class="act share" hidden>이 페이지 공유하기</button></p><nav class="sis" aria-label="함께 보면 좋은 사이트">{sis}</nav>
+<p>실거래가는 국토교통부 실거래가 공개시스템 자료예요. {day}계약은 30일 안에 신고하면 되기 때문에 최근 한 달 치는 아직 덜 들어와 있어요.</p>
 <p>이 사이트의 계산은 적어 둔 가정으로 비용을 견줘 본 것이에요. 집을 사거나 빌리라는 권유가 아니에요. 세금과 대출 조건은 사람마다 다르니 계약하기 전에 꼭 확인하세요.</p>
-<nav aria-label="사이트 안내">{foot}</nav>
-<nav class="sis" aria-label="함께 보면 좋은 사이트">{sis}</nav></div></footer>
+<nav aria-label="사이트 안내">{foot}</nav></div></footer>
 <nav class="tabbar" aria-label="아래 메뉴">{bottom}</nav></body></html>
 """
 
@@ -659,13 +734,20 @@ def type_rows(c: dict) -> str:
             + table(["전용", "매매", "전세", "전세가율", "월세(보증금 / 월세)", "전월세전환율"], rows, "num types", ["", "", "", "", "opt", "opt"]))
 
 
-def apt_page(c: dict, st: dict, p: dict, near: list[tuple[dict, dict]], dup: bool, updated: str) -> str:
+def apt_page(c: dict, st: dict, p: dict, near: list[tuple[dict, dict]], dup: bool, updated: dt.date) -> str:
     sido, gu, dong, name = c["sido"], c["gu"], c["dong"], c["name"]
     t = st["main"]
     where = f"{sido} {gu} {dong}" + (f" {c['jibun']}" if c.get("jibun") else "")
     vol = st["vol"]
     pills = [("📍", where)] + ([("🏗️", f"{c['build_year']}년 준공")] if c.get("build_year") else [])
-    body, desc_bits = head(name, "매매·전세·월세 실거래가", pills, icon="🏢") + volume_bar(vol), []
+    q = quote(f"{sido} {gu} {dong} {name}")
+    acts = (f'<div class="acts" data-seq="{e(c["apt_seq"])}" data-name="{e(name)}" data-where="{e(f"{gu} {dong}")}">'
+            f'<button type="button" class="act heart" data-heart="{e(c["apt_seq"])}" aria-pressed="false" hidden>관심 아파트</button>'
+            f'<button type="button" class="act share" hidden>공유</button>'
+            f'<a class="act" href="https://map.kakao.com/link/search/{q}" target="_blank" rel="noopener nofollow">{emo("🗺️")}카카오맵</a>'
+            f'<a class="act" href="https://map.naver.com/p/search/{q}" target="_blank" rel="noopener nofollow">{emo("🗺️")}네이버지도</a>'
+            f'<a class="act tmap" href="tmap://search?name={q}" rel="nofollow" hidden>{emo("🗺️")}티맵</a></div>')
+    top, desc_bits, body = head(name, "매매·전세·월세 실거래가", pills, icon="🏢") + acts + volume_bar(vol), [], ""
     if t:
         s, j, w = t["sale"], t["jeonse"], t["wolse"]
         items = []
@@ -686,7 +768,7 @@ def apt_page(c: dict, st: dict, p: dict, near: list[tuple[dict, dict]], dup: boo
         inner = h2("📊", f"전용 {t['area']}㎡ 시세") + '<p class="dim">최근 실거래의 중앙값이에요.</p>' + tiles(items)
         if st["jeonse_rare"]:
             inner += note("최근 1년 사이 새로 맺은 전세 계약이 3건이 안 돼요. 이 단지에서 전세는 구하기 어려울 수 있어요.")
-        body += card(inner)
+        body += card(inner, sid="price")
         if s or j or w:
             sc = scenario_for(p, t)
             equity, how = equity_for(t)
@@ -695,15 +777,15 @@ def apt_page(c: dict, st: dict, p: dict, near: list[tuple[dict, dict]], dup: boo
                     "main": t["area"]}
             shown = result_html(p, sc, j and j["v"], (w["deposit"], w["monthly"]) if w else None,
                                 assume_html(p, sc, f"전용 {t['area']}㎡", equity, how))
-            body += card(h2("🧮", "살 때·빌릴 때 얼마나 들까") + f'<div id="calc" data-apt=\'{attr(data)}\'><div class="result">{shown}</div></div>', "calc")
+            body += card(h2("🧮", "살 때·빌릴 때 얼마나 들까") + f'<div id="calc" data-apt=\'{attr(data)}\'><div class="controls"></div><div class="result">{shown}</div></div>', "calc", "cost")
         chart = line_chart(st["trend"], t["area"])
         if chart:
-            body += card(h2("📈", f"전용 {t['area']}㎡ 실거래가 흐름") + chart)
+            body += card(h2("📈", f"전용 {t['area']}㎡ 실거래가 흐름") + chart, sid="trend")
     if len(st["types"]) > 1:
-        body += card(h2("📐", "면적별 시세") + type_rows(st))
+        body += card(h2("📐", "면적별 시세") + type_rows(st), sid="sizes")
     if not t:
         body += note("최근 1년 사이 시세를 낼 수 있는 거래가 없어요(직거래, 해제된 계약, 갱신 계약은 시세에서 빼요). 아래 거래 내역을 참고하세요.")
-    body += card(h2("📝", f"{e(name)} 최근 실거래") + (deal_tabs(st) or '<p class="dim">최근 2년 사이 신고된 거래가 없어요.</p>'))
+    body += card(h2("📝", f"{e(name)} 최근 실거래") + (deal_tabs(st) or '<p class="dim">최근 2년 사이 신고된 거래가 없어요.</p>'), sid="recent")
     if near:
         li = ""
         for n, ns in near:
@@ -711,8 +793,10 @@ def apt_page(c: dict, st: dict, p: dict, near: list[tuple[dict, dict]], dup: boo
             price = f"<small>{m['area']}㎡ · {eok(m['sale']['v'])}</small>" if m and m["sale"] else ""
             li += f'<li><a href="{href(apt_path(n["apt_seq"]))}"><b>{e(n["name"])}</b>{price}</a></li>'
         body += card(h2("🏘️", f"{e(dong)}의 다른 아파트") + '<p class="dim">대표 면적의 매매 시세예요.</p>' + f'<ul class="links">{li}</ul>'
-                     f'<p class="more"><a class="btn" href="{href(dong_path(sido, gu, dong))}">{e(dong)} 아파트 모두 보기</a></p>')
-    body += quick("계산-방법")
+                     f'<p class="more"><a class="btn" href="{href(dong_path(sido, gu, dong))}">{e(dong)} 아파트 모두 보기</a></p>', sid="near")
+    jump = "".join(f'<a href="#{i}">{label}</a>' for i, label in (("price", "시세"), ("cost", "비용 비교"), ("trend", "가격 흐름"), ("sizes", "면적별"),
+                                                              ("recent", "실거래"), ("near", "주변 아파트")) if f' id="{i}"' in body)
+    body = f'{top}<nav class="jump" aria-label="이 쪽의 차례">{jump}</nav>{body}' + quick("계산-방법")
 
     total = vol["s"] + vol["j"] + vol["w"]
     title = f"{name} 실거래가 - 매매·전세·월세 비교 ({gu_title(sido, gu)} {dong}{' ' + c['jibun'] if dup and c.get('jibun') else ''}) | {NAME}"
@@ -723,7 +807,10 @@ def apt_page(c: dict, st: dict, p: dict, near: list[tuple[dict, dict]], dup: boo
     else:
         desc = f"{name}({gu_title(sido, gu)} {dong}{built}) 매매·전세·월세 실거래가와 최근 거래 내역."
     crumbs = [(sido, sido), (gu, gu_path(sido, gu)), (dong, dong_path(sido, gu, dong)), (name, apt_path(c["apt_seq"]))]
-    return page(title, desc, apt_path(c["apt_seq"]), body, crumbs, noindex=total < INDEX_MIN, updated=updated, tab=SIDO)
+    about = {"@type": "ApartmentComplex", "name": name, "url": SITE + href(apt_path(c["apt_seq"])), "address": {
+        "@type": "PostalAddress", "addressCountry": "KR", "addressRegion": sido, "addressLocality": gu, "streetAddress": f"{dong} {c.get('jibun') or ''}".strip()}}
+    return page(title, desc, apt_path(c["apt_seq"]), body, crumbs, noindex=total < INDEX_MIN, updated=updated, tab=SIDO, cls="apt",
+                about=about, modified=st["last"], og=SIDO)
 
 
 # ── 지역 ──────────────────────────────────────────────────────────────────
@@ -798,7 +885,7 @@ def volume_chart(a: dict, today: dt.date, where: str) -> str:
     return card(h2("📦", f"{e(where)} 아파트 매매 거래량") + chart) if chart else ""
 
 
-def dong_page(sido: str, gu: str, dong: str, items: list[tuple[dict, dict]], a: dict, updated: str, dongs: list[str]) -> str:
+def dong_page(sido: str, gu: str, dong: str, items: list[tuple[dict, dict]], a: dict, updated: dt.date, dongs: list[str]) -> str:
     body = head(f"{dong} 아파트", "매매·전세·월세 실거래가", [("📍", f"{sido} {gu}"), ("🏘️", f"아파트 {len(items):,}곳")]) + volume_bar(a["vol"])
     body += area_tiles(a)
     body += card(h2("🏢", f"{e(dong)} 아파트별 시세") + '<p class="dim">거래가 많은 순서예요. 이름을 누르면 면적별 시세와 살 때·빌릴 때 비용이 나와요.</p>'
@@ -807,16 +894,18 @@ def dong_page(sido: str, gu: str, dong: str, items: list[tuple[dict, dict]], a: 
     body += quick("계산-방법")
     desc = f"{sido} {gu} {dong} 아파트 {len(items):,}곳의 매매·전세·월세 실거래가. {facts(a)}아파트별로 살 때와 빌릴 때의 비용을 견줘 보세요."
     return page(f"{dong} 아파트 실거래가 - 매매·전세·월세 비교 ({gu_title(sido, gu)}) | {NAME}", desc, dong_path(sido, gu, dong), body,
-                [(sido, sido), (gu, gu_path(sido, gu)), (dong, dong_path(sido, gu, dong))], updated=updated, tab=SIDO)
+                [(sido, sido), (gu, gu_path(sido, gu)), (dong, dong_path(sido, gu, dong))], updated=updated, tab=SIDO, kind="CollectionPage", og=SIDO,
+                main=items_ld((c["name"], apt_path(c["apt_seq"])) for c, _ in by_volume(items)[:FOLD]))
 
 
-def gu_page(sido: str, gu: str, dongs: dict[str, list], dong_stats: dict[str, dict], a: dict, today: dt.date, updated: str,
+def gu_page(sido: str, gu: str, dongs: dict[str, list], dong_stats: dict[str, dict], a: dict, today: dt.date, updated: dt.date,
             gu_list: list[str]) -> str:
     items = [x for got in dongs.values() for x in got]
     body = head(f"{gu} 아파트", "매매·전세·월세 실거래가", [("📍", sido), ("🏘️", f"아파트 {len(items):,}곳")], locator(sido, gu)) + volume_bar(a["vol"])
     body += area_tiles(a)
     rows = []
-    for dong in sorted(dongs, key=lambda d: (-sum(dong_stats[d]["vol"].values()), d)):
+    order = sorted(dongs, key=lambda d: (-sum(dong_stats[d]["vol"].values()), d))
+    for dong in order:
         d = dong_stats[dong]
         size = 84 if d["level"][84] or d["level_j"][84] or not (d["level"][59] or d["level_j"][59]) else 59  # 84㎡ 가 없는 동은 59㎡ 로 적는다
         mark = "<small>59㎡</small>" if size == 59 else ""
@@ -833,7 +922,8 @@ def gu_page(sido: str, gu: str, dongs: dict[str, list], dong_stats: dict[str, di
     body += quick("계산-방법")
     desc = f"{sido} {gu} 아파트 {len(items):,}곳의 매매·전세·월세 실거래가. {facts(a, conv=True)}동별·아파트별 시세와 살 때·빌릴 때 비용을 견줘 보세요."
     return page(f"{gu_title(sido, gu)} 아파트 실거래가 - 매매·전세·월세 비교, 전세가율 | {NAME}", desc, gu_path(sido, gu), body,
-                [(sido, sido), (gu, gu_path(sido, gu))], updated=updated, tab=SIDO)
+                [(sido, sido), (gu, gu_path(sido, gu))], updated=updated, tab=SIDO, kind="CollectionPage", og=SIDO,
+                main=items_ld((d, dong_path(sido, gu, d)) for d in order))
 
 
 def gu_rows(sido: str, gus: dict[str, dict], key=None) -> list[list[str]]:
@@ -864,9 +954,10 @@ def switcher(sidos: list[str], here: str) -> str:
     return '<p class="chips go sidos">' + "".join(f'<a href="{href(s)}"{on if s == here else ""}>{emo("📍")}{e(s)}</a>' for s in sidos) + "</p>"
 
 
-def sido_page(sido: str, gus: dict[str, dict], a: dict, today: dt.date, updated: str, sidos: list[str]) -> str:
+def sido_page(sido: str, gus: dict[str, dict], a: dict, today: dt.date, updated: dt.date, sidos: list[str]) -> str:
     unit = UNIT[sido]
-    body = head(f"{sido} 아파트", "매매·전세·월세 실거래가", [("🗺️", f"{len(gus)}개 {unit}"), ("🏘️", f"아파트 {a['n']:,}곳")], icon="🏙️")
+    body = head(f"{sido} 아파트", "매매·전세·월세 실거래가", [("🗺️", f"{len(gus)}개 {unit}"), ("🏘️", f"아파트 {a['n']:,}곳")], pic=sido if sido in PICS else SIDO,
+                lead=f"{unit}를 고르면 동과 아파트까지 내려가며 시세를 볼 수 있어요. 아파트마다 살 때와 빌릴 때 드는 돈도 바로 견줘 드려요.")
     body += switcher(sidos, sido) + volume_bar(a["vol"])
     body += area_tiles(a)
     m = price_map(sido, gus)
@@ -877,7 +968,8 @@ def sido_page(sido: str, gus: dict[str, dict], a: dict, today: dt.date, updated:
     body += volume_chart(a, today, sido)
     body += quick(SIDO)
     desc = f"{sido} {len(gus)}개 {unit} 아파트의 매매·전세·월세 실거래가를 한눈에. {facts(a)}{unit}·동·아파트별로 살 때와 빌릴 때의 비용을 견줘 보세요."
-    return page(f"{sido} 아파트 실거래가 - {unit}별 매매·전세·월세, 전세가율 | {NAME}", desc, sido, body, [(sido, sido)], updated=updated, tab=SIDO)
+    return page(f"{sido} 아파트 실거래가 - {unit}별 매매·전세·월세, 전세가율 | {NAME}", desc, sido, body, [(sido, sido)], updated=updated, tab=SIDO,
+                kind="CollectionPage", og=SIDO, main=items_ld((g, gu_path(sido, g)) for g in sorted(gus, key=lambda g: -(gus[g]["level"][84] or {"v": 0})["v"])))
 
 
 def gauge(x: float) -> str:
@@ -889,12 +981,12 @@ def gauge(x: float) -> str:
             f'<span>{emo("⚠️")}조심<small>80% 위</small></span></div></div>')
 
 
-def ratio_page(by: dict[str, tuple[dict, dict]], updated: str) -> str:
+def ratio_page(by: dict[str, tuple[dict, dict]], updated: dt.date) -> str:
     """by: 시·도 → (구별 값, 시·도 전체 값)."""
     names = names_of(by)
     unit = UNIT[next(iter(by))] if len(by) == 1 else "지역"
-    body = head(f"{names} 아파트 전세가율", f"{unit}별 순위", [], icon="⚖️")
-    body += '<p class="lead">전세보증금이 집값의 몇 %인지예요. 높을수록 집값이 조금만 내려도 보증금을 다 돌려받지 못할 위험이 커져요.</p>'
+    body = head(f"{names} 아파트 전세가율", f"{unit}별 순위", [], pic="전세가율",
+                lead="전세보증금이 집값의 몇 %인지예요. 높을수록 집값이 조금만 내려도 보증금을 다 돌려받지 못할 위험이 커져요.")
     said = []
     for sido, (gus, a) in by.items():
         if a["ratio"]:
@@ -939,7 +1031,7 @@ def parts_list() -> str:
     return f'<ul class="parts">{out}</ul>'
 
 
-def home_page(p: dict, by: dict[str, tuple[dict, dict]], total: int, updated: str, support: list[dict] | None = None) -> str:
+def home_page(p: dict, by: dict[str, tuple[dict, dict]], total: int, updated: dt.date, support: list[dict] | None = None, hot: list[dict] | None = None) -> str:
     """by: 시·도 → (구별 값, 시·도 전체 값). 보기 계산은 서울(없으면 첫 시·도) 값으로 한다."""
     r = p["rates"]
     home = SIDO if SIDO in by else next(iter(by))
@@ -956,18 +1048,21 @@ def home_page(p: dict, by: dict[str, tuple[dict, dict]], total: int, updated: st
         sc = cost.scenario(p, sale, 84.9, jeonse, wolse, equity)
         shown = (f'<p class="dim">{home} 전용 84㎡ 아파트의 최근 실거래 중앙값으로 계산한 보기예요.</p>'
                  + result_html(p, sc, jeonse, wolse, assume_html(p, sc, "전용 84㎡", equity, "전세보증금만큼" if jeonse else "매매가의 절반쯤")))
-    body = (f'<section class="hero"><div><p class="eyebrow">{emo("📍")}{names} 아파트 {total:,}곳 실거래가 반영</p>'
+    deals = sum(sum(x["vol"].values()) for _, x in by.values())
+    chosen = "".join(f'<a href="{href(apt_path(c["apt_seq"]))}">{e(c["name"])}</a>' for c in hot or [])
+    body = (f'<section class="hero"><div><p class="eyebrow">{names} 아파트 {total:,}곳 · 최근 1년 거래 {deals:,}건</p>'
             "<h1>매매·전세·월세 비교 계산기</h1>"
             '<p class="lead">살까, 전세로 살까, 월세로 살까? 같은 집에서 드는 돈을 한눈에 견줘 보세요.</p>'
-            f'{find_form("아파트 이름으로 찾기")}'
-            f'<p class="more gos"><a class="btn go" href="{href("조건-검색")}">{emo("🎯")}갈 수 있는 매물 찾기</a>'
-            f'<a class="btn go alt" href="#calc">{emo("⚖️")}매매·전세·월세 뭐가 유리한지 찾기</a></p></div>'
-            '<img src="/hero.svg" alt="" width="480" height="300"></section>')
-    body += card(h2("🧮", "내 조건으로 계산하기") + f'<div id="calc" data-home=\'{attr(sample)}\'><div class="result">{shown}</div></div>', "calc")
+            f'{find_form("아파트나 동 이름으로 찾기")}' + (f'<p class="hot"><span>거래 많은 아파트</span>{chosen}</p>' if chosen else "")
+            + f'</div>{picture("", lazy=False)}</section>'
+            f'<ul class="doors"><li><a href="{href("조건-검색")}">{ico("🎯")}<span><b>갈 수 있는 매물 찾기</b><small>내 돈과 한 달 예산에 맞는 아파트</small></span></a></li>'
+            f'<li><a href="#calc">{ico("⚖️")}<span><b>매매·전세·월세 뭐가 유리한지 찾기</b><small>내 조건으로 바로 계산하기</small></span></a></li></ul>')
+    body += card(h2("🧮", "내 조건으로 계산하기") + f'<div id="calc" data-home=\'{attr(sample)}\'><div class="controls"></div><div class="result">{shown}</div></div>', "calc")
     body += loans_card(p)
     body += support_card(support, list(by))
-    body += card(f'<div class="tip">{ico("💡")}<div><h2>집값이 얼마나 오를지는 아무도 몰라요</h2>'
-                 "<p>그래서 <b>해마다 얼마 넘게 올라야 사는 쪽이 나은지</b>를 알려 드려요. 그 숫자가 내 생각보다 높으면 빌리는 쪽이, 낮으면 사는 쪽이 유리해요.</p></div></div>")
+    body += card("<div><h2>집값이 얼마나 오를지는 아무도 몰라요</h2>"
+                 '<p class="lead">그래서 <b>해마다 얼마 넘게 올라야 사는 쪽이 나은지</b>를 알려 드려요. 그 숫자가 내 생각보다 높으면 빌리는 쪽이, 낮으면 사는 쪽이 유리해요.</p></div>'
+                 '<img src="/img/price-change.svg" alt="집값이 오르는 선이 전세 비용 선과 만나는 점, 손익분기 상승률을 나타낸 그림" width="480" height="320" loading="lazy" decoding="async">', "withpic")
     others = "".join(f'<a class="btn" href="{href(s)}">{e(s)} 시세 보기</a>' for s in by if s != home)
     if home == SIDO:
         body += card(h2("🗺️", f"{SIDO} 구별 아파트값 한눈에") + '<p class="dim">구를 누르면 동과 아파트별 시세가 나와요.</p>' + price_map(home, gus)
@@ -975,33 +1070,32 @@ def home_page(p: dict, by: dict[str, tuple[dict, dict]], total: int, updated: st
     body += card(h2("🧾", "무엇을 더해서 견주나요") + parts_list()
                  + chips([("🏦", f"주택담보대출 {pct(r['mortgage'], 2)}"), ("🔑", f"전세·보증금 대출 {pct(r['jeonse'], 2)}"), ("💰", f"예금 {pct(r['depositNet'], 2)}(세금 뗀 뒤)")])
                  + f'<p class="dim">기본 금리는 {e(r["source"])}, {e(r["month"])} 기준이에요. 내가 받을 수 있는 금리로 바꿔서 계산할 수 있어요.</p>')
-    body += card(h2("🙋", "자주 묻는 것")
-                 + fold("⚖️", "전세가율이 뭐예요?", "전세보증금 ÷ 매매가",
-                        f'<p>전세보증금이 집값의 몇 %인지예요. 높을수록 집값이 내릴 때 보증금을 돌려받지 못할 위험이 커져요.'
-                        + (f" 지금 {home} 아파트는 {pct(a['ratio'])}예요." if a["ratio"] else "") + f' <a href="{href("전세가율")}">지역별 전세가율 보기</a></p>')
-                 + fold("🔄", "전월세전환율이 뭐예요?", "보증금을 월세로 바꾸는 비율",
-                        f'<p>전세를 월세로 바꿀 때 보증금 차이에 곱하는 비율이에요. 전세대출 금리보다 높으면 전세가, 낮으면 월세가 덜 들어요.'
-                        + (f" 지금 {home} 아파트는 {pct(a['conv'], 1)}예요." if a["conv"] else "") + f' <a href="{href("전월세전환율-계산기")}">전환율 계산하기</a></p>')
-                 + fold("📈", "손익분기 상승률이 뭐예요?", "매매와 임차의 비용이 같아지는 집값 상승률",
-                        "<p>집값이 해마다 이만큼 오르면 사는 비용과 빌리는 비용이 같아져요. 이보다 더 오를 것 같으면 사는 쪽이, 아니면 빌리는 쪽이 덜 들어요.</p>")
-                 + fold("🧾", "계산에 넣지 않은 것은요?", "양도소득세, 이사비, 다시 계약할 때 오르는 보증금",
-                        f'<p>양도소득세(1세대 1주택 비과세로 봤어요), 이사비와 수리비, 계약을 다시 할 때 오르는 보증금·월세는 넣지 않았어요. <a href="{href("계산-방법")}">계산 방법 자세히 보기</a></p>'))
+    faq = [("⚖️", "전세가율이 뭐예요?", "전세보증금 ÷ 매매가",
+            "전세보증금이 집값의 몇 %인지예요. 높을수록 집값이 내릴 때 보증금을 돌려받지 못할 위험이 커져요."
+            + (f" 지금 {home} 아파트는 {pct(a['ratio'])}예요." if a["ratio"] else ""), ("전세가율", "지역별 전세가율 보기")),
+           ("🔄", "전월세전환율이 뭐예요?", "보증금을 월세로 바꾸는 비율",
+            "전세를 월세로 바꿀 때 보증금 차이에 곱하는 비율이에요. 전세대출 금리보다 높으면 전세가, 낮으면 월세가 덜 들어요."
+            + (f" 지금 {home} 아파트는 {pct(a['conv'], 1)}예요." if a["conv"] else ""), ("전월세전환율-계산기", "전환율 계산하기")),
+           ("📈", "손익분기 상승률이 뭐예요?", "매매와 임차의 비용이 같아지는 집값 상승률",
+            "집값이 해마다 이만큼 오르면 사는 비용과 빌리는 비용이 같아져요. 이보다 더 오를 것 같으면 사는 쪽이, 아니면 빌리는 쪽이 덜 들어요.", None),
+           ("🧾", "계산에 넣지 않은 것은요?", "양도소득세, 이사비, 다시 계약할 때 오르는 보증금",
+            "양도소득세(1세대 1주택 비과세로 봤어요), 이사비와 수리비, 계약을 다시 할 때 오르는 보증금·월세는 넣지 않았어요.", ("계산-방법", "계산 방법 자세히 보기"))]
+    body += card(h2("🙋", "자주 묻는 것") + "".join(
+        fold(icon, q, gist, f"<p>{ans}" + (f' <a href="{href(to[0])}">{to[1]}</a>' if to else "") + "</p>") for icon, q, gist, ans, to in faq))
     body += quick("")
-    ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": NAME, "alternateName": "매매·전세·월세 비교 계산기", "url": SITE + "/"},
-          {"@context": "https://schema.org", "@type": "WebApplication", "name": f"{NAME} 매매·전세·월세 비교 계산기", "url": SITE + "/",
-           "applicationCategory": "FinanceApplication", "operatingSystem": "Any", "inLanguage": "ko",
-           "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}}]
+    main = [app_ld(f"{NAME} 매매·전세·월세 비교 계산기", ""),
+            {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": ans}} for _, q, _, ans, _ in faq]}]
     return page(f"매매·전세·월세 비교 계산기 - 사는 게 나을까 빌리는 게 나을까 | {NAME}",
                 f"같은 집에서 몇 년 살 때 매매·전세·월세 가운데 무엇이 덜 드는지 계산해 드려요. 이자·취득세·중개보수·기회비용을 넣고, 집값이 얼마나 올라야 사는 쪽이 나은지 알려 드려요. {names} 아파트 실거래가로 바로 계산.",
-                "", body, ld=ld, updated=updated, search=False)
+                "", body, updated=updated, search=False, cls="home", main=main)
 
 
-def conv_page(p: dict, by: dict[str, tuple[dict, dict]], updated: str) -> str:
+def conv_page(p: dict, by: dict[str, tuple[dict, dict]], updated: dt.date) -> str:
     cap = p["rates"]["base"] + p["conversionCap"]["add"]
     names = names_of(by)
     unit = UNIT[next(iter(by))] if len(by) == 1 else "지역"
-    body = head("전월세전환율 계산기", f"{names} {unit}별 전환율", [], icon="🔄")
-    body += '<p class="lead">전세를 월세로, 월세를 전세로 바꿀 때 쓰는 비율이에요. 보증금 차이를 월세로 바꾸면 한 해에 몇 %인지 계산해요.</p>'
+    body = head("전월세전환율 계산기", f"{names} {unit}별 전환율", [], pic="전월세전환율-계산기",
+                lead="전세를 월세로, 월세를 전세로 바꿀 때 쓰는 비율이에요. 보증금 차이를 월세로 바꾸면 한 해에 몇 %인지 계산해요.")
     body += '<div id="conv"></div><noscript>' + note("계산기를 쓰려면 자바스크립트를 켜 주세요.") + "</noscript>"
     body += card(h2("📐", "전월세전환율이란")
                  + '<div class="formula"><span>월세 × 12</span><i>÷</i><span>전세보증금 − 월세 보증금</span></div>'
@@ -1024,10 +1118,11 @@ def conv_page(p: dict, by: dict[str, tuple[dict, dict]], updated: str) -> str:
     body += quick("전월세전환율-계산기")
     desc = ("전세를 월세로, 월세를 전세로 바꿀 때의 전월세전환율을 계산해요." + (f" 아파트 실거래로 본 전환율은 {', '.join(said)}." if said else "")
             + f" {unit}별 전환율과 법정 상한도 함께.")
-    return page(f"전월세전환율 계산기 - {names} {unit}별 전환율 | {NAME}", desc, "전월세전환율-계산기", body, [("전월세전환율 계산기", "전월세전환율-계산기")], updated=updated)
+    return page(f"전월세전환율 계산기 - {names} {unit}별 전환율 | {NAME}", desc, "전월세전환율-계산기", body, [("전월세전환율 계산기", "전월세전환율-계산기")], updated=updated,
+                main=app_ld("전월세전환율 계산기", "전월세전환율-계산기"))
 
 
-def method_page(p: dict, updated: str) -> str:
+def method_page(p: dict, updated: dt.date) -> str:
     r, a, m, pt = p["rates"], p["acquisition"], p.get("mortgage"), p["propertyTax"]
     t = a["tax"]
     caps = first = ""
@@ -1041,8 +1136,8 @@ def method_page(p: dict, updated: str) -> str:
     if a.get("firstBuyer"):
         fb = a["firstBuyer"]
         first = f"<li>생애 처음 사는 집({money(fb['maxPrice'])}원 이하)은 취득세를 {won(fb['cut'])}까지 덜 내요. 계산에는 넣지 않았어요.</li>"
-    body = head("계산 방법", "매매·전세·월세 비용을 이렇게 세요", [], icon="📘")
-    body += f'<p class="lead">같은 집에서 같은 기간을 살 때 드는 돈을 방식별로 더해 견줘요. 쓰는 숫자와 가정을 모두 적어 둡니다.</p>'
+    body = head("계산 방법", "매매·전세·월세 비용을 이렇게 세요", [], pic="계산-방법",
+                lead="같은 집에서 같은 기간을 살 때 드는 돈을 방식별로 더해 견줘요. 쓰는 숫자와 가정을 모두 적어 둡니다.")
     body += card(h2("🧾", "무엇을 더하고 빼나요") + parts_list())
     body += card(h2("🔎", "하나씩 자세히")
                  + fold("🏠", "매매에 드는 돈", "취득세·이자·기회비용·재산세, 그리고 집값 변동", f"""<ul>
@@ -1106,7 +1201,7 @@ def loans_card(p: dict) -> str:
            if L.get("source") and L.get("checked") else "")
     return card(h2("🏦", "나라에서 싸게 빌려주는 대출")
                 + '<p class="lead">청년·신혼부부·아이를 낳은 집은 은행보다 낮은 이자로 빌릴 수 있어요. 계산기에서 대출 상품을 고르면 이 금리로 계산해요.</p>'
-                + '<div class="scroll"><table class="num names list loans"><thead><tr><th>대출</th><th>금리</th><th>한도</th><th>집 조건</th><th>소득</th></tr></thead>'
+                + '<div class="scroll"><table class="num names list loans"><thead><tr>' + "".join(f'<th scope="col">{x}</th>' for x in ("대출", "금리", "한도", "집 조건", "소득")) + '</tr></thead>'
                 + f"<tbody>{rows}</tbody></table></div>" + src + f'<p class="dim">{e(L["note"])}</p>'
                 + f'<p class="more"><a class="btn" href="{href("주거-지원")}">{emo("🎁")}우리 지역 지원사업도 보기</a></p>')
 
@@ -1139,15 +1234,14 @@ def support_card(support: list[dict] | None, sidos: list[str]) -> str:
         n = sum(support_count(support, kind, None, s) for s in [*sidos, None])  # 이 사이트가 다루는 지역 + 전국 사업
         li += (f'<li><a href="{href("주거-지원")}#{kind}">{ico(EMO[kind], CLS[kind])}<span><b>{LABEL[kind]} 지원</b>'
                f'<small>{e(KIND_WORD[kind])}{f" · {n:,}건" if n else ""}</small></span></a></li>')
-    return card(h2("🎁", "받을 수 있는 지원사업") + '<p class="lead">청년·신혼부부·무주택 가구가 받을 수 있는 대출과 지원금을 지역별로 모았어요.</p>'
-                + f'<ul class="quick in">{li}</ul>')
+    return card('<div>' + h2("🎁", "받을 수 있는 지원사업") + '<p class="lead">청년·신혼부부·무주택 가구가 받을 수 있는 대출과 지원금을 지역별로 모았어요.</p></div>'
+                + picture("주거-지원") + f'<ul class="quick in">{li}</ul>', "withpic wide")
 
 
-def support_page(p: dict, support: list[dict] | None, sidos: list[str], updated: str) -> str:
+def support_page(p: dict, support: list[dict] | None, sidos: list[str], updated: dt.date) -> str:
     loans = {x["id"]: x for x in (p.get("loans") or {"items": []})["items"]}
-    body = head("주거 지원사업", "전세·월세·매매 대출과 지원금", [], icon="🎁")
-    body += ('<p class="lead">나라에서 싸게 빌려주는 대출과, 사는 지역에서 주는 이자·월세 지원을 한곳에 모았어요. '
-             "지역을 누르면 지금 신청할 수 있는 사업과 조건이 나와요.</p>")
+    body = head("주거 지원사업", "전세·월세·매매 대출과 지원금", [], pic="주거-지원",
+                lead="나라에서 싸게 빌려주는 대출과, 사는 지역에서 주는 이자·월세 지원을 한곳에 모았어요. 지역을 누르면 지금 신청할 수 있는 사업과 조건이 나와요.")
     body += '<p class="chips go">' + "".join(f'<a href="#{k}">{emo(EMO[k])}{LABEL[k]}</a>' for k in ("jeonse", "wolse", "buy")) + "</p>"
     for kind in ("jeonse", "wolse", "buy"):
         items = ""
@@ -1179,7 +1273,7 @@ def support_page(p: dict, support: list[dict] | None, sidos: list[str], updated:
     return page(f"주거 지원사업 - 청년·신혼부부 전세·월세·매매 대출과 지원금 | {NAME}", desc, "주거-지원", body, [("주거 지원사업", "주거-지원")], updated=updated)
 
 
-def match_page(places: dict[str, list[str]], n: int, p: dict, updated: str) -> str:
+def match_page(places: dict[str, list[str]], n: int, p: dict, updated: dt.date) -> str:
     """내 조건으로 집 찾기. 고르는 일은 site/find.js 가 한다(자료는 match.json). places: 시·도 → 구 이름들."""
     r = p["rates"]
     names = names_of(places)
@@ -1198,8 +1292,8 @@ def match_page(places: dict[str, list[str]], n: int, p: dict, updated: str) -> s
             + "".join(f'<option value="{e(x["id"])}">{e(x["name"])} ({rate_range(x["rate"])})</option>' for x in (p.get("loans") or {"items": []})["items"])
             + "</select></div>"
             + "</div></form>")
-    body = head("갈 수 있는 매물 찾기", "내 돈과 한 달 예산에 맞는 아파트", [], icon="🎯")
-    body += '<p class="lead">가진 돈과 한 달에 낼 수 있는 돈을 넣으면, 그 조건으로 사거나 빌릴 수 있는 아파트를 실거래가로 골라 드려요.</p>'
+    body = head("갈 수 있는 매물 찾기", "내 돈과 한 달 예산에 맞는 아파트", [], pic="조건-검색",
+                lead="가진 돈과 한 달에 낼 수 있는 돈을 넣으면, 그 조건으로 사거나 빌릴 수 있는 아파트를 실거래가로 골라 드려요.")
     body += card(h2("🙋", "내 조건") + f'<div id="match" hidden>{form}<div class="found"></div></div>'
                  + "<noscript>" + note("집을 찾으려면 자바스크립트를 켜 주세요.") + "</noscript>", "calc")
     body += card(h2("🧾", "이렇게 골라요") + '<ul class="insights">'
@@ -1211,7 +1305,27 @@ def match_page(places: dict[str, list[str]], n: int, p: dict, updated: str) -> s
     body += '<script type="module" src="/find.js"></script>'
     return page(f"갈 수 있는 매물 찾기 - 내 돈으로 갈 수 있는 {names} 아파트 | {NAME}",
                 f"가진 돈과 한 달에 낼 수 있는 돈을 넣으면 그 조건으로 매매·전세·월세가 되는 {names} 아파트를 실거래가로 찾아 드려요. 지역·면적별로 골라 보고 비용까지 바로 계산.",
-                "조건-검색", body, [("갈 수 있는 매물 찾기", "조건-검색")], updated=updated)
+                "조건-검색", body, [("갈 수 있는 매물 찾기", "조건-검색")], updated=updated,
+                main=app_ld("갈 수 있는 매물 찾기", "조건-검색"))
+
+
+def compare_page(updated: dt.date) -> str:
+    """담은 아파트를 나란히. 표는 site/compare.js 가 그린다(담은 것은 손님 브라우저에만 있다)."""
+    body = head("아파트 비교", "시세와 드는 돈을 나란히", [], pic="아파트-비교",
+                lead="마음에 둔 아파트를 네 곳까지 담아 매매·전세·월세 시세와 전세가율, 살 때·빌릴 때 드는 돈을 표 하나에서 견줘 보세요.")
+    body += card(h2("📊", "나란히 비교하기") + '<div id="compare" hidden>' + find_form("담을 아파트 이름을 넣어 보세요", pick=True)
+                 + f'<div class="fields"><div class="field"><label for="v-equity">{emo("💰")}보유 현금</label><div class="in"><input id="v-equity" name="equity" type="number" '
+                 'inputmode="numeric" min="0" step="1000" value="30000"><i>만원</i></div><output for="v-equity"></output></div>'
+                 f'<div class="field"><label for="v-years">{emo("🗓️")}사는 기간<span class="val yr">4년</span></label><input id="v-years" name="years" type="range" min="1" max="20" value="4"></div></div>'
+                 '<div class="versus-out" aria-live="polite"></div></div><noscript>' + note("비교표를 보려면 자바스크립트를 켜 주세요.") + "</noscript>")
+    body += card(h2("💡", "비교할 때 볼 것") + '<ul class="insights">'
+                 + insight("⚖️", "전세로 살 집이라면", "전세가율이 낮은 곳", f'집값이 내려도 보증금을 돌려받을 여유가 커요. <a href="{href("전세가율")}">지역별 전세가율 보기</a>')
+                 + insight("📦", "나중에 팔 집이라면", "1년 거래가 많은 곳", "거래가 잦으면 시세가 믿을 만하고 팔 때도 수월해요.")
+                 + insight("🧾", "값이 비슷하다면", "사는 동안 드는 돈", f'이자와 세금까지 더해 견줘 보세요. <a href="{href("계산-방법")}">무엇을 더하는지 보기</a>') + "</ul>")
+    body += quick("아파트-비교") + '<script type="module" src="/compare.js"></script>'
+    return page(f"아파트 비교 - 매매·전세·월세 시세와 비용을 나란히 | {NAME}",
+                "관심 아파트를 네 곳까지 담아 매매·전세·월세 실거래가 시세, 전세가율, 1년 거래량과 살 때·빌릴 때 드는 돈을 표 하나에서 비교해 보세요. 회원가입 없이 바로 쓸 수 있어요.",
+                "아파트-비교", body, [("아파트 비교", "아파트-비교")], updated=updated, main=app_ld("아파트 비교", "아파트-비교"))
 
 
 def admin_page() -> str:
@@ -1230,7 +1344,7 @@ def not_found() -> str:
     body = (f'<div class="lost">{ico("🧭", "big")}<h1>페이지를 찾지 못했어요</h1>'
             "<p>주소가 바뀌었거나 없는 페이지예요. 위 찾기 칸에 아파트 이름을 넣거나 아래에서 골라 보세요.</p></div>"
             + quick("계산-방법"))
-    return page(f"페이지를 찾지 못했어요 | {NAME}", "주소를 다시 확인해 주세요.", "", body, noindex=True, tab="-")
+    return page(f"페이지를 찾지 못했어요 | {NAME}", "주소가 바뀌었거나 없는 페이지예요. 아파트 이름으로 찾아보세요.", "", body, noindex=True, tab="-")
 
 
 # ── 모두 ──────────────────────────────────────────────────────────────────
@@ -1239,7 +1353,7 @@ def render_all(complexes: list[dict], deals: dict[int, tuple[list, list]], p: di
                today: dt.date, support: list[dict] | None = None) -> Iterator[tuple[str, str, dict]]:
     """(경로, 내용, 정보)를 차례로 낸다. 정보: {"index": 검색에 내놓는가, "lastmod": 날짜}.
     regions: 시군구 코드 → (시·도, 이름). 이름이 같은 코드는 한 지역으로 묶인다. support: 나라지원의 주거 지원사업 건수."""
-    updated = f"{today.year}년 {today.month}월 {today.day}일 기준이에요."
+    updated = today
     rows = [dict(c, sido=regions[c["sigungu_code"]][0], gu=regions[c["sigungu_code"]][1])
             for c in complexes if c["sigungu_code"] in regions and c["id"] in deals and c.get("dong")]
 
@@ -1291,21 +1405,26 @@ def render_all(complexes: list[dict], deals: dict[int, tuple[list, list]], p: di
     if not stats_by:
         return
     total = sum(a["n"] for _, a in stats_by.values())
+    hot = [c for c, _ in by_volume([x for g in tree.values() for got in g.values() for x in got])[:5]]
     yield "전세가율/index.html", ratio_page(stats_by, updated), info()
     yield "전월세전환율-계산기/index.html", conv_page(p, stats_by, updated), info()
     yield "계산-방법/index.html", method_page(p, updated), info()
     yield "주거-지원/index.html", support_page(p, support, sidos, updated), info()
-    yield "index.html", home_page(p, stats_by, total, updated, support), info()
+    yield "index.html", home_page(p, stats_by, total, updated, support, hot), info()
     yield "404.html", not_found(), info(False)
     yield "admin/index.html", admin_page(), info(False)
+    yield "아파트-비교/index.html", compare_page(updated), info()
     yield "조건-검색/index.html", match_page(gu_lists, len(match), p, updated), info()
     yield "search.json", js(found), info(False)
     yield "match.json", js(match), info(False)
 
 
 def sitemap(urls: list[tuple[str, dt.date]]) -> str:
-    body = "".join(f"<url><loc>{SITE}{href(u)}</loc><lastmod>{d.isoformat()}</lastmod></url>\n" for u, d in urls)
-    return f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{body}</urlset>\n'
+    """그림이 있는 쪽은 그림 주소도 함께 적는다(이미지 검색)."""
+    pic = lambda u: f"<image:image><image:loc>{SITE}/img/{PICS[u][0]}.svg</image:loc></image:image>" if u in PICS else ""
+    body = "".join(f"<url><loc>{SITE}{href(u)}</loc><lastmod>{d.isoformat()}</lastmod>{pic(u)}</url>\n" for u, d in urls)
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+            f'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n{body}</urlset>\n')
 
 
 ROBOTS = f"User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n"

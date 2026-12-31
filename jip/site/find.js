@@ -1,8 +1,8 @@
-// @ts-nocheck
 // 내 조건으로 집 찾기(/조건-검색/). 내 돈·한 달에 낼 수 있는 돈·지역·면적을 넣으면 그 조건으로 살 수 있는 아파트를 골라 준다.
 // 자료는 /match.json 한 파일(단지마다 대표 면적의 시세). 계산은 calc.js 와 기준값(params.js)을 그대로 쓴다.
 import P from "./params.js";
 import { acquisitionCosts, mortgageLimit, monthlyPayment } from "./calc.js";
+import { paint, toast, toggle } from "./saved.js";
 
 const root = document.getElementById("match");
 const KEEP = "jip.match";
@@ -58,6 +58,7 @@ if (root) {
   const out = root.querySelector(".found");
   let rows = null;
   let more = SHOW;
+  let sort = "price";
 
   try {
     const v = JSON.parse(localStorage.getItem(KEEP) || "{}");
@@ -87,11 +88,24 @@ if (root) {
       if (!p || !p.ok || p.monthly > q.monthly) continue;
       hit.push([r, p]);
     }
-    hit.sort((x, y) => y[1].price - x[1].price || y[0][9] - x[0][9]);
-    const head = el("div", "out");
-    head.append(el("strong", "", hit.length ? `조건에 맞는 아파트 ${num(hit.length)}곳` : "조건에 맞는 아파트가 없어요"));
-    head.append(el("p", "", hit.length ? "비싼 집부터 보여 드려요. 이름을 누르면 살 때·빌릴 때 비용을 자세히 계산해요."
+    const order = {
+      price: (x, y) => y[1].price - x[1].price, low: (x, y) => x[1].price - y[1].price, monthly: (x, y) => x[1].monthly - y[1].monthly,
+      deals: (x, y) => y[0][9] - x[0][9], fresh: (x, y) => (y[0][10] || 0) - (x[0][10] || 0),
+    };
+    hit.sort((x, y) => order[sort](x, y) || y[0][9] - x[0][9]);
+    const head = el("div", "out bar");
+    const said = el("div");
+    said.append(el("strong", "", hit.length ? `조건에 맞는 아파트 ${num(hit.length)}곳` : "조건에 맞는 아파트가 없어요"));
+    said.append(el("p", "", hit.length ? "이름을 누르면 살 때·빌릴 때 비용을 자세히 계산하고, 하트를 누르면 담아서 비교해요."
       : "내 돈이나 한 달에 낼 수 있는 돈을 늘리거나, 지역·면적을 넓혀 보세요."));
+    head.append(said);
+    if (hit.length > 1) {
+      const pick = el("select");
+      pick.setAttribute("aria-label", "보는 순서");
+      for (const [k, t] of [["price", "비싼 집부터"], ["low", "싼 집부터"], ["monthly", "한 달 부담 적은 순"], ["deals", "거래 많은 순"], ["fresh", "새 아파트부터"]]) pick.append(new Option(t, k, false, k === sort));
+      pick.onchange = () => { sort = pick.value; more = SHOW; draw(); out.querySelector("select").focus(); };
+      head.append(pick);
+    }
     out.append(head);
     const ul = el("ul", "matches");
     for (const [r, p] of hit.slice(0, more)) {
@@ -103,10 +117,16 @@ if (root) {
       const side = el("div", "pay");
       side.append(el("strong", "", p.label), el("small", "", p.monthly >= 5e3 ? `한 달 ${man(p.monthly)}${p.loan ? ` · 대출 ${eok(p.loan)}` : ""}` : "대출 없이 가능"));
       a.append(top, side);
-      li.append(a);
+      const heart = el("button", "act heart bare");
+      heart.type = "button";
+      heart.dataset.heart = r[0];
+      heart.setAttribute("aria-label", `${r[1]} 관심 아파트로 담기`);
+      heart.onclick = () => { if (toggle(r[0])) toast("담았어요.", [encodeURI("/아파트-비교/"), "나란히 비교하기"]); };
+      li.append(a, heart);
       ul.append(li);
     }
     out.append(ul);
+    paint();
     if (hit.length > more) {
       const b = el("button", "btn more-btn", `${num(Math.min(SHOW, hit.length - more))}곳 더 보기`);
       b.type = "button";
