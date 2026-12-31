@@ -20,7 +20,8 @@
  * 사이트맵에서 빼도 noindex 가 아니라 허브·목차에서 링크를 타고 가면 색인된다. 허브가 먼저 돌아오면 다시 늘린다.
  */
 import { getAreas, getTopSourceIds } from "./db";
-import { KIND_KEYS, SIDO_SITEMAP_MIN, WHO_KEYS, housingCounts, housingPath, sidosFor } from "./housing";
+import { KIND_KEYS, SIDO_SITEMAP_MIN, WHO_KEYS, govPath, housingCounts, housingPath, sidosFor } from "./housing";
+import { GOV_DETAIL } from "./housingGov";
 import { POSTS } from "./posts";
 import { getPublicOrgs } from "./govData";
 import { getStories, storyIndexable } from "./stories";
@@ -153,12 +154,16 @@ async function licenses(): Promise<Entry[]> {
 /** 주거 지원: 대상×종류 9쪽은 늘, 시·도 쪽은 그 시·도 사업(전국 제외)이 SIDO_SITEMAP_MIN 건 이상인 곳만. */
 async function housing(): Promise<Entry[]> {
   const counts = await housingCounts();
-  return WHO_KEYS.flatMap((who) =>
+  // 2027-01-01 정부 상품 상세(/housing/gov/…). 본문이 넉넉한 쪽(rich)만 올린다 — 나머지도 색인은 되지만 사이트맵으로 밀지 않는다.
+  const gov = Object.entries(GOV_DETAIL)
+    .filter(([, d]) => d.rich)
+    .map(([slug, d]) => e(govPath(slug), "monthly", 0.8, new Date(d.checked)));
+  return [...gov, ...WHO_KEYS.flatMap((who) =>
     KIND_KEYS.flatMap((kind) => [
       e(housingPath(kind, who), "daily", 0.8),
       ...sidosFor(counts, kind, who, SIDO_SITEMAP_MIN).map((s) => e(housingPath(kind, who, s.sido), "daily", 0.7)),
     ]),
-  );
+  )];
 }
 
 /**
