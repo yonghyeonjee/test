@@ -660,6 +660,8 @@ def render_all(d: dict, day: dt.date) -> Iterator[tuple[str, str, bool]]:
     ym = max(months)
     by: dict[tuple[str, str, str], dict[int, dict]] = {}
     for s in d["stats"]:
+        if s["ym"] not in months:   # 넣는 중인 달(통계는 먼저 들어가고 nps_months 는 맨 끝에 적힌다)은 아직 쓰지 않는다
+            continue
         by.setdefault((s["kind"], s["code"], s["sido"]), {})[s["ym"]] = s
     now = {k: v[ym] for k, v in by.items() if ym in v}
     series = lambda k: sorted(by[k].items())  # noqa: E731

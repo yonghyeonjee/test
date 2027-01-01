@@ -78,11 +78,12 @@ create table if not exists public.nps_workplaces (
 create index if not exists nps_workplaces_subs_idx     on public.nps_workplaces (subs desc);
 create index if not exists nps_workplaces_ind_idx      on public.nps_workplaces (ind_name, subs desc);
 create index if not exists nps_workplaces_sigungu_idx  on public.nps_workplaces (sigungu, subs desc);
--- 이름 찾기는 name_key 의 앞머리로 한다(nps_find). text_pattern_ops 라야 like '한빛%' 가 색인을 탄다. 같다(=)도 이 색인을 쓴다.
+-- 이름 찾기(nps_find)는 이 색인 하나만 처음부터 끝까지 훑는다(표 168MB 대신 색인 31MB. 가입자 수와 키를 같이 넣어 표를 읽지 않는다).
+-- 이름이 같은 사업장 찾기(name_key = …, 나라지원 기관 쪽)와 앞머리 찾기(like '한빛%')도 이 색인을 탄다.
 -- 달마다 55만 줄이 모두 바뀌는 표라 색인을 아낀다: 이름 조각 색인(gin trgm)은 쓰기가 무거워 두지 않는다.
-create index if not exists nps_workplaces_name_key_pat on public.nps_workplaces (name_key text_pattern_ops);
 drop index if exists public.nps_workplaces_name_trgm;
 drop index if exists public.nps_workplaces_name_key_idx;
+create index if not exists nps_workplaces_name_key_pat on public.nps_workplaces (name_key text_pattern_ops) include (subs, wkey);
 
 -- ── 달마다의 수 ──────────────────────────────────────────────────────────
 -- 지난 달은 이 여섯 값만 남긴다. 그 달의 추정 월급은 amount ÷ subs ÷ nps_months.rate.
@@ -179,9 +180,10 @@ revoke all on function public.nps_finish_month(int) from public, anon, authentic
 grant execute on function public.nps_finish_month(int) to service_role;
 
 -- ── 이름으로 찾기 ────────────────────────────────────────────────────────
--- 화면의 찾기 칸이 부른다. 법인 표기·공백·기호를 뗀 이름(name_key)이 q 로 시작하는 사업장을 가입자 많은 순으로 12곳,
--- 모자라면 q 가 가운데 든 사업장으로 채운다. 가입자 5명 미만은 급여를 주지 않는다(화면의 규칙과 같다).
--- wkey 는 글자로 준다(63비트라 브라우저의 숫자로는 끝자리가 틀어진다).
+-- 화면의 찾기 칸이 부른다. 법인 표기·공백·기호를 뗀 이름(name_key)에 q 가 든 사업장을, 이름이 똑같은 곳 먼저, 그다음 가입자 많은 순으로 12곳.
+-- 가입자 5명 미만은 급여를 주지 않는다(화면의 규칙과 같다). wkey 는 글자로 준다(63비트라 브라우저의 숫자로는 끝자리가 틀어진다).
+-- 맞는 줄을 색인(nps_workplaces_name_key_pat)에서 먼저 다 고른 뒤(materialized) 줄을 세운다 —
+-- 그러지 않으면 가입자 순 색인을 끝까지 따라가며 이름을 대조해 3초가 넘는다. 이렇게 하면 0.2초쯤.
 create or replace function public.nps_find(q text)
 returns table (wkey text, name text, subs int, ind_name text, pay int, pay_capped boolean)
 language plpgsql
@@ -192,22 +194,15 @@ set statement_timeout = '2500ms'
 as $$
 declare
   k text := left(regexp_replace(lower(coalesce(q, '')), '[^[:alnum:]]', '', 'g'), 40);
-  n int;
 begin
   if length(k) < 2 then
     return;
   end if;
-  -- 글자를 문장에 박아 넣어야(상수여야) 앞머리 찾기가 색인을 탄다. k 에는 글자와 숫자만 남아 있다.
-  return query execute format(
-    'select w.wkey::text, w.name, w.subs, w.ind_name, case when w.subs >= 5 then w.pay end, w.pay_capped
-       from public.nps_workplaces w where w.name_key like %L order by w.subs desc, w.wkey limit 12', k || '%');
-  get diagnostics n = row_count;
-  if n < 12 then
-    return query execute format(
-      'select w.wkey::text, w.name, w.subs, w.ind_name, case when w.subs >= 5 then w.pay end, w.pay_capped
-         from public.nps_workplaces w where w.name_key like %L and w.name_key not like %L order by w.subs desc, w.wkey limit %s',
-      '%' || k || '%', k || '%', 12 - n);
-  end if;
+  return query
+    with hit as materialized (select h.wkey, h.subs, h.name_key = k as same from public.nps_workplaces h where h.name_key like '%' || k || '%'),
+         top as (select t.wkey, t.same from hit t order by t.same desc, t.subs desc, t.wkey limit 12)
+    select w.wkey::text, w.name, w.subs, w.ind_name, case when w.subs >= 5 then w.pay end, w.pay_capped
+      from top join public.nps_workplaces w on w.wkey = top.wkey order by top.same desc, w.subs desc, w.wkey;
 end $$;
 revoke all on function public.nps_find(text) from public;
 grant execute on function public.nps_find(text) to anon, authenticated, service_role;

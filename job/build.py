@@ -79,6 +79,8 @@ def load_jobs(db: Db, today: dt.date) -> dict | None:
             dims[dim] = sorted(agg.items(), key=lambda x: -x[1])
         # 해마다의 수는 공고가 꾸준히 쌓인 해부터만 보인다(그 앞은 드문드문 남은 것이라 견줄 수 없다).
         years = sorted(yearly.items())
+        if today.month == 1:   # 새해 첫 달에는 올해 막대가 며칠 치뿐이다. 한 달이 다 찰 때까지 지난해까지만 보인다
+            years = [(y, n) for y, n in years if y < today.year]
         while len(years) > 1 and any(n < YEAR_MIN for _, n in years[:-1]):
             years = years[next(i for i, (_, n) in enumerate(years[:-1]) if n < YEAR_MIN) + 1:]
         if not years or len(monthly) < 2:
