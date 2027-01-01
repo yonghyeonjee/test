@@ -1,0 +1,263 @@
+name: job
+
+# 연봉셈(회사별 직원 수·입퇴사·추정 연봉, 채용 동향. job/). job.knowhow-it.com
+#   PR             시험만
+#   main 에 push   시험 → 사이트를 다시 만들어 서버에 올린다(자료는 DB 에 있는 그대로)
+#   날마다 22:40    시험 → 채용 공고 수집(키가 없는 출처는 건너뛴다) → 사이트 다시 만들어 올리기
+#   달마다 23~27일  01:00 시험 → 국민연금 가입 사업장 내역(새 파일이 없으면 건너뛴다) → 사이트 다시 만들어 올리기
+# 같은 DB 를 문연약국(04:40 수집)·내집셈(05:10 수집)·나라지원이 쓴다. 큰 쓰기는 그 시간대(04:30~07:00)를 피한다:
+#   국민연금 한 달치는 55만 줄 × 2 라 30분~1시간 걸린다 → 01:00 에 시작한다.
+#   손으로          what 으로 고른다: site(사이트만), nps(국민연금), ads(채용 공고), all. dry 면 DB 에 쓰지 않고 올리지도 않는다.
+# 국민연금 파일(한 달 115MB)은 러너의 임시 폴더에 받아 넣고 지운다. 저장소에 넣지 않고, 서버(1GB)에서는 돌리지 않는다.
+# 사이트는 서버에서 도는 앱이 없다: job/build.py 가 만든 파일을 Lightsail 서버의 /srv/job 에 풀고 Caddy 가 낸다.
+# 필요한 secret: SUPABASE_URL, SUPABASE_SERVICE_KEY(수집), NEXT_PUBLIC_SUPABASE_ANON_KEY(사이트는 읽기만 한다),
+#   LIGHTSAIL_HOST, LIGHTSAIL_SSH_KEY(올리기),
+#   WORK24_KEYS(고용24 신청현황 표를 통째로 — 서비스마다 키가 다르다)·SARAMIN_ACCESS_KEY(있을 때만 그 출처를 모은다)
+on:
+  pull_request:
+    paths: ["job/**", ".github/workflows/job.yml"]
+  push:
+    branches: [main]
+    paths: ["job/**", ".github/workflows/job.yml"]
+  schedule:
+    # 날마다 22:40(한국).
+    - cron: "40 13 * * *"
+    # 달마다 23~27일 01:00(한국). 공단은 22일쯤 새 파일을 올린다. 며칠 늦어도 잡히게 닷새를 본다.
+    - cron: "0 16 22-26 * *"
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "무엇을"
+        default: site
+        type: choice
+        options: [site, nps, ads, all]
+      months:
+        description: "국민연금: 가장 새 달부터 거꾸로 몇 달(처음 채울 때 13)"
+        default: "1"
+        type: string
+      force:
+        description: "국민연금: 이미 넣은 달도 다시 넣는다"
+        default: false
+        type: boolean
+      dry:
+        description: "DB 에 쓰지 않고 결과만(사이트도 올리지 않는다)"
+        default: false
+        type: boolean
+
+concurrency:
+  group: job-${{ github.event_name }}-${{ github.ref }}-${{ github.event.schedule }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: python job/test_nps.py
+      - run: python job/test_jobs.py
+      - run: python job/test_pages.py
+      - run: node --check job/site/app.js
+      - name: Caddy 설정 검사
+        run: |
+          # jip.yml 과 같은 방법: 바이너리를 60초 안에 못 받으면 건너뛴다(서버에서 올릴 때 다시 검사한다).
+          V=2.9.1
+          if curl -sSL --retry 2 --max-time 60 "https://github.com/caddyserver/caddy/releases/download/v$V/caddy_${V}_linux_amd64.tar.gz" -o /tmp/caddy.tgz \
+             && tar -xzf /tmp/caddy.tgz -C /tmp caddy; then
+            chmod +x /tmp/caddy && /tmp/caddy version
+          else
+            echo "::warning::caddy 를 받지 못해 설정 검사를 건너뛴다(서버에서 다시 검사한다)"; exit 0
+          fi
+          sudo install -d -m 777 /var/log/caddy
+          sudo install -d /etc/caddy/sites && sudo install -m 644 job/deploy/job.caddy /etc/caddy/sites/job.caddy
+          /tmp/caddy validate --config deploy/lightsail/Caddyfile --adapter caddyfile
+
+  # 국민연금 가입 사업장 내역. 달마다. 새 파일이 없으면 load.py 가 스스로 건너뛴다.
+  nps:
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 16 22-26 * *')
+      || (github.event_name == 'workflow_dispatch' && (inputs.what == 'nps' || inputs.what == 'all'))
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    concurrency:
+      group: job-nps
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: 국민연금 사업장 넣기
+        env:
+          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_ANON_KEY:    ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          MONTHS: ${{ inputs.months || '1' }}
+          FORCE: ${{ inputs.force }}
+          DRY: ${{ inputs.dry }}
+        run: |
+          args=(--months "$MONTHS")
+          [ "$FORCE" = "true" ] && args+=(--force)
+          [ "$DRY" = "true" ] && args+=(--dry)
+          # 받은 파일은 남이 만든 자료다: 스크립트 폴더와 다른 빈 폴더에 받고, 파이썬은 -I 로 돌린다.
+          mkdir -p "$RUNNER_TEMP/nps"
+          python -I -u job/load.py "${args[@]}" --data "$RUNNER_TEMP/nps"
+          rm -rf "$RUNNER_TEMP/nps"
+
+  # 채용 공고. 날마다. 키가 없는 출처는 jobs.py 가 알리고 건너뛴다.
+  ads:
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '40 13 * * *')
+      || (github.event_name == 'workflow_dispatch' && (inputs.what == 'ads' || inputs.what == 'all'))
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    concurrency:
+      group: job-ads
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: 채용 공고 수집
+        env:
+          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_ANON_KEY:    ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          WORK24_KEYS:          ${{ secrets.WORK24_KEYS }}
+          WORK24_KEY:           ${{ secrets.WORK24_KEY }}
+          SARAMIN_ACCESS_KEY:   ${{ secrets.SARAMIN_ACCESS_KEY }}
+          SARAMIN_KEY:          ${{ secrets.SARAMIN_KEY }}
+          DRY: ${{ inputs.dry }}
+        run: |
+          args=()
+          [ "$DRY" = "true" ] && args+=(--dry)
+          python -I -u job/jobs.py "${args[@]}"
+
+  # 사이트를 다시 만들어 서버에 올린다. main 에서만. 수집이 실패해도 DB 에 남은 자료로 만든다 — 자료가 모자라면 build.py 가 스스로 멈춘다.
+  site:
+    needs: [test, nps, ads]
+    if: >-
+      always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      && needs.test.result == 'success' && needs.nps.result != 'cancelled' && needs.ads.result != 'cancelled' && !inputs.dry
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: job-site
+      cancel-in-progress: false
+    env:
+      HOST: ${{ secrets.LIGHTSAIL_HOST }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: 만들기
+        env:
+          SUPABASE_URL:      ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          python -u job/build.py --out out
+          test -s out/index.html && test -s out/sitemap.xml && test -s out/c/view.html
+          tar -C out --exclude=./.job -czf site.tgz .
+          ls -lh site.tgz
+
+      - name: 올리기
+        env:
+          KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          REL: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          if [ -z "$HOST" ]; then echo "::error::LIGHTSAIL_HOST 가 비어 있다"; exit 1; fi
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id
+          ssh-keyscan -T 20 -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          O="-o ConnectTimeout=25 -o StrictHostKeyChecking=no -o ServerAliveInterval=15"
+          S="ssh $O -i $HOME/.ssh/id ubuntu@$HOST"
+          # 풀 자리가 모자라면 올리지 않는다(풀면 압축본의 몇 배가 된다. 다른 사이트와 같은 디스크를 쓴다).
+          NEED=$(( $(gzip -l site.tgz | awk 'NR==2{print $2}') / 1024 / 1024 + 600 ))
+          FREE=$($S "df -Pm / | awk 'NR==2{print \$4}'")
+          echo "서버 빈 자리 ${FREE}MB, 필요한 자리 ${NEED}MB"
+          if [ "${FREE:-0}" -lt "$NEED" ]; then echo "::error::서버 디스크가 모자라 올리지 않았다(빈 자리 ${FREE}MB, 필요 ${NEED}MB)"; exit 1; fi
+          scp $O -i ~/.ssh/id site.tgz "ubuntu@$HOST:/tmp/job-$REL.tgz"
+          scp $O -i ~/.ssh/id job/deploy/job.caddy "ubuntu@$HOST:/tmp/job-$REL.caddy"
+          $S "set -e
+            sudo install -d -o ubuntu -g ubuntu -m 755 /srv/job /srv/job/releases
+            # 새 판을 풀기 전에, 지금 쓰는 판이 아닌 옛 판을 먼저 지운다(판 하나가 크다).
+            CUR=\$(readlink -f /srv/job/current 2>/dev/null || true)
+            for d in \$(ls -1d /srv/job/releases/* 2>/dev/null); do
+              [ \"\$d\" = \"\$CUR\" ] || rm -rf \"\$d\"
+            done
+            D=/srv/job/releases/$REL
+            mkdir -p \$D && tar -C \$D -xzf /tmp/job-$REL.tgz && rm /tmp/job-$REL.tgz
+            chmod -R a+rX \$D
+            # 이름 바꾸기 한 번으로 갈아 끼운다(반쯤 풀린 폴더가 보이지 않게).
+            ln -sfn \$D /srv/job/next && mv -Tf /srv/job/next /srv/job/current
+
+            # Caddy 설정 조각. 본 설정(deploy/lightsail/Caddyfile)의 import 줄이 서버에 있어야 쓸모가 있다.
+            if ! sudo cmp -s /tmp/job-$REL.caddy /etc/caddy/sites/job.caddy; then
+              if ! sudo grep -q '^import /etc/caddy/sites/' /etc/caddy/Caddyfile; then
+                echo '::error::본 Caddy 설정이 /etc/caddy/sites 를 읽지 않는다. deploy-aws 가 끝난 뒤 이 작업을 다시 돌릴 것.'; exit 1
+              fi
+              sudo install -d -m 755 /etc/caddy/sites
+              sudo rm -f /tmp/job.caddy.before
+              [ -f /etc/caddy/sites/job.caddy ] && sudo cp /etc/caddy/sites/job.caddy /tmp/job.caddy.before
+              sudo install -m 644 /tmp/job-$REL.caddy /etc/caddy/sites/job.caddy
+              good=1
+              sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile || good=0
+              # root 로 돈 validate 가 기록 파일을 root 것으로 만들면 caddy 가 못 연다.
+              sudo install -d -o caddy -g caddy -m 755 /var/log/caddy && sudo chown -R caddy:caddy /var/log/caddy
+              if [ \$good = 1 ]; then sudo systemctl reload caddy || good=0; fi
+              if [ \$good = 0 ]; then
+                # 되돌린다. 남의 사이트(jiwon·yakguk·jip)가 다음에 설정을 다시 읽을 때 걸리지 않게.
+                if [ -f /tmp/job.caddy.before ]; then sudo install -m 644 /tmp/job.caddy.before /etc/caddy/sites/job.caddy; else sudo rm -f /etc/caddy/sites/job.caddy; fi
+                sudo journalctl -u caddy -n 5 --no-pager -o cat || true
+                echo '::error::Caddy 가 연봉셈 설정을 읽지 못했다. 설정 조각은 올리기 전으로 되돌렸고, 돌던 Caddy 는 그대로다.'
+                exit 1
+              fi
+            fi
+            rm -f /tmp/job-$REL.caddy
+            # 갈아 끼운 뒤에는 지금 판만 남긴다.
+            CUR=\$(readlink -f /srv/job/current)
+            for d in \$(ls -1d /srv/job/releases/*); do
+              [ \"\$d\" = \"\$CUR\" ] || rm -rf \"\$d\"
+            done
+            df -h / | tail -1"
+
+      - name: 열리는지 확인
+        run: |
+          S="ssh -o ConnectTimeout=25 -o StrictHostKeyChecking=no -i $HOME/.ssh/id ubuntu@$HOST"
+          NAME=job.knowhow-it.com
+          # 1) 서버 안에서: Caddy 가 이 이름을 알면 80 은 https 로 보내는 답(308)을 한다.
+          code=$($S "curl -s -o /dev/null -w '%{http_code}' -H 'Host: $NAME' http://127.0.0.1/" || true)
+          echo "서버 안 http: $code"
+          case "$code" in 301|308) ;; *) echo "::error::서버의 Caddy 가 $NAME 을 모른다($code)"; exit 1;; esac
+          # 2) 밖에서: DNS 가 이 서버를 가리킬 때만 본다. 아직이면 알리고 끝낸다.
+          want=$(dig +short A "$HOST" | tail -1 || true); want=${want:-$HOST}
+          ip=$(dig +short A "$NAME" | tail -1 || true)
+          if [ "$ip" != "$want" ]; then
+            echo "::warning::$NAME 의 DNS 가 아직 이 서버가 아니다(지금: ${ip:-없음}). Cloudflare 에 A 레코드(DNS only)를 넣으면 인증서가 나온다."
+            exit 0
+          fi
+          try() { curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "https://$NAME/$1" 2>/dev/null || true; }
+          for i in $(seq 1 12); do
+            code=$(try ""); echo "밖에서 https $i: $code"
+            [ "$code" = "200" ] && break
+            if [ "$i" = "3" ]; then $S "sudo systemctl reload caddy" || true; fi
+            sleep 15
+          done
+          [ "$code" = "200" ] || { echo "::error::https://$NAME/ 가 200 을 내지 않는다($code)"; exit 1; }
+          # 미리 만들지 않은 회사 주소(/c/0/)는 틀을 200 으로 낸다. 없는 주소는 404.
+          [ "$(try 'sitemap.xml')" = "200" ] && [ "$(try 'c/0/')" = "200" ] && [ "$(try 'no-such-page/')" = "404" ] \
+            || { echo "::error::사이트맵·회사 틀·404 응답이 기대와 다르다"; exit 1; }
+          echo "열림: https://$NAME/"
