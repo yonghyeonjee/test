@@ -46,14 +46,16 @@ def data() -> dict:
     big = company(123456789012345678, "(주)한빛소프트", 320)
     capped = company(223456789012345678, "높은전자(주)", 1500, pay=6_519_010, capped=True)
     small = company(323456789012345678, "작은가게", 4, pay=2_000_000)
+    edge = company(423456789012345678, "문턱회사(주)", pages.INDEX_MIN_SUBS)
+    under = company(523456789012345678, "문턱아래(주)", pages.INDEX_MIN_SUBS - 1)
     hist = {c["wkey"]: [{"wkey": c["wkey"], "ym": ym, "subs": c["subs"] - (202611 - ym), "amount": int(c["pay"] * 0.095 * c["subs"]), "joined": 3, "lost": 2}
-                       for ym in YMS] for c in (big, capped, small)}
+                       for ym in YMS] for c in (big, capped, small, edge, under)}
     months = {ym: {"ym": ym, "rate": 0.095, "income_cap": 6_590_000, "workplaces": 552_000, "subs": 11_500_000} for ym in YMS}
     jobs = {"yearly": [(2025, 30_353), (2026, 38_081)], "monthly": [("2026-10", 3_280), ("2026-11", 3_536), ("2026-12", 3_231)],
             "daily": [("2026-12-30", 120), ("2026-12-31", 95)], "dims": {"hire": [("중앙행정기관", 900), ("지방자치단체", 700)], "region": [("서울", 500)]},
             "sources": [("gojobs", 240_000), ("alio", 5_205)], "total": 245_205, "since": 2022}
     top = {("all", ""): [capped, big], ("industry", "소프트웨어 개발업"): [capped, big], ("sido", "11"): [capped, big], ("sigungu", "11680"): [capped, big]}
-    return {"months": months, "stats": stats, "companies": [big, capped, small], "history": hist, "top": top, "jobs": jobs}
+    return {"months": months, "stats": stats, "companies": [big, capped, small, edge, under], "history": hist, "top": top, "jobs": jobs}
 
 
 class Small(unittest.TestCase):
@@ -141,6 +143,15 @@ class Whole(unittest.TestCase):
         self.assertIn("noindex", small[0])
         self.assertFalse(small[1])
 
+    def test_only_companies_at_the_floor_are_indexed(self):
+        self.assertEqual(pages.INDEX_MIN_SUBS, 300)       # 넓힐 때는 README 의 숫자도 함께 고친다
+        edge = self.out[f"{pages.c_path(423456789012345678)}/index.html"]
+        under = self.out[f"{pages.c_path(523456789012345678)}/index.html"]
+        self.assertTrue(edge[1])
+        self.assertIn("index,follow", edge[0])
+        self.assertFalse(under[1])
+        self.assertIn("noindex", under[0])
+
     def test_thin_group_has_no_pay(self):
         thin = self.page("지역/부산광역시/중구/index.html")
         self.assertIn("통계를 내지 않았어요", thin)
@@ -174,6 +185,8 @@ class Whole(unittest.TestCase):
             self.assertIn(f"{pages.SITE}/</loc>", sm)
             self.assertIn(pages.c_path(123456789012345678), sm)
             self.assertNotIn(pages.c_path(323456789012345678), sm)   # 작은 회사는 사이트맵에 넣지 않는다
+            self.assertIn(pages.c_path(423456789012345678), sm)      # 문턱(INDEX_MIN_SUBS)에 닿은 회사는 넣고
+            self.assertNotIn(pages.c_path(523456789012345678), sm)   # 한 명 모자란 회사는 넣지 않는다
             self.assertNotIn("view.html", sm)
             self.assertNotIn("404", sm)
             self.assertEqual(got["in_sitemap"], sm.count("<loc>"))

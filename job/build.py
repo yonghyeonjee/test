@@ -6,7 +6,7 @@ build.py — DB 의 국민연금 사업장 통계와 채용 집계를 읽어 사
   python job/build.py --companies 200   # 회사 쪽을 직원 많은 순으로 200곳만(시험용)
 
 읽는 것(모두 누구나 읽을 수 있는 표다. 공개 열쇠로 읽는다):
-  nps_months, nps_group_stats, nps_workplaces(직원 100명 이상과 묶음별 상위), nps_monthly(그 회사들의 달마다 수),
+  nps_months, nps_group_stats, nps_workplaces(직원 300명 이상(pages.INDEX_MIN_SUBS)과 묶음별 상위), nps_monthly(그 회사들의 달마다 수),
   job_post_daily_mv·job_post_monthly·job_post_yearly(채용 집계. 못 읽으면 채용 동향 없이 만든다)
 만드는 것은 pages.py 머리말에 있다. 여기는 읽고, 파일로 쓰고, 자료가 비었을 때 빈 사이트로 덮어쓰지 않게 막는 일만 한다.
 """
