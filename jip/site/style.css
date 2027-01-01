@@ -13,7 +13,7 @@
   --soft-1: #e3effc; --soft-2: #fdebe1; --soft-3: #dcf5ef;
   --seq-1: #cce3fd; --seq-2: #84b9f3; --seq-3: #338ced; --seq-4: #1b64be; --seq-5: #0e3d7e;
   --ink-1: #0b0b0b; --ink-2: #0b0b0b; --ink-3: #0b0b0b; --ink-4: #ffffff; --ink-5: #ffffff;
-  --good: #0aac23; --warn: #fbb315; --critical: #dc3c3d; --critical-soft: #f8dcdc;
+  --good: #0aac23; --warn: #fbb315; --critical: #dc3c3d; --critical-soft: #f8dcdc; --risk: #c62828;
   --lift: 0 1px 2px rgba(15, 31, 61, .05), 0 12px 32px rgba(15, 31, 61, .08);
   --r: 20px; --r2: 14px; --wide: 1120px;
 }
@@ -28,7 +28,7 @@
     --soft-1: #15293f; --soft-2: #3a2114; --soft-3: #0f2f29;
     --seq-1: #0e3d7e; --seq-2: #1b64be; --seq-3: #338ced; --seq-4: #84b9f3; --seq-5: #cce3fd;
     --ink-1: #ffffff; --ink-2: #ffffff; --ink-3: #0b0b0b; --ink-4: #0b0b0b; --ink-5: #0b0b0b;
-    --critical-soft: #40191a;
+    --critical-soft: #40191a; --risk: #ff8d87;
     --lift: 0 0 0 1px #263040;
   }
 }
@@ -133,11 +133,11 @@ footer nav.sis b { font-size: .98rem; color: var(--text); }
 .hot a { padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, .1); color: #e6edf9; text-decoration: none; transition: background .15s; }
 .hot a:hover { background: rgba(255, 255, 255, .2); }
 .eyebrow { display: inline-flex; align-items: center; margin: 0 0 16px; color: #9fc0fb; font-size: .95rem; font-weight: 600; }
-.doors { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: -76px 0 44px; padding: 0; list-style: none; }
-.doors a { display: flex; align-items: center; gap: 18px; height: 100%; padding: 24px 26px; border-radius: 22px; background: var(--surface); box-shadow: var(--lift); color: var(--text); text-decoration: none; transition: transform .18s; }
+.doors { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: -76px 0 44px; padding: 0; list-style: none; }
+.doors a { display: flex; align-items: center; gap: 16px; height: 100%; padding: 22px 22px; border-radius: 22px; background: var(--surface); box-shadow: var(--lift); color: var(--text); text-decoration: none; transition: transform .18s; }
 .doors a:hover { transform: translateY(-3px); }
 .doors .ico { width: 58px; height: 58px; border-radius: 18px; background: var(--accent-soft); font-size: 29px; }
-.doors b { display: block; font-size: 1.22rem; font-weight: 750; line-height: 1.35; letter-spacing: -.03em; }
+.doors b { display: block; font-size: 1.1rem; font-weight: 750; line-height: 1.35; letter-spacing: -.03em; }
 .doors small { font-size: .92rem; }
 .doors a::after, .quick a::after { content: ""; flex: none; width: 9px; height: 9px; margin-left: auto; border-top: 2px solid var(--axis); border-right: 2px solid var(--axis); transform: rotate(45deg); }
 
@@ -321,7 +321,8 @@ table td > .e { color: var(--critical); margin-right: .2em; }
 .tabs > .pane { display: none; flex: 1 0 100%; min-width: 0; margin-top: 12px; }
 .tabs > input:nth-of-type(1):checked ~ .pane:nth-of-type(1),
 .tabs > input:nth-of-type(2):checked ~ .pane:nth-of-type(2),
-.tabs > input:nth-of-type(3):checked ~ .pane:nth-of-type(3) { display: block; }
+.tabs > input:nth-of-type(3):checked ~ .pane:nth-of-type(3),
+.tabs > input:nth-of-type(4):checked ~ .pane:nth-of-type(4) { display: block; }
 
 /* 다른 쪽으로 가는 길 */
 .links { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 0 40px; }
@@ -424,11 +425,67 @@ path.bar:hover { filter: brightness(1.12); }
 .pop strong { font-variant-numeric: tabular-nums; }
 .pop span { color: var(--text2); }
 
-/* 계산기: 넓은 화면은 왼쪽에서 넣고 오른쪽에서 본다. 좁은 화면은 위아래로 놓고 결론이 화면 아래에 따라다닌다(.peek) */
+/* 전세가율이 높은 아파트 */
+.risk, tbody th a.risk { color: var(--risk); font-weight: 700; }
+
+.alert { display: flex; align-items: flex-start; gap: 14px; margin: 0 0 20px; padding: 18px 20px; border: 1px solid var(--critical); border-radius: 18px; background: var(--critical-soft); }
+.alert p { margin: 4px 0 0; font-size: .94rem; }
+.alert b { color: var(--risk); font-size: 1.08rem; }
+.alert .ico { background: var(--surface); }
+td small.risk { font-size: .78rem; }
+
+/* 차례대로 하는 일: 번호 동그라미를 선으로 잇는다. 넓으면 옆으로, 좁으면 아래로 흐른다 */
+.flow { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 18px; margin: 6px 0 0; padding: 0; list-style: none; counter-reset: flow; }
+.flow li { position: relative; counter-increment: flow; padding-top: 52px; }
+.flow li::before { content: counter(flow); position: absolute; z-index: 1; top: 0; left: 0; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 750; }
+.flow li:not(:last-child)::after { content: ""; position: absolute; top: 18px; left: 38px; right: -18px; height: 2px; background: var(--axis); }
+.flow b { display: block; line-height: 1.4; }
+.flow p { margin: 4px 0 0; color: var(--text2); font-size: .9rem; }
+
+/* 계산기: 위에서 넣고 아래에서 본다. 매매·전세·월세 칸은 계열색의 옅은 바탕으로 나눈다. 계산하기는 넣는 동안 화면 아래에 따라다닌다(.gorow) */
 .controls { min-width: 0; }
-@media (max-width: 899px) and (scripting: enabled) { .controls:empty { min-height: 900px; } }
+@media (scripting: enabled) { .controls:empty { min-height: 840px; } }
+@media (max-width: 899px) and (scripting: enabled) { .controls:empty { min-height: 1640px; } }
 .result { min-width: 0; scroll-margin-top: 84px; }
-.apt .result { scroll-margin-top: 128px; }
+.apt .result, .apt .controls { scroll-margin-top: 128px; }
+.controls { scroll-margin-top: 84px; }
+.result { transition: opacity .2s; }
+.result.stale { opacity: .4; }
+.checked { display: flex; align-items: flex-start; margin: 0 0 14px; font-size: .93rem; color: var(--text2); }
+.checked .e { margin-top: .2em; color: var(--accent); }
+.checked b { margin-right: 6px; color: var(--text); }
+.seg.mode { display: inline-flex; flex-wrap: nowrap; gap: 4px; padding: 4px; border-radius: 14px; background: var(--wash); }
+.seg.mode button { border: 0; background: none; }
+.seg.mode button[aria-pressed=true] { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(15, 31, 61, .16); }
+.zones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.zone { display: grid; align-content: start; gap: 14px; padding: 20px; border: 1px solid transparent; border-radius: 18px; background: var(--plane); }
+.zone.me { border-color: var(--border); }
+.zone.s1 { background: var(--soft-1); } .zone.s2 { background: var(--soft-2); } .zone.s3 { background: var(--soft-3); }
+.zone.s1, .zone.s2, .zone.s3 { stroke: none; }
+.zt { display: flex; align-items: center; gap: 12px; margin: 0; }
+.zt b { display: block; font-size: 1.15rem; font-weight: 750; line-height: 1.35; letter-spacing: -.02em; }
+.zone .ico { background: var(--surface); }
+.zone .field label, .zone .zt small, .zone .when, .zone output { color: color-mix(in srgb, var(--text) 72%, transparent); }
+.when { margin: -10px 0 0; font-size: .82rem; text-align: right; }
+.when:empty, .hint:empty { display: none; }
+.zone .seg { margin: 0; }
+.fields.wide { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.field.spot { margin: 0; }
+.gorow { position: sticky; z-index: 5; bottom: 14px; display: flex; align-items: center; gap: 10px; margin-top: 18px; }
+.gorow .plain { margin: 0; min-height: 56px; }
+.gorow > * { box-shadow: 0 6px 20px rgba(15, 31, 61, .16); }
+.gorow .btn { min-height: 56px; padding: 0 26px; border-radius: 15px; font-size: 1.05rem; }
+.gorow .btn.go { flex: 1; font-size: 1.12rem; }
+.hint { margin: 10px 0 0; color: var(--link); font-size: .93rem; font-weight: 600; text-align: center; }
+.controls > form > .dim { margin: 12px 0 0; font-size: .86rem; }
+.walk { max-width: 560px; margin: 0 auto; }
+.walk .zone { min-height: 250px; padding: 26px; }
+.walk .zt { margin-bottom: 4px; }
+.walk .zt b { font-size: 1.3rem; }
+.walk .plain { display: block; margin: 12px auto 0; }
+.steps { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; color: var(--text2); font-size: .9rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.steps > i { flex: 1; height: 8px; border-radius: 4px; background: var(--wash); overflow: hidden; }
+.steps > i > i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .25s; }
 .group { margin: 0 0 20px; }
 .group > b { display: flex; align-items: center; margin: 0 0 12px; font-size: 1.02rem; font-weight: 700; }
 .group > b .e { color: var(--accent); }
@@ -491,20 +548,11 @@ mark.s1 { box-shadow: inset 0 -.36em #2f7fe0; } mark.s2 { box-shadow: inset 0 -.
 .out { margin-top: 18px; padding: 20px; border-radius: 16px; background: var(--accent-soft); }
 .out strong { display: block; font-size: 1.6rem; font-weight: 750; line-height: 1.3; letter-spacing: -.035em; }
 .out p { margin: 5px 0 0; color: var(--text2); font-size: .92rem; }
-.peek { display: none; }
 .toast { position: fixed; z-index: 70; left: 50%; bottom: 100px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 13px 20px; border-radius: 13px; background: var(--pick); color: var(--on-pick); font-size: .95rem; font-weight: 600; box-shadow: 0 12px 34px rgba(0, 0, 0, .28); }
 .toast a { margin-left: 10px; color: inherit; }
 
-@media (min-width: 900px) {
-  #calc { display: grid; grid-template-columns: 372px minmax(0, 1fr); gap: 40px; align-items: start; }
-  .controls .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .controls .fields.quick { margin: 0; gap: 14px; }
-  .controls .fields.quick > :first-child { grid-column: 1 / -1; }
-  .result .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-.fields.quick { margin: 0; }
-/* 조건 칸이 화면에 다 들어갈 때만 따라다닌다 */
-@media (min-width: 900px) and (min-height: 980px) { .controls { position: sticky; top: 90px; } .apt .controls { top: 136px; } }
+#calc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+.result .chart { max-width: 860px; }
 @media (max-width: 1100px) { .menu a { padding: 8px 9px; } .menu { font-size: .9rem; } .top .in { gap: 12px; } }
 @media (max-width: 940px) {
   .menu { display: none; }
@@ -518,8 +566,11 @@ mark.s1 { box-shadow: inset 0 -.36em #2f7fe0; } mark.s2 { box-shadow: inset 0 -.
   .tabbar a[aria-current] { color: var(--link); font-weight: 750; }
   .tabbar .count { position: absolute; top: 0; left: calc(50% + 4px); }
   .find { max-width: none; }
-  .peek { position: fixed; z-index: 44; left: 12px; right: 12px; bottom: calc(74px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 18px; border: 0; border-radius: 16px; background: var(--pick); color: var(--on-pick); font-size: .95rem; text-align: left; box-shadow: 0 12px 34px rgba(8, 18, 40, .32); cursor: pointer; }
-  .peek b { font-weight: 750; } .peek span { flex: none; font-size: .86rem; opacity: .8; }
+  .gorow { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .zones { grid-template-columns: minmax(0, 1fr); }
+  .flow { grid-auto-flow: row; gap: 0; }
+  .flow li { padding: 6px 0 22px 54px; }
+  .flow li:not(:last-child)::after { top: 38px; bottom: 0; left: 18px; right: auto; width: 2px; height: auto; }
 }
 @media (max-width: 760px) {
   h1 { font-size: 1.72rem; }
@@ -537,7 +588,7 @@ mark.s1 { box-shadow: inset 0 -.36em #2f7fe0; } mark.s2 { box-shadow: inset 0 -.
   .eyebrow { margin-bottom: 10px; font-size: .86rem; }
   .hot { flex-wrap: nowrap; margin-right: -16px; padding-right: 16px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
   .doors { grid-template-columns: minmax(0, 1fr); gap: 10px; margin: -72px 0 24px; }
-  .doors a { padding: 16px 18px; gap: 14px; border-radius: 18px; }
+  .doors a { padding: 15px 16px; gap: 14px; border-radius: 18px; }
   .doors .ico { width: 48px; height: 48px; font-size: 24px; border-radius: 15px; }
   .doors b { font-size: 1.06rem; } .doors small { font-size: .85rem; }
   .head { gap: 14px; }
@@ -563,7 +614,9 @@ mark.s1 { box-shadow: inset 0 -.36em #2f7fe0; } mark.s2 { box-shadow: inset 0 -.
   .quick { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 20px; }
   .quick a { padding: 13px 15px; }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
-  .fields.quick { grid-template-columns: minmax(0, 1fr); }  /* 손가락으로 끄는 칸은 한 줄에 하나씩 넓게 */
+  .fields.wide { grid-template-columns: minmax(0, 1fr); }  /* 손가락으로 끄는 칸은 한 줄에 하나씩 넓게 */
+  .zone { padding: 16px; } .walk .zone { padding: 20px 16px; }
+  .seg.mode { display: flex; } .seg.mode button { flex: 1; justify-content: center; padding: 0 8px; }
   .field input[type=range] { height: 34px; }
   .matches { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .verdict { padding: 18px; gap: 14px; align-items: flex-start; }
@@ -604,4 +657,4 @@ mark.s1 { box-shadow: inset 0 -.36em #2f7fe0; } mark.s2 { box-shadow: inset 0 -.
   .chart svg:not(.fit) .line { stroke-width: 4; }
   .chart svg:not(.fit) .dot { stroke-width: 3; r: 7px; }
 }
-@media print { .menu, .find, .tabbar, .acts, .jump, .peek, footer nav, .quick { display: none !important; } body { background: #fff; padding: 0; } }
+@media print { .menu, .find, .tabbar, .acts, .jump, footer nav, .quick { display: none !important; } body { background: #fff; padding: 0; } }
