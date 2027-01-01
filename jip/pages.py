@@ -1061,7 +1061,7 @@ def switcher(sidos: list[str], here: str) -> str:
 def sido_page(sido: str, gus: dict[str, dict], a: dict, today: dt.date, updated: dt.date, sidos: list[str]) -> str:
     unit = UNIT[sido]
     body = head(f"{sido} 아파트", "매매·전세·월세 실거래가", [("🗺️", f"{len(gus)}개 {unit}"), ("🏘️", f"아파트 {a['n']:,}곳")], pic=sido if sido in PICS else SIDO,
-                lead=f"{unit}를 고르면 동과 아파트까지 내려가며 시세를 볼 수 있어요. 아파트마다 살 때와 빌릴 때 드는 돈도 바로 견줘 드려요.")
+                lead=f"{unit}{'를' if unit[-1] in '구시' else '을'} 고르면 동과 아파트까지 내려가며 시세를 볼 수 있어요. 아파트마다 살 때와 빌릴 때 드는 돈도 바로 견줘 드려요.")
     body += switcher(sidos, sido) + volume_bar(a["vol"])
     body += area_tiles(a)
     m = price_map(sido, gus)

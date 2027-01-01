@@ -120,6 +120,7 @@ ok("지방·무주택 기준" not in wide["apt/11680-1/index.html"] and "한도 
 ok("(광주 남구 봉선동)" in wide["apt/12270-1/index.html"] and "(여수시 웅천동)" in wide["apt/12130-1/index.html"], "광역시는 제목에 시 이름을 단다")
 ok(wide["주거-지원/index.html"].count("광주·전남 <b>7건</b>") == 1, "광주와 전남의 사업은 한 번만 적는다")
 ok("지방 0.8억" in wide["주거-지원/index.html"] or "지방 8,000만" in wide["주거-지원/index.html"], "정책대출의 지방 한도")
+ok("구·군을 고르면" in wide["부산/index.html"] and "지역을 고르면" in wide["세종/index.html"] and ">구를 고르면" in wide["서울/index.html"].replace("\n", ""), "지역 이름 뒤의 조사")
 ok("전국 아파트 전세가율" in wide["전세가율/index.html"] and 'id="부산"' in wide["전세가율/index.html"] and "세종/세종시/새롬동/index.html" in wide, "전국 전세가율과 세종")
 far_p = pages.local(P, "부산")
 ok([x["id"] for x in far_p["loans"]["items"]] == [x["id"] for x in P["loans"]["items"]] and far_p["mortgage"]["ltv"] == 0.7 and pages.local(P, "경기") is P, "지방 기준값의 모양")
