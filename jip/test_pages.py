@@ -106,6 +106,19 @@ ok(pages.name_key("신명 아파트") == "신명" and pages.name_key("아파트"
 twin = out["apt/11140-7/index.html"][0]
 ok('id="same"' in twin and "/apt/28110-8/" in twin and "인천 중구 신당동" in twin and 'id="same"' not in out["apt/11440-5/index.html"][0], "이름이 같은 다른 아파트")
 
+# ── 제목과 이름 ──
+ok([pages.full_name(x) for x in ("신명", "신명아파트", "현대(1차)", "한신빌라")] == ["신명아파트", "신명아파트", "현대(1차) 아파트", "한신빌라"], "찾을 때 쓰는 이름")
+ok("<title>마포자이아파트 실거래가·시세 (마포구 아현동) 매매·전세·월세 부동산 | 내집셈</title>" in out["apt/11440-5/index.html"][0], "아파트 쪽 제목")
+# ── 같은 평수 주변 아파트 ──
+near = out["apt/11680-1/index.html"][0].split('id="near"')[1].split("</section>")[0]
+ok("/apt/11680-2/" in near and "/apt/11680-3/" in near and "/apt/11680-1/" not in near.split("more gos")[0] and 'id="near-84"' in near, "같은 평수 주변 아파트")
+ok("#a=11680-1,11680-" in near, "주변 아파트와 나란히 비교")
+ok("2026년 12월 26일에 확인한" in out["apt/11680-1/index.html"][0] and "마지막 계약 2026.12.23" in out["apt/11680-1/index.html"][0], "시세를 확인한 날과 마지막 계약일")
+# ── 전세가율 80% 이상 ──
+hot = out["전세가율-80-이상-아파트/index.html"][0]
+ok("서울/마포구" not in hot and "마포자이아파트" in hot and "은마" not in hot and "전세가율-80-이상-아파트/서울/index.html" in out and "전세가율-80-이상-아파트/경기/index.html" not in out, "전세가율이 높은 아파트만 모은다")
+ok('class="alert"' in out["apt/11440-5/index.html"][0] and 'class="alert"' not in out["apt/11680-1/index.html"][0] and 'class="risk">마포자이' in out["서울/마포구/index.html"][0], "붉은 표시")
+
 # ── 전국 ──
 far = [{**comp[0], "id": 21, "apt_seq": "26350-1", "name": "해운대자이", "sigungu_code": "26350", "dong": "우동"},
        {**comp[0], "id": 22, "apt_seq": "12270-1", "name": "봉선제일", "sigungu_code": "12270", "dong": "봉선동"},
@@ -175,7 +188,7 @@ for path, (text, info) in html.items():
     ok(not c.heads or c.heads[0] == 2, f"{path}: 제목은 h1 다음이 h2")
     title = re.search(r"<title>(.*?)</title>", text).group(1)
     titles.append(title)
-    ok(title.endswith("| 내집셈") and re.search(r'name="description" content="[^"]{10,}"', text), f"{path}: 제목·설명")
+    ok((title.startswith("내집셈 - ") if path == "index.html" else title.endswith("| 내집셈")) and re.search(r'name="description" content="[^"]{10,}"', text), f"{path}: 제목·설명")
     for v in c.json:
         json.loads(v)
     for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>', text):

@@ -72,7 +72,7 @@ if (root) {
           line("매매", (g) => g.sale || null, (v) => eok(v), "낮아요"),
           line("전세", (g) => g.jeonse || null, (v) => eok(v), "낮아요"),
           line("보증금 / 월세", (g) => g.wm ?? null, (v, g) => `${eok(g.wd || 0)} / ${eok(v)}`),
-          line("전세가율", (g) => g.ratio, (v) => `${(v * 100).toFixed(0)}%`, "낮아요"),
+          line("전세가율", (g) => g.ratio, (v) => (v >= 0.8 ? el("span", { class: "risk" }, `${(v * 100).toFixed(0)}% 높음`) : `${(v * 100).toFixed(0)}%`), "낮아요"),
           line("전월세전환율", (g) => g.conv, (v) => `${(v * 100).toFixed(1)}%`),
           line("1년 거래", (g) => g.total, (v) => `${num(v)}건`),
           line("준공", (g) => g.year || null, (v) => `${v}년`),

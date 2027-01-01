@@ -400,16 +400,17 @@ function initCalc() {
   const result = root.querySelector(".result") || root.appendChild(h("div", { class: "result" }));
   const controls = root.querySelector(".controls") || h("div", { class: "controls" });
   if (!controls.parentNode) root.prepend(controls);
-  // 휴대전화에서 조건을 고치는 동안 결론이 화면 아래에 따라다닌다. 누르면 결과로 간다.
-  const peek = h("button", { type: "button", class: "peek", hidden: true, onclick: () => result.scrollIntoView({ block: "start" }) });
-  document.body.append(peek);
-  const peekAt = () => {
-    const [c, r] = [controls.getBoundingClientRect(), result.getBoundingClientRect()];
-    peek.hidden = !peek.firstChild || !(c.top < innerHeight * 0.6 && r.top > innerHeight * 0.75);
-  };
-  document.addEventListener("scroll", peekAt, { passive: true });
+  let stale = false;  // 조건을 바꾸고 아직 계산하지 않았다
   let guest = false;  // 받은 주소로 열었을 때는 손님이 고치기 전까지 저장해 둔 내 조건을 덮어쓰지 않는다
-  const update = () => { guest = false; render(); };
+  const hint = h("p", { class: "hint", role: "status" });
+  const setStale = (on) => {
+    stale = on;
+    result.classList.toggle("stale", on);
+    hint.textContent = on ? "조건이 바뀌었어요. 계산하기를 누르면 결과가 새로 나와요." : "";
+  };
+  const update = () => { guest = false; setStale(true); };
+  const go = h("button", { type: "submit", class: "btn go calc-go" }, emo("🧮"), "계산하기");
+  const calc = () => { render(); result.scrollIntoView({ block: "start" }); };
 
   const f = {
     price: moneyField("🏠", "매매가", update),
@@ -439,6 +440,13 @@ function initCalc() {
     ...P.taxCredit.rates.map(([pay, rate]) => h("option", { value: String(rate), text: `${pct(rate, 0)} (총급여 ${money(pay)}원 이하)` })));
   credit.addEventListener("change", update);
 
+  // 시세를 낸 기간과 거래 수(값 아래에 적는다). 손님이 값을 고치면 지운다.
+  const when = { price: h("p", { class: "when" }), jeonse: h("p", { class: "when" }), wolse: h("p", { class: "when" }) };
+  const WHEN = ["price", "jeonse", "wolse"];
+  for (const [k, field] of [["price", f.price], ["jeonse", f.jeonse], ["wolse", f.wolseDeposit], ["wolse", f.wolseMonthly]]) {
+    field.node.addEventListener("input", () => { when[k].textContent = "직접 넣은 값"; });
+  }
+
   function fill(t) {
     type = t;
     f.price.set(t[2]);
@@ -446,6 +454,10 @@ function initCalc() {
     f.wolseDeposit.set(t[5] === null ? null : t[4] || 0);
     f.wolseMonthly.set(t[5]);
     f.equity.set(mine.equity ?? defaultEquity(t[2], t[3], t[4]));
+    WHEN.forEach((k, i) => {
+      const w = t[6] && t[6][i];
+      when[k].textContent = w ? `최근 ${w[0]}개월 ${num(w[1])}건 · 마지막 계약 ${w[2]}` : "최근 거래가 없어 비워 뒀어요";
+    });
   }
 
   let seg = null;
@@ -455,11 +467,14 @@ function initCalc() {
         for (const b of seg.children) b.setAttribute("aria-pressed", String(b === ev.currentTarget));
         fill(t);
         render();
+        const near = document.getElementById(`near-${t[0]}`);  // 아래 "같은 평수 주변 아파트"도 그 면적으로
+        if (near) near.checked = true;
       } })));
   }
   const reset = h("button", { type: "button", class: "plain", text: "처음 값으로", onclick: () => {
+    const { step } = mine;
     for (const k of Object.keys(mine)) delete mine[k];
-    keep(mine);
+    if (step) mine.step = step;
     start();
     render();
   } });
@@ -476,22 +491,70 @@ function initCalc() {
     if (type) fill(type);
   }
 
-  // 첫 화면은 집값부터 넣게 펼쳐 두고, 아파트 쪽은 시세가 이미 들어 있으니 내 조건만 보이고 나머지는 접어 둔다.
-  const prices = h("div", { class: "fields" }, f.price.node, f.jeonse.node, f.wolseDeposit.node, f.wolseMonthly.node);
-  const me = h("div", { class: "fields quick" }, f.equity.node, f.years.node, f.growth.node);
-  const loans = h("div", { class: "group" }, h("b", {}, emo("🏦"), "대출과 이자율"),
-    h("div", { class: "fields" }, f.jl.node, f.lease.node, f.bl.node, f.mortgage.node));
-  const rates = h("details", { class: "panel" }, h("summary", {}, emo("🧾"), "예금 금리·세액공제 바꾸기"),
-    h("div", { class: "fields" }, f.deposit.node,
-      h("div", { class: "field" }, caption(creditId, null, "월세 세액공제"), credit)),
-    h("p", { class: "dim", text: `기본 금리는 ${P.rates.source}, ${P.rates.month} 기준이에요.` }), reset);
-  const parts = home
-    ? [data && h("p", { class: "dim", text: `${data.name} 아파트의 최근 실거래 중앙값으로 채워 뒀어요. 내가 보는 집의 값으로 바꿔 보세요.` }),
-      h("div", { class: "group" }, h("b", {}, emo("🏷️"), "집값과 보증금"),
-        BASE.rest && h("div", { class: "field spot" }, caption(spotId, "📍", "집이 있는 곳"), spot), prices),
-      h("div", { class: "group" }, h("b", {}, emo("🙋"), "내 조건"), me), loans, rates]
-    : [seg, me, loans, h("details", { class: "panel" }, h("summary", {}, emo("🏷️"), "집값·보증금 바꾸기"), prices), rates];
-  controls.replaceChildren(...parts.filter(Boolean));
+  const creditBox = h("div", { class: "field" }, caption(creditId, "🧾", "월세 세액공제"), credit);
+  const spotBox = home && BASE.rest && h("div", { class: "field spot" }, caption(spotId, "📍", "집이 있는 곳"), spot);
+  const fields = (...kids) => h("div", { class: "fields" }, kids);
+  const zone = (cls, icon, title, sub, ...kids) => h("div", { class: `zone ${cls}`, role: "group", "aria-label": title },
+    h("p", { class: "zt" }, ico(icon, cls), h("span", {}, h("b", { text: title }), h("small", { text: sub }))), kids.flat());
+  const form = h("form", { novalidate: true, onsubmit: (ev) => {
+    ev.preventDefault();
+    if (mine.step && at < steps.length - 1) walk(at + 1); else calc();
+  } });
+
+  // 하나씩 입력하기: 물음 하나에 칸 하나. 칸은 한 번에 입력하기와 같은 것을 옮겨 쓴다(값이 그대로 이어진다).
+  const skip = "비워 두고 넘어가면 이 방식은 빼고 계산해요.";
+  const steps = [
+    seg && ["me", "📐", "어떤 면적을 보고 있나요?", "고르면 최근 실거래 시세가 저절로 채워져요.", () => [seg]],
+    spotBox && ["me", "📍", "집이 어디에 있나요?", "지역에 따라 대출 기준이 달라요.", () => [spotBox]],
+    ["s1", "🏠", "산다면 얼마인가요?", skip, () => [f.price.node, when.price]],
+    ["s2", "🔑", "전세로 살면 보증금이 얼마인가요?", skip, () => [f.jeonse.node, when.jeonse]],
+    ["s3", "📅", "월세로 살면 얼마인가요?", skip, () => [fields(f.wolseDeposit.node, f.wolseMonthly.node), when.wolse]],
+    ["me", "💰", "지금 가진 돈은 얼마인가요?", "모자라는 돈은 대출로 계산해요.", () => [f.equity.node]],
+    ["me", "🗓️", "몇 년쯤 살 생각인가요?", "오래 살수록 살 때 낸 세금과 중개보수가 나뉘어요.", () => [f.years.node]],
+    ["s1", "📈", "집값은 어떻게 될까요?", "잘 모르겠으면 그대로 두세요.", () => [f.growth.node]],
+    ["s1", "🏦", "살 때 어떤 대출을 받나요?", "받을 수 있는 금리를 알면 바꿔 주세요.", () => [f.bl.node, f.mortgage.node]],
+    ["s2", "🏦", "전세·보증금은 어떤 대출로 빌리나요?", "청년·신혼부부는 나라 대출 금리가 더 낮아요.", () => [f.jl.node, f.lease.node]],
+  ].filter(Boolean);
+  let at = 0;
+  const modes = [["", "한 번에 입력하기"], ["1", "하나씩 입력하기"]].map(([v, text]) => h("button", { type: "button", text, onclick: () => {
+    if (v) mine.step = 1; else delete mine.step;
+    at = 0;
+    keep(mine);
+    draw();
+  } }));
+  const filled = data && h("p", { class: "checked" }, emo("📅"), h("span", {}, h("b", { text: `${data.day}에 확인한 시세` }),
+    home ? `${data.name} 실거래 중앙값으로 채워 뒀어요. 내가 보는 집의 값으로 바꿔 보세요.` : "최근 실거래 중앙값으로 채워 뒀어요. 값은 바꿀 수 있어요."));
+
+  function walk(to) {
+    at = Math.max(0, to);
+    draw();
+    controls.scrollIntoView({ block: "start" });
+    form.querySelector(".zone input, .zone select, .zone button")?.focus({ preventScroll: true });
+  }
+  function draw() {
+    modes.forEach((b, i) => b.setAttribute("aria-pressed", String(Boolean(mine.step) === (i === 1))));
+    if (mine.step) {
+      const [cls, icon, q, sub, nodes] = steps[at];
+      const last = at === steps.length - 1;
+      form.replaceChildren(h("div", { class: "walk" },
+        h("p", { class: "steps" }, h("span", { text: `${at + 1} / ${steps.length}` }), h("i", {}, h("i", { style: `width:${((at + 1) / steps.length) * 100}%` }))),
+        zone(cls, icon, q, sub, nodes()),
+        h("div", { class: "gorow" }, at > 0 && h("button", { type: "button", class: "btn", text: "이전", onclick: () => walk(at - 1) }),
+          last ? go : h("button", { type: "submit", class: "btn go", text: "다음" })),
+        !last && h("button", { type: "button", class: "plain", text: "나머지는 채워진 값으로 바로 계산", onclick: calc }), hint));
+      return;
+    }
+    form.replaceChildren(...[seg,
+      zone("me", "🙋", "내 조건", "가진 돈과 살 기간", h("div", { class: "fields wide" }, spotBox, f.equity.node, f.years.node, f.deposit.node)),
+      h("div", { class: "zones" },
+        zone("s1", "🏠", "매매", "집을 살 때", f.price.node, when.price, f.bl.node, f.mortgage.node, f.growth.node),
+        zone("s2", "🔑", "전세", "보증금을 맡기고 살 때", f.jeonse.node, when.jeonse, f.jl.node, f.lease.node),
+        zone("s3", "📅", "월세", "다달이 내고 살 때", f.wolseDeposit.node, f.wolseMonthly.node, when.wolse, creditBox)),
+      h("div", { class: "gorow" }, go, reset), hint,
+      h("p", { class: "dim", text: `기본 금리는 ${P.rates.source}, ${P.rates.month} 기준이에요. 월세 보증금을 빌릴 때도 전세대출 이자율로 계산해요.` })].filter(Boolean));
+  }
+  controls.replaceChildren(...[filled, h("div", { class: "seg mode", role: "group", "aria-label": "입력 방법" }, modes), form].filter(Boolean));
+  draw();
   start();
   // 공유한 주소(#v=매매.전세.월세보증금.월세.내돈.기간.변동.매매금리.전세금리). 돈은 만원, 비율은 %. 빈칸은 비워 둔다.
   if (location.hash.startsWith("#v=")) {
@@ -510,9 +573,9 @@ function initCalc() {
     }
   }
   render();
-  peekAt();
 
   function render() {
+    setStale(false);
     const years = f.years.get();
     const input = {
       price: f.price.get(), area: type ? type[1] : 84, jeonse: f.jeonse.get(),
@@ -536,9 +599,7 @@ function initCalc() {
         +(typed.mortgage * 100).toFixed(2), +(typed.lease * 100).toFixed(2), ...(home && P !== BASE ? [1] : [])].join("_");
       out.push(h("p", { class: "more" }, h("button", { type: "button", class: "btn", text: "이 계산 결과 공유하기",
         onclick: () => share("매매·전세·월세 비교 결과 | 내집셈", `${location.origin}${location.pathname}#v=${link}`) })));
-      const { total } = sc.costs[sc.best];
-      peek.replaceChildren(h("b", { text: `${NAME[sc.best]}가 가장 ${total < 0 ? "남아요" : "덜 들어요"}` }), h("span", { text: "결과 보기 ↓" }));
-    } else peek.replaceChildren();
+    }
     result.replaceChildren(...out);
     Object.assign(mine, typed);
   }
@@ -546,7 +607,7 @@ function initCalc() {
   // 화면 너비가 바뀌면(휴대전화를 돌리면) 그림을 그 너비로 다시 그린다.
   let seen = result.clientWidth;
   window.addEventListener("resize", () => {
-    if (Math.abs(result.clientWidth - seen) > 24) { seen = result.clientWidth; render(); }
+    if (!stale && Math.abs(result.clientWidth - seen) > 24) { seen = result.clientWidth; render(); }
   });
 }
 

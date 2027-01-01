@@ -115,7 +115,7 @@ if (root) {
       const a = el("a");
       a.href = `/apt/${r[0]}/`;
       const top = el("div");
-      top.append(el("b", "", r[1]), el("small", "", `${r[2]} ${r[3]} · 전용 ${r[4]}㎡${r[10] ? ` · ${r[10]}년` : ""}`));
+      top.append(el("b", r[5] && r[6] && r[6] / r[5] >= 0.8 ? "risk" : "", r[1]), el("small", "", `${r[2]} ${r[3]} · 전용 ${r[4]}㎡${r[10] ? ` · ${r[10]}년` : ""}`));
       const side = el("div", "pay");
       side.append(el("strong", "", p.label), el("small", "", p.monthly >= 5e3 ? `한 달 ${man(p.monthly)}${p.loan ? ` · 대출 ${eok(p.loan)}` : ""}` : "대출 없이 가능"));
       a.append(top, side);
