@@ -171,5 +171,35 @@ stray = [c for c in sb.db["jip_complexes"] if c["apt_seq"] == "11140-1012"]
 ok(len(stray) == 1 and stray[0]["sigungu_code"] == "11140", "옆 구 자료의 단지는 제 구로")
 ok(sum(r["complex_id"] == stray[0]["id"] for r in sb.db["jip_rents"]) == 1, "그 단지의 거래도 한 줄")
 
+
+
+# DB 가 바쁘면 쉬었다 다시 하고, 다시 해도 안 될 탈은 바로 올린다
+class DbErr(Exception):
+    def __init__(self, code): self.code = code
+
+
+class Flaky:
+    def __init__(self, *codes): self.codes, self.n = list(codes), 0
+
+    def execute(self):
+        self.n += 1
+        if self.codes:
+            raise DbErr(self.codes.pop(0))
+        return "됨"
+
+
+naps, real_sleep = [], j.time.sleep
+j.time.sleep = naps.append
+q = Flaky("57014", 502)
+ok(j.db_call(lambda: q) == "됨" and q.n == 3 and naps == list(j.DB_WAITS[:2]), "시간 초과·502 뒤에 다시 해서 됨")
+for codes, tries, why in ((["42501"], 1, "권한 탈은 다시 하지 않는다"), (["57014"] * 9, len(j.DB_WAITS) + 1, "끝내 안 되면 올린다")):
+    q = Flaky(*codes)
+    try:
+        j.db_call(lambda: q)
+        ok(False, why)
+    except DbErr:
+        ok(q.n == tries, why)
+j.time.sleep = real_sleep
+
 print("jip_deals: 모두 통과" if not fails else f"jip_deals: {fails}건 실패")
 raise SystemExit(1 if fails else 0)

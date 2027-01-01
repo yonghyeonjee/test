@@ -134,5 +134,35 @@ db = FakeDb(50)
 fails(lambda: y.save_places(db, "pharmacy", [{}] * 100, "t"), RuntimeError, "많이 사라짐")
 eq(db.deleted, False, "많이 사라지면 그대로 둔다")
 
+
+# DB 가 바쁘면 쉬었다 다시 하고, 다시 해도 안 될 탈은 바로 올린다
+class DbErr(Exception):
+    def __init__(self, code):
+        self.code = code
+
+
+class Flaky:
+    def __init__(self, *codes):
+        self.codes, self.n = list(codes), 0
+
+    def execute(self):
+        self.n += 1
+        if self.codes:
+            raise DbErr(self.codes.pop(0))
+        return "됨"
+
+
+naps, real_sleep = [], y.time.sleep
+y.time.sleep = naps.append
+q = Flaky("57014", 502)
+eq((y.db_call(lambda: q), q.n, naps), ("됨", 3, list(y.DB_WAITS[:2])), "시간 초과·502 뒤에 다시 해서 됨")
+q = Flaky("42501")
+fails(lambda: y.db_call(lambda: q), DbErr, "권한 탈")
+eq(q.n, 1, "권한 탈은 다시 하지 않는다")
+q = Flaky(*["57014"] * 9)
+fails(lambda: y.db_call(lambda: q), DbErr, "끝내 안 되면 올린다")
+eq(q.n, len(y.DB_WAITS) + 1, "정한 만큼만 다시 한다")
+y.time.sleep = real_sleep
+
 print("yakguk 수집기: " + ("모두 통과" if bad == 0 else f"{bad}건 실패"))
 sys.exit(1 if bad else 0)

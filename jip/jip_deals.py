@@ -44,6 +44,7 @@ TIMEOUT = (7, 60)   # 연결, 응답. GitHub 러너에 따라 포털에 연결�
 WORKERS = 4         # 한꺼번에 받는 달 수. 포털에 부담을 주지 않게 적게 둔다
 MAX_AREA = 1000     # ㎡. 이 이상은 원자료의 오기로 보고 버린다(2026-12-25 용산구 전월세에 10만㎡ 넘는 줄이 있었다)
 GIVE_UP = 3         # 이만큼 잇달아 못 받으면 멈춘다. 다시 돌리면 다른 러너가 잡힌다
+DB_WAITS = (5, 20, 60, 120)   # DB 가 바빠 제때 못 답하면 이만큼씩 쉬었다 다시 한다(초)
 
 SEOUL = {
     "11110": "종로구", "11140": "중구", "11170": "용산구", "11200": "성동구", "11215": "광진구",
@@ -340,11 +341,30 @@ def fetch(session, key: str, kind: str, gu: str, ym: str) -> list[dict]:
 COLS = "id,apt_seq,name,sigungu_code,dong,jibun,build_year"
 
 
+def busy(e: Exception) -> bool:
+    """잠깐 뒤에 다시 하면 되는 DB 탈인가: 시간 초과(57014)·연결 모자람(53…)·5xx·끊긴 연결. 열쇠가 틀린 것 같은 탈은 아니다."""
+    code = str(getattr(e, "code", None) or "")
+    return code.startswith(("5", "08", "40P01", "PGRST00")) or type(e).__module__.split(".")[0] in ("httpx", "httpcore")
+
+
+def db_call(make):
+    """make() 가 만든 요청을 DB 에 시킨다. DB 는 다른 사이트와 같이 쓴다 — 저쪽이 큰 자료를 넣는 동안 시간 초과가 난다
+    (2027-01-01: 화성시에서 한 번 걸려 그 뒤 지역이 모두 빠졌다). 같은 줄을 다시 넣어도 한 줄이라 되풀이해도 된다."""
+    for wait in (*DB_WAITS, None):
+        try:
+            return make().execute()
+        except Exception as e:
+            if wait is None or not busy(e):
+                raise
+            print(f"  DB 가 바쁘다({str(getattr(e, 'code', None) or type(e).__name__)}). {wait}초 쉬었다 다시 한다", flush=True)
+            time.sleep(wait)
+
+
 def load_complexes(sb, gu: str) -> list[dict]:
     out: list[dict] = []
     while True:  # 한 번에 1000줄까지만 온다
-        got = (sb.table("jip_complexes").select(COLS).eq("sigungu_code", gu).order("id")
-               .range(len(out), len(out) + 999).execute().data or [])
+        got = db_call(lambda: sb.table("jip_complexes").select(COLS).eq("sigungu_code", gu).order("id")
+                   .range(len(out), len(out) + 999)).data or []
         out += got
         if len(got) < 1000:
             return out
@@ -352,7 +372,7 @@ def load_complexes(sb, gu: str) -> list[dict]:
 
 def upsert(sb, table: str, rows: list[dict], conflict: str) -> None:
     for i in range(0, len(rows), CHUNK):
-        sb.table(table).upsert(rows[i:i + CHUNK], on_conflict=conflict, returning="minimal").execute()
+        db_call(lambda: sb.table(table).upsert(rows[i:i + CHUNK], on_conflict=conflict, returning="minimal"))
 
 
 def attach(rows: list[dict], conv, ids: dict[str, int]) -> list[dict]:
@@ -420,7 +440,7 @@ def main() -> None:
 
     yms = months_back(a.months, dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date())
     session, failed, pool = requests.Session(), [], ThreadPoolExecutor(WORKERS)
-    n_sale = n_rent = streak = 0
+    n_sale = n_rent = streak = down = 0
     for gu in gus:
         got: dict[str, list[dict]] = {"sale": [], "rent": []}
         jobs = {(kind, ym): pool.submit(fetch, session, key, kind, gu, ym) for kind in got for ym in yms}
@@ -454,11 +474,24 @@ def main() -> None:
         if a.dry:
             show(got["sale"], got["rent"], gu)
         else:
-            c, s, r = save(sb, gu, got["sale"], got["rent"])
+            try:
+                c, s, r = save(sb, gu, got["sale"], got["rent"])
+            except Exception as e:
+                if not busy(e):
+                    raise
+                # 한 지역을 못 넣었다고 뒤의 지역까지 버리지 않는다.
+                failed.append(f"{label(gu)} 저장")
+                print(f"  {failed[-1]} 실패: {str(e)[:200]}", flush=True)
+                down += 1
+                if down >= GIVE_UP:
+                    pool.shutdown(wait=False, cancel_futures=True)
+                    sys.exit(f"멈춤: DB 에 {down}번 잇달아 넣지 못했다. {label(gu)}({gu})부터 다시 돌릴 것(앞의 지역은 저장됐다)")
+                continue
+            down = 0
             print(f"  저장: 단지 {c}(새로 넣거나 고침), 매매 {s}, 전월세 {r}", flush=True)
     print(f"끝: 매매 {n_sale}건, 전월세 {n_rent}건, 실패 {len(failed)}")
     if failed:
-        sys.exit("받지 못한 달이 있다: " + ", ".join(failed))
+        sys.exit("받거나 넣지 못한 것이 있다: " + ", ".join(failed))
 
 
 if __name__ == "__main__":

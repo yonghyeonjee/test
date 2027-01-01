@@ -40,6 +40,7 @@ CHUNK = 500
 TRIES = 10
 EMPTY_TRIES = 5  # 빈 쪽을 다시 부르는 횟수
 EMPTY_WAIT = 5   # 그 사이 쉬는 초(번째마다 곱해 늘린다)
+DB_WAITS = (5, 20, 60, 120)  # DB 가 바빠 제때 못 답하면 이만큼씩 쉬었다 다시 한다(초)
 SHORT_OK = 10    # 끝 쪽을 지났을 때 봐주는 모자란 건수(전체의 0.1% 안에서)
 KST = dt.timezone(dt.timedelta(hours=9))
 
@@ -229,15 +230,34 @@ def fetch_holidays(key: str, today: dt.date) -> list[dict]:
 
 # ── 넣기 ──────────────────────────────────────────────────────────────────
 
+def busy(e: Exception) -> bool:
+    """잠깐 뒤에 다시 하면 되는 DB 탈인가: 시간 초과(57014)·연결 모자람(53…)·5xx·끊긴 연결. 열쇠가 틀린 것 같은 탈은 아니다."""
+    code = str(getattr(e, "code", None) or "")
+    return code.startswith(("5", "08", "40P01", "PGRST00")) or type(e).__module__.split(".")[0] in ("httpx", "httpcore")
+
+
+def db_call(make):
+    """make() 가 만든 요청을 DB 에 시킨다. DB 는 다른 사이트와 같이 쓴다 — 저쪽이 큰 자료를 넣는 동안 시간 초과가 난다
+    (2027-01-01). 40분 받은 자료를 버리지 않게 쉬었다 다시 한다. 여기서 시키는 일은 되풀이해도 결과가 같다."""
+    for wait in (*DB_WAITS, None):
+        try:
+            return make().execute()
+        except Exception as e:
+            if wait is None or not busy(e):
+                raise
+            print(f"  DB 가 바쁘다({str(getattr(e, 'code', None) or type(e).__name__)}). {wait}초 쉬었다 다시 한다", flush=True)
+            time.sleep(wait)
+
+
 def save_places(sb, kind: str, rows: list[dict], now: str) -> None:
     for i in range(0, len(rows), CHUNK):
-        sb.table("yakguk_places").upsert(rows[i:i + CHUNK], on_conflict="kind,source_id").execute()
+        db_call(lambda: sb.table("yakguk_places").upsert(rows[i:i + CHUNK], on_conflict="kind,source_id"))
     # 이번에 오지 않은 기관은 문을 닫은 곳이다. 한꺼번에 많이 사라졌으면 자료 쪽 탈로 보고 지우지 않는다.
-    old = sb.table("yakguk_places").select("id", count="exact").eq("kind", kind).lt("fetched_at", now).limit(1).execute().count or 0
+    old = db_call(lambda: sb.table("yakguk_places").select("id", count="exact").eq("kind", kind).lt("fetched_at", now).limit(1)).count or 0
     if old > max(20, len(rows) // 10):
         raise RuntimeError(f"사라진 곳이 {old}곳이라 지우지 않았다 — 자료를 확인할 것")
     if old:
-        sb.table("yakguk_places").delete().eq("kind", kind).lt("fetched_at", now).execute()
+        db_call(lambda: sb.table("yakguk_places").delete().eq("kind", kind).lt("fetched_at", now))
     print(f"  저장 {len(rows)}곳, 없어져 지운 곳 {old}")
 
 
@@ -287,7 +307,7 @@ def main() -> None:
                 days = fetch_holidays(key, dt.datetime.now(KST).date())
                 print(f"  {len(days)}일: {days[0]['day']} ~ {days[-1]['day']}")
                 if sb:
-                    sb.table("kr_holidays").upsert(days, on_conflict="day").execute()
+                    db_call(lambda: sb.table("kr_holidays").upsert(days, on_conflict="day"))
                 continue
             got = [p for p in (to_place(kind, r, now) for r in fetch_all(key, path)) if p]
             # 같은 기관이 두 번 오면 upsert 한 묶음이 통째로 실패한다. 뒤엣것만 둔다.
