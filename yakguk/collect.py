@@ -40,6 +40,7 @@ CHUNK = 500
 TRIES = 10
 EMPTY_TRIES = 5  # 빈 쪽을 다시 부르는 횟수
 EMPTY_WAIT = 5   # 그 사이 쉬는 초(번째마다 곱해 늘린다)
+SHORT_OK = 10    # 끝 쪽을 지났을 때 봐주는 모자란 건수(전체의 0.1% 안에서)
 KST = dt.timezone(dt.timedelta(hours=9))
 
 # web/lib/geo.ts SIDO_ALIAS 와 같게. 시·도 이름이 어긋나면 지역 쪽에서 빠진다.
@@ -202,7 +203,14 @@ def fetch_all(key: str, path: str) -> list[dict]:
         rows += got
         page += 1
         time.sleep(0.1)
-    if len(rows) < total or not rows:
+    short = total - len(rows)
+    # 80쪽을 받는 40분 사이 포털 자료가 바뀌어 첫 쪽의 전체 건수보다 한두 건 적게 오는 일이 있다
+    # (2026-12-31 병의원: 79,045건 가운데 79,044건). 여기 오면 빈 쪽이 이어진 것이고, 중간 쪽이 빠졌다면 한 쪽(1,000건)
+    # 넘게 모자라다. 모자란 게 아주 적으면 받은 대로 쓴다. 한꺼번에 많이 사라지는 것은 save_places 가 따로 막는다.
+    if rows and 0 < short <= min(SHORT_OK, total // 1000):
+        print(f"  전체 {total}건 가운데 {short}건 모자라지만 끝 쪽을 지났다 — 받은 {len(rows)}건으로 간다")
+        return rows
+    if short > 0 or not rows:
         raise RuntimeError(f"전체 {total}건 가운데 {len(rows)}건만 받았다")
     return rows
 

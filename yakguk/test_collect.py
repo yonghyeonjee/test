@@ -98,6 +98,15 @@ y.fetch = lambda key, path, pageNo, numOfRows: ([{"a": 1}] * 2, 5) if pageNo == 
 fails(lambda: y.fetch_all("k", "p"), RuntimeError, "빈 답이 이어지면 실패")
 y.fetch = lambda key, path, pageNo, numOfRows: ([], 0)
 fails(lambda: y.fetch_all("k", "p"), RuntimeError, "처음부터 0건이면 실패")
+# 받는 사이 자료가 줄어 한두 건 모자라면 받은 대로 쓴다(79,045건 가운데 79,044건에 멈추던 일). 한 쪽이 빠지면 실패
+big = {1: [{"a": 1}] * 1000, 2: [{"a": 1}] * 1000, 3: [{"a": 1}] * 44}
+y.fetch = lambda key, path, pageNo, numOfRows: (big.get(pageNo, []), 2045)
+eq(len(y.fetch_all("k", "p")), 2044, "한 건 모자라면 받은 대로")
+big.pop(2)
+fails(lambda: y.fetch_all("k", "p"), RuntimeError, "한 쪽 빠지면 실패")
+big[2] = [{"a": 1}] * 1000
+y.fetch = lambda key, path, pageNo, numOfRows: (big.get(pageNo, []), 2060)
+fails(lambda: y.fetch_all("k", "p"), RuntimeError, "열 건 넘게 모자라면 실패")
 y.fetch = lambda *a, **k: ([], 0)
 fails(lambda: y.fetch_holidays("k", dt.date(2026, 12, 25)), RuntimeError, "올해 공휴일 없음")
 y.fetch = real
