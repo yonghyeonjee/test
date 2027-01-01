@@ -2,10 +2,14 @@
 // 여기는 손님이 숫자를 바꿔 다시 세는 일과 아파트 찾기, 그림 위의 값 읽기만 한다.
 // 계산은 calc.js, 금리·세율 같은 기준값은 params.js(쪽을 만들 때 DB 에서 골라 적는다).
 // 바깥에서 온 글자(아파트 이름 등)는 textContent 로만 넣는다.
-import P from "./params.js";
+import BASE from "./params.js";
 import { buyCost, conversionRate, monthlyPayment, scenario } from "./calc.js";
 import { search } from "./search.js";
 import { paint, recent, share, toast, toggle, visited } from "./saved.js";
+
+// 수도권 밖은 대출 기준이 다르다(params.js 의 rest). 계산기가 집이 있는 곳에 맞춰 바꾼다.
+let P = BASE;
+const usePlace = (rest) => { P = rest && BASE.rest ? { ...BASE, ...BASE.rest } : BASE; };
 
 const NS = "http://www.w3.org/2000/svg";
 
@@ -319,18 +323,25 @@ function slider(icon, label, min, max, step, show, onChange) {
 }
 
 // ── 정책 대출(청년 버팀목처럼 나라에서 싸게 빌려주는 대출). 값은 params.js 의 loans ──
-const LOANS = (P.loans && P.loans.items) || [];
+const loansNow = () => (P.loans && P.loans.items) || [];
 const mid = (r) => Math.round(((r[0] + r[1]) / 2) * 1e4) / 1e4;
 const range = (r) => `연 ${+(r[0] * 100).toFixed(2)}~${+(r[1] * 100).toFixed(2)}%`;
 
 function loanPick(kind, label, onChange) {
   const id = nextId();
-  const sel = h("select", { id }, h("option", { value: "", text: "일반 은행 대출" }),
-    ...LOANS.filter((l) => l.kind === kind).map((l) => h("option", { value: l.id, text: `${l.name} (${range(l.rate)})` })));
+  const sel = h("select", { id });
+  const fillUp = () => {
+    const old = sel.value;
+    sel.replaceChildren(h("option", { value: "", text: "일반 은행 대출" }),
+      ...loansNow().filter((l) => l.kind === kind).map((l) => h("option", { value: l.id, text: `${l.name} (${range(l.rate)})` })));
+    sel.value = old;
+  };
+  fillUp();
   sel.addEventListener("change", onChange);
   return {
     node: h("div", { class: "field" }, caption(id, "🏦", label), sel),
-    get: () => LOANS.find((l) => l.id === sel.value) || null,
+    get: () => loansNow().find((l) => l.id === sel.value) || null,
+    fillUp,
     set(v) { sel.value = v || ""; },
   };
 }
@@ -383,6 +394,7 @@ function initCalc() {
   const home = Boolean(root.dataset.home);
   const data = JSON.parse(root.dataset.apt || root.dataset.home || "null");
   const mine = saved();
+  usePlace(data && data.rest);
   let type = data && (data.types.find((t) => t[0] === data.main) || data.types[0]);
   // 쪽에 미리 적혀 있는 결과 자리를 그대로 쓴다(기본 조건의 결과가 들어 있다). 조건을 바꾸면 여기를 다시 그린다.
   const result = root.querySelector(".result") || root.appendChild(h("div", { class: "result" }));
@@ -413,6 +425,15 @@ function initCalc() {
     bl: loanPick("buy", "매매대출 상품", () => { const l = f.bl.get(); f.mortgage.set(l ? mid(l.rate) : P.rates.mortgage); mine.bl = l && l.id; update(); }),
     deposit: rateField(null, "예금(세금 뗀 뒤)", update),
   };
+  // 첫 화면에서는 집이 있는 곳을 고른다(아파트 쪽은 이미 정해져 있다).
+  const spotId = nextId();
+  const spot = h("select", { id: spotId }, h("option", { value: "", text: "서울·경기·인천" }), h("option", { value: "1", text: "그 밖의 지역" }));
+  const move = (rest) => {
+    spot.value = rest ? "1" : "";
+    usePlace(rest);
+    for (const [pick, rate] of [[f.jl, f.lease], [f.bl, f.mortgage]]) { pick.fillUp(); const l = pick.get(); if (l) rate.set(mid(l.rate)); }
+  };
+  spot.addEventListener("change", () => { move(spot.value === "1"); update(); });
   const creditId = nextId();
   const credit = h("select", { id: creditId }, h("option", { value: "0", text: "받지 않음" }),
     ...P.taxCredit.rates.map(([pay, rate]) => h("option", { value: String(rate), text: `${pct(rate, 0)} (총급여 ${money(pay)}원 이하)` })));
@@ -466,7 +487,8 @@ function initCalc() {
     h("p", { class: "dim", text: `기본 금리는 ${P.rates.source}, ${P.rates.month} 기준이에요.` }), reset);
   const parts = home
     ? [data && h("p", { class: "dim", text: `${data.name} 아파트의 최근 실거래 중앙값으로 채워 뒀어요. 내가 보는 집의 값으로 바꿔 보세요.` }),
-      h("div", { class: "group" }, h("b", {}, emo("🏷️"), "집값과 보증금"), prices),
+      h("div", { class: "group" }, h("b", {}, emo("🏷️"), "집값과 보증금"),
+        BASE.rest && h("div", { class: "field spot" }, caption(spotId, "📍", "집이 있는 곳"), spot), prices),
       h("div", { class: "group" }, h("b", {}, emo("🙋"), "내 조건"), me), loans, rates]
     : [seg, me, loans, h("details", { class: "panel" }, h("summary", {}, emo("🏷️"), "집값·보증금 바꾸기"), prices), rates];
   controls.replaceChildren(...parts.filter(Boolean));
@@ -474,7 +496,8 @@ function initCalc() {
   // 공유한 주소(#v=매매.전세.월세보증금.월세.내돈.기간.변동.매매금리.전세금리). 돈은 만원, 비율은 %. 빈칸은 비워 둔다.
   if (location.hash.startsWith("#v=")) {
     const v = decodeURIComponent(location.hash.slice(3)).split("_").map((x) => (x === "" || !Number.isFinite(+x) ? null : +x));
-    if (v.length === 9) {
+    if (v.length === 9 || v.length === 10) {
+      if (home) move(v[9] === 1);
       guest = true;
       const won4 = (x) => (x === null ? null : x * 1e4);
       f.price.set(won4(v[0])); f.jeonse.set(won4(v[1])); f.wolseDeposit.set(won4(v[2])); f.wolseMonthly.set(won4(v[3])); f.equity.set(won4(v[4]));
@@ -510,7 +533,7 @@ function initCalc() {
     if (sc.ranking.length) {
       const m4 = (v) => (v === null || v === undefined ? "" : Math.round(v / 1e4));
       const link = [m4(input.price), m4(input.jeonse), m4(input.wolseDeposit), m4(input.wolseMonthly), m4(input.equity), years, +(input.growth * 100).toFixed(1),
-        +(typed.mortgage * 100).toFixed(2), +(typed.lease * 100).toFixed(2)].join("_");
+        +(typed.mortgage * 100).toFixed(2), +(typed.lease * 100).toFixed(2), ...(home && P !== BASE ? [1] : [])].join("_");
       out.push(h("p", { class: "more" }, h("button", { type: "button", class: "btn", text: "이 계산 결과 공유하기",
         onclick: () => share("매매·전세·월세 비교 결과 | 내집셈", `${location.origin}${location.pathname}#v=${link}`) })));
       const { total } = sc.costs[sc.best];

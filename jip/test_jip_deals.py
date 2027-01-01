@@ -1,4 +1,5 @@
 """jip_deals.py 시험. 네트워크·DB 없이 돈다."""
+import re
 import datetime as dt
 import sys
 from pathlib import Path
@@ -42,6 +43,9 @@ ok(len(j.SEOUL) == 25, "서울 25개 구")
 ok(j.REGIONS["41135"] == ("경기", "성남시 분당구") and j.REGIONS["28155"] == ("인천", "영종구") and "28110" not in j.REGIONS and j.label("11140") == "서울 중구", "지역 이름")
 ok(j.pick_codes("") == list(j.REGIONS) and j.pick_codes("인천, 11680")[-1] == "11680" and len(j.pick_codes("인천,28155")) == len(j.INCHEON), "지역 고르기")
 ok(j.gu_of("28110-12", "28155") == "28155" and j.gu_of("11140-3", "11200") == "11140" and j.gu_of("28155-1", "28155") == "28155", "없어진 코드의 단지는 부른 코드로")
+ok(j.gu_of("29140-7", "12240") == "12240" and j.gu_of("46130-1", "12130") == "12130" and j.gu_of("47720-2", "27720") == "27720", "광주·전남·군위의 옛 번호")
+ok(len(j.SIDOS) == 17 and len(j.REGIONS) == sum(map(len, j.SIDOS.values())) and all(re.fullmatch(r"\d{5}", c) for c in j.REGIONS), "전국 17개 시·도, 겹치는 코드 없음")
+ok(len(set(j.REGIONS.values())) == len(j.REGIONS), "지역 이름이 겹치지 않는다")
 ok(raises(ValueError, lambda: j.pick_codes("99999")) and j.pick_codes("99999", True) == ["99999"], "모르는 코드")
 s = j.to_sale(SALE)
 ok(s == {"area_m2": "76.79", "floor": 5, "deal_date": "2026-09-03", "price": 3_250_000_000,

@@ -8,7 +8,7 @@ Lightsail 서버의 `/srv/jip` 에 풀면 Caddy 가 그대로 낸다.
 
 | 파일 | 하는 일 |
 |---|---|
-| `jip_deals.py` | 서울·경기·인천 아파트 매매·전월세 실거래가를 받아 DB 에 넣는다(지역 표는 `REGIONS`) |
+| `jip_deals.py` | 전국 아파트 매매·전월세 실거래가를 받아 DB 에 넣는다(지역 표는 `REGIONS`) |
 | `stats.py` | 실거래 줄을 단지·면적별 시세로 줄인다 |
 | `cost.py` | 거주 기간 주거비용, 손익분기 상승률, 임계 금리(쪽을 만들 때 쓴다) |
 | `pages.py` | HTML 을 찍는다. 주소와 쪽 구성은 머리말에 |
@@ -19,6 +19,7 @@ Lightsail 서버의 `/srv/jip` 에 풀면 Caddy 가 그대로 낸다.
 | `site/visit.js`, `003_visits.sql` | 방문 세기(날마다의 합계만)와 그 표·함수 |
 | `site/admin.js`, `site/admin.css`, `004_admin_series.sql` | 관리자 `/admin/`. 나라지원 관리자와 같은 배치의 따로 선 화면이고 손님 쪽 틀·`style.css` 를 쓰지 않는다 |
 | `001_units.sql`, `002_params.sql` | 건수 칸, 계산 기준값(금리·세율. 바뀌면 줄을 더한다) |
+| `003_params_rest.sql` | 수도권 밖에서 다른 대출 기준값(`rest`). `002` 의 mortgage·loans 를 고치면 함께 본다 |
 | `deploy/jip.caddy` | 서버 Caddy 설정 조각 |
 
 시험
