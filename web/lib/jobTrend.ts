@@ -27,7 +27,11 @@ export const getJobTrend = cache(async (): Promise<JobTrend | null> => {
   try {
     const { data, error } = await db.from("job_months").select("ym,n,orgs").order("ym", { ascending: true }).limit(400);
     if (error || !data?.length) return null;
-    const months = (data as { ym: string; n: number; orgs: number }[]).map((r) => ({ ym: String(r.ym).slice(0, 7), n: Number(r.n), orgs: Number(r.orgs) }));
+    // 2027-01-01 등록일이 앞날인 공고가 있다(잡알리오는 접수 시작일을 등록일로 준다: 1월에 모은 2월 접수 공고).
+    // 앞날의 달이 끼면 "이번 달"이 밀려 최근 12개월이 한 달씩 어긋나므로 이번 달까지만 쓴다.
+    const thisYm = kstToday().slice(0, 7);
+    const months = (data as { ym: string; n: number; orgs: number }[]).map((r) => ({ ym: String(r.ym).slice(0, 7), n: Number(r.n), orgs: Number(r.orgs) }))
+      .filter((m) => m.ym <= thisYm);
     const byYear = new Map<number, number>();
     for (const m of months) byYear.set(+m.ym.slice(0, 4), (byYear.get(+m.ym.slice(0, 4)) ?? 0) + m.n);
     const years = Array.from(byYear, ([y, n]) => ({ y, n })).sort((a, b) => a.y - b.y);
@@ -36,6 +40,37 @@ export const getJobTrend = cache(async (): Promise<JobTrend | null> => {
     const n12 = full.slice(-12).reduce((a, m) => a + m.n, 0);
     const p12 = full.slice(-24, -12).reduce((a, m) => a + m.n, 0);
     return { months, years, n12, p12 };
+  } catch {
+    return null;
+  }
+});
+
+/** 한국 시각의 오늘(yyyy-mm-dd). */
+export const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+
+/** 지난달 공고 수와 한 해 전 같은 달. month 는 1~12. */
+export type MonthCompare = { month: number; now: number; prev: number };
+
+/**
+ * 이 기관이 지난달에 낸 공고 수와 한 해 전 같은 달(2027-01-01). 이번 달은 덜 찼으므로 꽉 찬 지난달로 견준다.
+ * 날마다 센 표(job_post_daily_mv)를 읽는다 — 등록일이 앞날인 공고는 그 표가 처음 모은 날로 당겨 센다.
+ */
+export const getOrgLastMonth = cache(async (org: string): Promise<MonthCompare | null> => {
+  if (!dbConfigured) return null;
+  try {
+    const t = kstToday();
+    const y = +t.slice(0, 4), m = +t.slice(5, 7);
+    const first = (yy: number, mm: number) => new Date(Date.UTC(yy, mm - 1, 1)).toISOString().slice(0, 10);
+    const nowFrom = first(y, m - 1), nowTo = first(y, m), prevFrom = first(y - 1, m - 1), prevTo = first(y - 1, m);
+    const { data, error } = await db.from("job_post_daily_mv").select("day,n")
+      .eq("dim", "org").eq("val", org).in("source", ["gojobs", "alio"]).gte("day", prevFrom).lt("day", nowTo).limit(2000);
+    if (error) return null;
+    let now = 0, prev = 0;
+    for (const r of (data ?? []) as { day: string; n: number }[]) {
+      if (r.day >= nowFrom) now += Number(r.n);
+      else if (r.day < prevTo) prev += Number(r.n);
+    }
+    return { month: +nowFrom.slice(5, 7), now, prev };
   } catch {
     return null;
   }

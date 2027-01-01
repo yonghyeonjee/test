@@ -176,6 +176,7 @@ def main():
                    .in_("end_date", ends[i:i + 50]).limit(5000).execute().data or [])
 
     now = dt.datetime.now(dt.timezone.utc).isoformat()
+    today = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)).date().isoformat()
     posts, sums, twins = [], [], 0
     for r in rows:
         sid = f"a{r['recrutPblntSn']}"
@@ -194,7 +195,9 @@ def main():
             post |= {
                 "title": (r.get("recrutPbancTtl") or "")[:300], "org": (r.get("instNm") or "")[:200],
                 "region": region_of(r.get("workRgnNmLst")), "hire": "공공",
-                "reg_date": ymd(r.get("pbancBgngYmd")), "start_date": ymd(r.get("pbancBgngYmd")),
+                # 2027-01-01 이 API 에는 등록일이 없어 접수 시작일을 등록일로 쓴다. 접수가 다음 달에 시작하는 공고는
+                # 등록일이 앞날이 되어 통계의 "마지막 공고"·달별 수가 어긋났다. 등록일은 모은 날(한국 시각)을 넘지 않게 한다.
+                "reg_date": min(ymd(r.get("pbancBgngYmd")) or today, today), "start_date": ymd(r.get("pbancBgngYmd")),
                 "end_date": ymd(r.get("pbancEndYmd")),
                 "url": f"https://job.alio.go.kr/recruitview.do?idx={r['recrutPblntSn']}",
                 "raw": {"from": "opendata.alio.go.kr", "area": r.get("workRgnNmLst"), "src": r.get("srcUrl")},

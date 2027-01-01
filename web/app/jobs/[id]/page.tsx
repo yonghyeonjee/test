@@ -16,6 +16,7 @@ import CalendarAdd from "@/components/CalendarAdd";
 import TopStripAd from "@/components/TopStripAd";
 import MiniMap from "@/components/MiniMap";
 import PublicOrgCard from "@/components/PublicOrgCard";
+import OrgPayCard from "@/components/OrgPayCard";
 import { jobEvents } from "@/lib/calEvents";
 import { locateJob } from "@/lib/geo";
 import { STATUS_LABEL } from "@/lib/db";
@@ -573,6 +574,8 @@ export default async function JobDetail({ params }: P) {
 
       {/* 공공기관이면 어떤 곳인지(주무부처·유형·소재지·소개). 공고 원문에는 없는 내용이다(2026-10-21). */}
       {porg && <PublicOrgCard org={porg} />}
+      {/* 그 기관의 직원 수·입사·퇴사·추정 월급(국민연금 가입 기준, 2027-01-01). 공공기관에만. */}
+      {porg && job.org && <OrgPayCard org={job.org} alt={porg.name} className="mt-4" />}
 
       {/* 바깥으로 나가는 단추는 읽을 것을 다 읽은 뒤에. 위에 두면 읽기 전에 나간다. */}
       <div className="mt-8 flex flex-wrap gap-2">
