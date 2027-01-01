@@ -7,6 +7,7 @@ import { IllusAgency } from "@/components/Illus";
 import JsonLd from "@/components/JsonLd";
 import MiniMap from "@/components/MiniMap";
 import OrgMark from "@/components/OrgMark";
+import OrgPayCard from "@/components/OrgPayCard";
 import PageBanner from "@/components/PageBanner";
 import Paras from "@/components/Paras";
 import RelatedLinks from "@/components/RelatedLinks";
@@ -144,6 +145,9 @@ export default async function OrgPage({ params }: P) {
           {o.geo_src === "osm-road" && <p className="mt-1.5 text-[12px] text-faint">지도 위치는 대략적인 위치입니다.</p>}
         </div>
       </div>
+
+      {/* 직원 수·입사·퇴사·추정 월급(국민연금 가입 기준, 2027-01-01). 이름이 맞는 사업장이 없으면 그려지지 않는다. */}
+      <OrgPayCard org={name} alt={o.name} />
 
       {recent.length > 0 && (
         <section className="mt-12">
