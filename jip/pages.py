@@ -23,11 +23,13 @@ import datetime as dt
 import json
 import math
 import re
+import sys
 from collections import Counter, defaultdict
 from html import escape as e
 from typing import Iterator
 from urllib.parse import quote
 
+import blog
 import cost
 from stats import MIN_N, area_stats, complex_stats, months_back, type_conv
 
@@ -171,10 +173,11 @@ MENU = [
     ("전세가율", "⚖️", "전세가율", "전세가율", "보증금이 집값의 몇 %인지"),
     (HIGH, "🚨", "80% 이상", "전세가율 80% 이상 아파트", "전세 계약 전에 확인할 아파트"),
     ("전월세전환율-계산기", "🔄", "전환율", "전환율 계산기", "전세 ↔ 월세 바꿔 보기"),
+    (blog.PATH, "📘", "집 구하는 법", "집 구하는 법", "계약 전부터 이사까지 차례대로"),
     ("주거-지원", "🎁", "지원", "주거 지원사업", "전세·월세·매매 대출과 지원금"),
     ("계산-방법", "📘", "계산법", "계산 방법", "무엇을 넣고 뺐는지"),
 ]
-NO_TAB = ("계산-방법", "주거-지원", "전월세전환율-계산기", HIGH)  # 아래 메뉴는 다섯 칸까지만
+NO_TAB = ("계산-방법", "주거-지원", "전월세전환율-계산기", HIGH, blog.PATH)  # 아래 메뉴는 다섯 칸까지만
 NO_TOP = ("계산-방법", "전월세전환율-계산기")  # 위 메뉴에는 자리가 모자라 바로가기와 꼬리말에만 둔다
 TOP_NAME = {"조건-검색": "매물 찾기", HIGH: "전세 80%↑"}  # 위 메뉴에서만 짧게 적는 이름
 
@@ -189,6 +192,7 @@ PICS = {
     "주거-지원": ("housing-support", "커다란 우산 아래 집과 가족이 있는 주거 지원사업 그림", "og-support"),
     "계산-방법": ("cost-breakdown", "취득세·이자·중개보수 같은 비용 항목을 적은 영수증과 계산기 그림", "og-method"),
 }
+PICS[blog.PATH] = ("find-apartment", "집 구하는 법: 돋보기로 아파트 단지에서 살 집을 찾는 그림", "og-find")
 PICS[HIGH] = ("jeonse-ratio", "집값 기둥에서 전세보증금이 대부분을 차지하는, 전세가율이 높은 아파트를 나타낸 그림", "og-ratio")
 PICS.update({s: PICS[SIDO] for s in FULL})
 FONT = "https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css"
@@ -497,8 +501,9 @@ def graph(title: str, desc: str, path: str, crumbs: list[tuple[str, str]], kind:
 
 def page(title: str, desc: str, path: str, body: str, crumbs: list[tuple[str, str]] | None = None, noindex: bool = False,
          updated: dt.date | None = None, tab: str | None = None, search: bool = True, cls: str = "", kind: str = "WebPage",
-         main: dict | list | None = None, about: dict | None = None, modified: dt.date | None = None, og: str = "") -> str:
+         main: dict | list | None = None, about: dict | None = None, modified: dt.date | None = None, og: str = "", photo: tuple[str, str] | None = None) -> str:
     """tab 은 메뉴에서 불을 켤 자리(MENU 의 경로). 안 적으면 path. search 는 머리의 찾기 칸을 둘지. kind·main·about 은 스키마의 쪽 갈래와 알맹이.
+    photo 는 공유할 때 보일 사진의 (경로, 설명). 없으면 PICS 의 그림을 쓴다.
     updated 가 없으면(404) 자기 주소(canonical)와 스키마를 적지 않는다."""
     url = SITE + href(path)
     trail = ""
@@ -516,16 +521,19 @@ def page(title: str, desc: str, path: str, body: str, crumbs: list[tuple[str, st
     foot = "".join(f'<a href="{href(p)}">{e(name)}</a>' for p, _, _, name, _ in MENU)
     sis = "".join(f'<a href="{u}/">{emo(icon)}<span><b>{e(name)}</b>{e(word)}</span></a>' for u, icon, name, word in SISTERS)
     _, alt, share = PICS.get(path) or PICS.get(og) or PICS[""]
-    day = f'<time datetime="{updated.isoformat()}">{updated.year}년 {updated.month}월 {updated.day}일</time> 기준이에요. ' if updated else ""
+    share, alt, tall = (*photo, 675) if photo else (share + ".png", alt, 630)
+    day = f'<time datetime="{updated.isoformat()}">{updated.year}년 {updated.month}월 {updated.day}일</time> 기준이에요. ' if updated and cls != "blog" else ""
     canon = f'<link rel="canonical" href="{url}">' if updated else ""
     if updated and not path:  # 네이버 서치어드바이저 소유확인은 첫 화면만 본다. 지우면 소유확인이 풀린다
         canon += '<meta name="naver-site-verification" content="8711447ee3b310f5892a13c9e71a96d5744a6a9e">'
         canon += '<meta name="msvalidate.01" content="B13EE73930773CAF8A1185B6B91E3B72">'  # 빙 웹마스터 도구
+    if here == blog.PATH:
+        canon += f'<link rel="alternate" type="application/rss+xml" title="{NAME} 집 구하는 법" href="/rss.xml">'
     ld = graph(title, desc, path, full, kind, main, about, modified or updated) if updated else ""
     return f"""<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{e(title)}</title><meta name="description" content="{e(desc)}">{canon}{robots}
-<meta property="og:type" content="website"><meta property="og:site_name" content="{NAME}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{url}"><meta property="og:locale" content="ko_KR"><meta property="og:image" content="{SITE}/{share}.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="{e(alt)}"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:type" content="{"article" if cls == "blog" else "website"}"><meta property="og:site_name" content="{NAME}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{url}"><meta property="og:locale" content="ko_KR"><meta property="og:image" content="{SITE}/{share}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="{tall}"><meta property="og:image:alt" content="{e(alt)}"><meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark"><meta name="theme-color" content="{"#0f1f3d" if cls == "home" else "#ffffff"}" media="(prefers-color-scheme: light)"><meta name="theme-color" content="{"#0e1a31" if cls == "home" else "#141b26"}" media="(prefers-color-scheme: dark)"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="{FONT}" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="{FONT}"></noscript>
 <script type="module" src="/app.js"></script><script type="module" src="/visit.js"></script>{ld}</head>
@@ -1313,7 +1321,8 @@ def parts_list() -> str:
     return f'<ul class="parts">{out}</ul>'
 
 
-def home_page(p: dict, by: dict[str, tuple[dict, dict]], total: int, updated: dt.date, support: list[dict] | None = None, hot: list[dict] | None = None) -> str:
+def home_page(p: dict, by: dict[str, tuple[dict, dict]], total: int, updated: dt.date, support: list[dict] | None = None, hot: list[dict] | None = None,
+              posts: list[dict] = ()) -> str:
     """by: 시·도 → (구별 값, 시·도 전체 값). 보기 계산은 서울(없으면 첫 시·도) 값으로 한다."""
     r = p["rates"]
     home = SIDO if SIDO in by else next(iter(by))
@@ -1355,6 +1364,10 @@ def home_page(p: dict, by: dict[str, tuple[dict, dict]], total: int, updated: dt
     body += card(h2("🧾", "무엇을 더해서 견주나요") + parts_list()
                  + chips([("🏦", f"주택담보대출 {pct(r['mortgage'], 2)}"), ("🔑", f"전세·보증금 대출 {pct(r['jeonse'], 2)}"), ("💰", f"예금 {pct(r['depositNet'], 2)}(세금 뗀 뒤)")])
                  + f'<p class="dim">기본 금리는 {e(r["source"])}, {e(r["month"])} 기준이에요. 내가 받을 수 있는 금리로 바꿔서 계산할 수 있어요.</p>')
+    if posts:
+        me = sys.modules[__name__]
+        body += card(h2("📘", "집 구하는 법") + '<p class="dim">많이들 하는 고민을 계약 전부터 이사까지 차례대로 풀었어요.</p><ul class="posts">' + "".join(blog.tile(x, me) for x in posts[::-1][:3])
+                     + f'</ul><p class="more"><a class="btn" href="{href(blog.PATH)}">글 모두 보기</a></p>')
     faq = [("⚖️", "전세가율이 뭐예요?", "전세보증금 ÷ 매매가",
             "전세보증금이 집값의 몇 %인지예요. 높을수록 집값이 내릴 때 보증금을 돌려받지 못할 위험이 커져요."
             + (f" 지금 {home} 아파트는 {pct(a['ratio'])}예요." if a["ratio"] else ""), ("전세가율", "지역별 전세가율 보기")),
@@ -1647,7 +1660,7 @@ def not_found() -> str:
 # ── 모두 ──────────────────────────────────────────────────────────────────
 
 def render_all(complexes: list[dict], deals: dict[int, tuple[list, list]], p: dict, regions: dict[str, tuple[str, str]],
-               today: dt.date, support: list[dict] | None = None) -> Iterator[tuple[str, str, dict]]:
+               today: dt.date, support: list[dict] | None = None, posts: list[dict] = ()) -> Iterator[tuple[str, str, dict]]:
     """(경로, 내용, 정보)를 차례로 낸다. 정보: {"index": 검색에 내놓는가, "lastmod": 날짜}.
     regions: 시군구 코드 → (시·도, 이름). 이름이 같은 코드는 한 지역으로 묶인다. support: 나라지원의 주거 지원사업 건수."""
     updated = today
@@ -1723,7 +1736,13 @@ def render_all(complexes: list[dict], deals: dict[int, tuple[list, list]], p: di
     yield "전월세전환율-계산기/index.html", conv_page(p, stats_by, updated), info()
     yield "계산-방법/index.html", method_page(p, updated), info()
     yield "주거-지원/index.html", support_page(p, support, sidos, updated), info()
-    yield "index.html", home_page(p, stats_by, total, updated, support, hot), info()
+    yield "index.html", home_page(p, stats_by, total, updated, support, hot, blog.live(list(posts), today)), info()
+    shown = blog.live(list(posts), today)  # 날짜가 된 글만
+    me = sys.modules[__name__]
+    yield f"{blog.PATH}/index.html", blog.index_page(shown, today, me), info()
+    yield "rss.xml", blog.feed(shown, me), info(False)
+    for post in shown:
+        yield f"{blog.path_of(post)}/index.html", blog.post_page(post, shown, me), info(lastmod=dt.date.fromisoformat(post.get("modified", post["date"])))
     yield "404.html", not_found(), info(False)
     yield "admin/index.html", admin_page(), info(False)
     yield "아파트-비교/index.html", compare_page(updated), info()

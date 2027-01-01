@@ -58,6 +58,7 @@ jobs:
       - run: python jip/test_jip_deals.py
       - run: python jip/test_cost.py
       - run: python jip/test_pages.py
+      - run: python jip/test_blog.py
       - run: node jip/test_calc.mjs
       - run: node jip/test_visit.mjs
       - run: node jip/test_search.mjs
