@@ -15,7 +15,9 @@ import PromoBanner from "@/components/PromoBanner";
 import RelatedLinks from "@/components/RelatedLinks";
 import { YearBars } from "@/components/TrendBars";
 import { getGuideByOrg, guidePath } from "@/lib/guides";
-import { getOrgPosts, getOrgTrend, indexWord, pctChange, titleMix, type OrgPost } from "@/lib/jobTrend";
+import { getOrgLastMonth, getOrgPosts, getOrgTrend, indexWord, kstToday, pctChange, titleMix, type OrgPost } from "@/lib/jobTrend";
+import OrgPayCard from "@/components/OrgPayCard";
+import { findPublicOrg } from "@/lib/govData";
 import { ORG_INDEX_MIN, dot, getJobsByOrg, getOrgRecentCounts, getOrgStat, getOrgStatStrict, peakMonths } from "@/lib/pubJobs";
 import { GOOGLE_ORG_MIN, googleOnly } from "@/lib/googleIndex";
 import { isAlioId } from "@/lib/jobTwins";
@@ -108,7 +110,11 @@ export default async function JobsByOrg({ params }: P) {
   const route = readJobRoute(["org"], params.seg);
   if (!route) notFound();
   const org = route.org!;
-  const [board, stat, trend, own, guide] = await Promise.all([getJobsByOrg(org), getOrgStat(org), getOrgTrend(org), getOrgPosts(org), getGuideByOrg(org)]);
+  const [board, stat, trend, own, guide, porg, lastMonth] = await Promise.all([
+    getJobsByOrg(org), getOrgStat(org), getOrgTrend(org), getOrgPosts(org), getGuideByOrg(org),
+    // 공공기관이면 직원 수·추정 월급 카드를 붙인다(부처·지자체는 공무원이 국민연금 가입자가 아니라 붙이지 않는다).
+    findPublicOrg(org).catch(() => null), getOrgLastMonth(org),
+  ]);
   // 404 를 내기 전에 "없는 것"인지 "못 읽은 것"인지 가린다(404 는 세 시간 캐시에 남는다). 목록을 못 읽었거나
   // 통계를 다시 읽다 오류가 나면 던진다 — 이전에 그린 쪽이 계속 나간다. 통계만 못 읽은 것은 통계 없이 그린다.
   if (!stat && !board.jobs.length) {
@@ -136,9 +142,11 @@ export default async function JobsByOrg({ params }: P) {
   // 읽고 공고 수에는 목록의 잡알리오 공고를 더한다(잡알리오만 내는 기관도 이제 목록이 있다).
   const openN = board.jobs.filter((j) => j.status !== "closed").length;
   const alioN = board.jobs.filter((j) => isAlioId(j.id)).length;
-  const regs = board.jobs.map((j) => j.reg).filter((v): v is string => Boolean(v)).sort();
+  // 등록일이 앞날인 공고(접수 시작일을 등록일로 주는 잡알리오)는 "마지막 공고" 날짜에서 뺀다(2027-01-01).
+  const today = kstToday();
+  const regs = board.jobs.map((j) => j.reg).filter((v): v is string => Boolean(v) && v! <= today).sort();
   const firstReg = [stat?.firstReg, regs[0]].filter((v): v is string => Boolean(v)).sort()[0] ?? null;
-  const lastReg = [stat?.lastReg, regs[regs.length - 1]].filter((v): v is string => Boolean(v)).sort().pop() ?? null;
+  const lastReg = [stat?.lastReg, regs[regs.length - 1]].filter((v): v is string => Boolean(v) && v! <= today).sort().pop() ?? null;
   const totalN = (stat?.n ?? board.jobs.length - alioN) + alioN;
 
   return (
@@ -210,6 +218,12 @@ export default async function JobsByOrg({ params }: P) {
                 뽑는다고 말하기 어렵습니다.
               </li>
             )}
+            {lastMonth && (lastMonth.now > 0 || lastMonth.prev > 0) && (
+              <li>
+                지난 {lastMonth.month}월에는 공고가 <b className="num">{lastMonth.now}건</b> 올라왔습니다. 한 해 전 {lastMonth.month}월은{" "}
+                <b className="num">{lastMonth.prev}건</b>이었습니다.
+              </li>
+            )}
           </ul>
           {stat.n >= 12 && <MonthBars months={stat.months} />}
           <p className="mt-3 text-xs leading-relaxed text-muted">
@@ -218,6 +232,8 @@ export default async function JobsByOrg({ params }: P) {
           </p>
         </section>
       )}
+
+      {porg && <OrgPayCard org={org} alt={porg.name} />}
 
       {trend && trend.years.length > 0 && (
         <section className="card mt-6 p-5" aria-labelledby="org-trend-h">
