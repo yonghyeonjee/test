@@ -130,25 +130,46 @@ KEY_TOKEN = re.compile(r"(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*[A-Za-z])(?=[A-Za-z0
 
 def work24_keys(blob: str, single: str = "") -> dict[str, str]:
     """서비스 → 키. blob 은 고용24 신청현황 표를 통째로 붙인 글(칸이 탭이든 줄바꿈이든, 번호·신청일이 섞여 있든 된다).
-    키처럼 생긴 글자(영문과 숫자가 섞인 20자 이상)마다, 같은 줄에서 그 앞이나 뒤에 적힌 서비스 이름을 찾고,
-    같은 줄에 없으면 앞 키와의 사이, 그다음 뒤 키와의 사이에서 찾는다. 승인되지 않은 줄의 키는 쓰지 않는다.
-    서비스 이름이 하나도 없고 키가 하나뿐이면(또는 single 만 있으면) 그 키를 모든 서비스에 쓴다."""
-    def service(text: str) -> str | None:
-        return next((name for name, words in WORK24_SERVICES if any(w in text for w in words)), None)
+    키처럼 생긴 글자(영문과 숫자가 섞인 20자 이상)마다 그 키의 서비스 이름을 이 차례로 찾는다:
+      ① 같은 줄에서 키 앞(앞 키 뒤부터)  ② 같은 줄에서 키 뒤(다음 키 앞까지)  ③ 앞 키와 이 키 사이(칸마다 줄이 바뀐 표)
+    어디서든 키에 가장 가까운 칸의 이름을 쓴다. 키 뒤쪽 다른 줄에서는 찾지 않는다 — 거기는 다음 줄(다른 서비스)의 이름이다.
+    우리가 쓰지 않는 서비스(직업정보·훈련과정 …)의 키는 이름을 못 찾아 버려진다. 승인되지 않은 줄의 키도 쓰지 않는다.
+    blob 이 키 하나뿐이거나 single 만 있으면 그 키를 모든 서비스에 쓴다."""
+    blob = (blob or "").replace("\r\n", "\n").replace("\r", "\n")
 
-    found = list(KEY_TOKEN.finditer(blob or ""))
+    def named(text: str, nearest_last: bool) -> tuple[str, int] | None:
+        """(서비스, 그 이름이 든 칸이 시작하는 자리). 칸은 탭·줄바꿈으로 나눈다. nearest_last 면 뒤쪽 칸부터 본다."""
+        cells, at = [], 0
+        for cell in re.split(r"([\t\n])", text):
+            if cell not in ("\t", "\n"):
+                cells.append((at, cell))
+            at += len(cell)
+        for at, cell in (reversed(cells) if nearest_last else cells):
+            name = next((n for n, words in WORK24_SERVICES if any(w in cell for w in words)), None)
+            if name:
+                return name, at
+        return None
+
+    found = list(KEY_TOKEN.finditer(blob))
     out: dict[str, str] = {}
     for i, m in enumerate(found):
-        before0 = found[i - 1].end() if i else 0
-        after1 = found[i + 1].start() if i + 1 < len(found) else len(blob)
-        line0, line1 = blob.rfind("\n", 0, m.start()) + 1, blob.find("\n", m.end())
+        prev_end = found[i - 1].end() if i else 0
+        next_start = found[i + 1].start() if i + 1 < len(found) else len(blob)
+        line0 = blob.rfind("\n", 0, m.start()) + 1
+        line1 = blob.find("\n", m.end())
         line1 = len(blob) if line1 < 0 else line1
-        near = (blob[max(before0, line0):m.start()], blob[m.end():min(after1, line1)], blob[before0:m.start()], blob[m.end():after1])
-        hit = next(((service(s), s) for s in near if service(s)), None)
-        if hit and hit[0] not in out and not any(w in hit[1] + near[0] + near[1] for w in NOT_APPROVED):
+        before, after = blob[max(prev_end, line0):m.start()], blob[m.end():min(next_start, line1)]
+        hit = named(before, True) or named(after, False)
+        status = before + after          # 이 줄에 적힌 승인 상태
+        if not hit:
+            between = blob[prev_end:m.start()]
+            hit = named(between, True)
+            if hit:                      # 칸마다 줄이 바뀐 표: 이 줄의 칸은 이름부터 다음 키 앞까지다(이름 앞은 앞 줄의 칸)
+                status = between[hit[1]:] + blob[m.end():next_start]
+        if hit and hit[0] not in out and not any(w in status for w in NOT_APPROVED):
             out[hit[0]] = m.group(0)
     if not out:
-        one = single.strip() or (found[0].group(0) if len(found) == 1 else "") or ((blob or "").strip() if len((blob or "").split()) == 1 else "")
+        one = single.strip() or (blob.strip() if len(blob.split()) == 1 else "")
         if one:
             return {name: one for name in WORK24_SERVICE_NAME}
     return out

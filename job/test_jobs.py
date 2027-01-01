@@ -215,6 +215,48 @@ class Keys(unittest.TestCase):
         self.assertEqual(jobs.work24_keys(""), {})
         self.assertEqual(jobs.work24_keys("번호 서비스 신청일 2027-01-01 승인"), {})
 
+    # 고용24 신청현황 표에 실제로 나오는 줄 순서. 우리가 쓰는 것은 채용정보(1)와 공통코드(8)뿐이다.
+    TABLE = ("채용정보", "국민내일배움카드 훈련과정", "사업주훈련 훈련과정", "국가인적자원개발 컨소시엄 훈련과정", "구직자취업역량 강화프로그램",
+             "청년일자리강소기업", "직업정보", "공통코드", "직무정보", "일학습병행 훈련과정")
+
+    @staticmethod
+    def fake(i: int) -> str:
+        return f"{i:08x}-0000-4aaa-8bbb-{i:012x}"
+
+    def test_real_table_order_tabs(self):
+        blob = "번호\t서비스명\t인증키\t신청일\t상태\t승인일\n" + "".join(
+            f"{i}\t{name}\t{self.fake(i)}\t2027-01-01\t승인\t2027-01-01\n" for i, name in enumerate(self.TABLE, 1))
+        self.assertEqual(jobs.work24_keys(blob), {"wanted": self.fake(1), "codes": self.fake(8)})
+        self.assertEqual(jobs.work24_keys(blob.replace("\n", "\r\n")), {"wanted": self.fake(1), "codes": self.fake(8)})
+
+    def test_real_table_order_cells_on_their_own_lines(self):
+        blob = "번호\n서비스명\n인증키\n신청일\n상태\n승인일\n" + "".join(
+            f"{i}\n{name}\n{self.fake(i)}\n2027-01-01\n승인\n2027-01-01\n" for i, name in enumerate(self.TABLE, 1))
+        self.assertEqual(jobs.work24_keys(blob), {"wanted": self.fake(1), "codes": self.fake(8)})
+
+    def test_unused_service_keys_never_leak(self):
+        # 모르는 서비스 줄 바로 뒤에 아는 서비스 줄이 와도, 줄을 어떤 순서로 놓아도 제 키만 잡는다
+        import itertools
+        rows = [(1, "채용정보"), (7, "직업정보"), (8, "공통코드"), (6, "청년일자리강소기업")]
+        for order in itertools.permutations(rows):
+            for sep in ("\t", "\n"):
+                blob = "".join(sep.join((str(i), name, self.fake(i), "2027-01-01", "승인", "2027-01-01")) + "\n" for i, name in order)
+                self.assertEqual(jobs.work24_keys(blob), {"wanted": self.fake(1), "codes": self.fake(8)}, (order, sep))
+
+    def test_only_unused_services_gives_nothing(self):
+        blob = f"7\t직업정보\t{self.fake(7)}\t2027-01-01\t승인\n"
+        self.assertEqual(jobs.work24_keys(blob), {})                       # 키가 하나뿐이어도 남의 서비스 키를 돌려쓰지 않는다
+        self.assertEqual(jobs.env_keys({"WORK24_KEYS": blob})["work24"].__class__, str)
+
+    def test_unapproved_row_in_cells_layout(self):
+        blob = (f"1\n공통코드\n{self.fake(1)}\n2027-01-01\n승인대기\n\n"
+                f"2\n채용정보\n{self.fake(2)}\n2027-01-01\n승인\n2027-01-01\n")
+        self.assertEqual(jobs.work24_keys(blob), {"wanted": self.fake(2)})   # 앞 줄의 '대기'가 다음 줄 키를 막지 않는다
+
+    def test_row_without_a_key_does_not_give_its_name_to_the_next_key(self):
+        blob = f"1\n공채속보\n2027-01-01\n승인대기\n2\n채용정보\n{self.fake(2)}\n2027-01-01\n승인\n"
+        self.assertEqual(jobs.work24_keys(blob), {"wanted": self.fake(2)})
+
     def test_env_keys(self):
         k = jobs.env_keys({"WORK24_KEYS": f"채용정보\t{K1}\n공통코드\t{K2}\n", "SARAMIN_ACCESS_KEY": " s1 "})
         self.assertEqual(k["work24"], {"key": K1, "codes_key": K2})
