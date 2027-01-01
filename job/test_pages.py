@@ -185,5 +185,20 @@ class Whole(unittest.TestCase):
                 build.build(data(), other, DAY)                       # 남의 폴더는 지우지 않는다
 
 
+class Fold(unittest.TestCase):
+    def test_small_values_go_to_one_last_row_and_total_stays(self):
+        rows = [("정규직", 9000), ("계약직", 800), ("기타", 30), ("비정규직 외 1", 2), ("청년인턴(채용형)", 1), ("무기계약직", 150)]
+        got = pages.fold(rows)
+        self.assertEqual(got, [("정규직", 9000), ("계약직", 800), ("무기계약직", 150), ("기타", 33)])
+        self.assertEqual(sum(n for _, n in got), sum(n for _, n in rows))
+
+    def test_nothing_small_means_no_extra_row(self):
+        self.assertEqual(pages.fold([("국가", 60), ("공공", 40)]), [("국가", 60), ("공공", 40)])
+        self.assertEqual(pages.fold([]), [])
+
+    def test_all_sidos_fit(self):
+        rows = [(f"시도{i}", 100 - i) for i in range(17)]
+        self.assertEqual(len(pages.fold(rows)), 17)
+
 if __name__ == "__main__":
     unittest.main()

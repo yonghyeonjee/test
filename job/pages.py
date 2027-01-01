@@ -554,6 +554,18 @@ def area_index(sidos: list[tuple[str, dict]], ym: int, allg: dict, day: dt.date)
 
 # ── 채용 동향 ─────────────────────────────────────────────────────────────
 
+FOLD_SHARE = 0.01   # 전체의 1%가 안 되는 값은 "기타"로 묶는다
+FOLD_KEEP = 17      # 그래도 줄은 이만큼까지만(시도 17곳이 다 들어간다)
+
+
+def fold(rows: list[tuple[str, int]]) -> list[tuple[str, int]]:
+    """[(값, 수)] 에서 적은 것을 "기타" 한 줄로 묶어 맨 끝에 둔다. 합계는 그대로다."""
+    total = sum(n for _, n in rows)
+    big = [(v, n) for v, n in sorted(rows, key=lambda x: -x[1]) if v != "기타" and n >= total * FOLD_SHARE][:FOLD_KEEP]
+    rest = total - sum(n for _, n in big)
+    return big + ([("기타", rest)] if rest > 0 else [])
+
+
 def jobs_page(j: dict, day: dt.date) -> str:
     """j: {yearly: [(해, 수)], monthly: [(yyyy-mm, 수)], daily: [(날, 수)], dims: {dim: [(값, 수)]}, sources: [(출처, 수)], total, since}"""
     this, last = j["monthly"][-1], j["monthly"][-2] if len(j["monthly"]) > 1 else None
@@ -573,9 +585,9 @@ def jobs_page(j: dict, day: dt.date) -> str:
         rows = j["dims"].get(dim) or []
         if rows:
             body += card(h2({"hire": "🏛️", "region": "📍", "sector": "🧭", "recruit": "🎓"}[dim], f"{DIM_NAME[dim]}별 공고(최근 1년)")
-                         + hbars([(v, n, f"{num(n)}건", False) for v, n in rows[:15]]))
+                         + hbars([(v, n, f"{num(n)}건", False) for v, n in fold(rows)]))
     src = "".join(f"<li><b>{e(SOURCE_NAME.get(s, s))}</b> {num(n)}건</li>" for s, n in j["sources"])
-    body += card(h2("📚", "어디서 모았나요") + f'<ul class="plain">{src}</ul>'
+    body += card(h2("📚", f'어디서 모았나요({j["since"]}년부터)') + f'<ul class="plain">{src}</ul>'
                  + note('공고를 하나씩 찾아보려면 <a href="https://jiwon.knowhow-it.com/">나라지원</a>에서 기관별·지역별로 볼 수 있어요.'))
     return page(f"공공 채용 공고 동향: 연도·월·일별 공고 수 | {NAME}",
                 f"공공 채용 공고 {num(j['total'])}건을 해·달·날마다, 기관 유형·지역·분야별로 셌어요. 언제 공고가 많이 올라오는지 확인해 보세요.",

@@ -57,10 +57,10 @@ def read_all(db: Db, table: str, query: str, order: str) -> list[dict]:
 def load_jobs(db: Db, today: dt.date) -> dict | None:
     try:
         yearly = defaultdict(int)
-        sources = defaultdict(int)
+        by_source = defaultdict(int)
         for r in db.select("job_post_yearly", "select=year,source,n&dim=eq.all&order=year"):
             yearly[r["year"]] += r["n"]
-            sources[r["source"]] += r["n"]
+            by_source[(r["year"], r["source"])] += r["n"]
         first = (today.replace(day=1) - dt.timedelta(days=365 * 3)).replace(day=1)
         monthly = defaultdict(int)
         # 이번 달과 오늘은 아직 다 차지 않았다. 달·날 그림에서는 뺀다(해 그림에는 "지금까지"라고 적는다).
@@ -85,6 +85,12 @@ def load_jobs(db: Db, today: dt.date) -> dict | None:
             years = years[next(i for i, (_, n) in enumerate(years[:-1]) if n < YEAR_MIN) + 1:]
         if not years or len(monthly) < 2:
             return None
+        # 출처별 수도 같은 해들만 센다 — 맨 위 합계와 맞아야 한다.
+        shown = {y for y, _ in years}
+        sources = defaultdict(int)
+        for (y, s), n in by_source.items():
+            if y in shown:
+                sources[s] += n
         return {"yearly": years[-12:], "monthly": sorted(monthly.items()), "daily": [(d, daily.get(d, 0)) for d in days],
                 "dims": dims, "sources": sorted(sources.items(), key=lambda x: -x[1]), "total": sum(n for _, n in years), "since": years[0][0],
                 "this_year": today.year}
