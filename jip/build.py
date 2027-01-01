@@ -24,6 +24,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import blog
 import pages
 from jip_deals import MAX_AREA, REGIONS, pick_codes
 from stats import Rent, Sale
@@ -161,7 +162,11 @@ def build(comp: list[dict], deals: dict, p: dict, out: Path, today: dt.date, sup
     put("db.js", "export default " + pages.js(list(db)) + ";\n")
 
     urls, n, hidden = [], 0, 0
-    for path, text, info in pages.render_all(comp, deals, p, REGIONS, today, support):
+    posts = blog.load()
+    (out / "img" / "blog").mkdir()
+    for src, name in blog.images(blog.live(posts, today)):
+        shutil.copyfile(src, out / name)
+    for path, text, info in pages.render_all(comp, deals, p, REGIONS, today, support, posts):
         put(path, text)
         if path.endswith("index.html"):
             n += 1

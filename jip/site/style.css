@@ -442,6 +442,48 @@ td small.risk { font-size: .78rem; }
 .flow b { display: block; line-height: 1.4; }
 .flow p { margin: 4px 0 0; color: var(--text2); font-size: .9rem; }
 
+/* 집 구하는 법(블로그) */
+.posts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 22px 18px; margin: 0; padding: 0; list-style: none; }
+.posts a { display: block; color: var(--text); text-decoration: none; }
+.posts img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 12px; border-radius: 16px; background: var(--border); }
+.posts small { color: var(--link); font-weight: 650; }
+.posts b { display: block; margin-top: 2px; font-size: 1.08rem; line-height: 1.42; letter-spacing: -.02em; }
+.posts a:hover b { text-decoration: underline; }
+.posts p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 5px 0 0; color: var(--text2); font-size: .92rem; }
+.road { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.road a { display: flex; align-items: center; gap: 12px; height: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 16px; color: var(--text); text-decoration: none; }
+.road a:hover { border-color: var(--accent); }
+.road b { display: block; line-height: 1.35; }
+.post, .blog .crumbs { max-width: 760px; margin-left: auto; margin-right: auto; }
+.post { font-size: 1.06rem; line-height: 1.78; }
+.post-head h1 { margin: 8px 0 10px; line-height: 1.3; }
+.post-head img { display: block; width: 100%; height: auto; margin: 18px 0 20px; border-radius: 20px; background: var(--border); }
+.eyebrow-dark { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--link); font-weight: 700; }
+.answer { margin: 0 0 22px; padding: 20px 22px; border-radius: 18px; background: var(--accent-soft); }
+.answer b { color: var(--link); } .answer p { margin: 4px 0 0; font-weight: 600; }
+.post > section:not(.card) { margin: 34px 0; }
+.post > section:not(.card) > h2 { margin-bottom: 8px; }
+.post > section > ul:not([class]) { margin: 10px 0; padding-left: 1.2em; }
+.post > section > ul:not([class]) li { margin: 6px 0; }
+.post .card { font-size: 1rem; line-height: 1.6; }
+.post .flow { grid-auto-flow: row; gap: 0; }
+.post .flow li { padding: 5px 0 20px 54px; }
+.post .flow li:last-child { padding-bottom: 0; }
+.post .flow li:not(:last-child)::after { top: 38px; bottom: 0; left: 18px; right: auto; width: 2px; height: auto; }
+.checks { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.checks li { position: relative; padding-left: 38px; }
+.checks li::before { content: ""; position: absolute; left: 0; top: 2px; width: 24px; height: 24px; border-radius: 8px; background: var(--accent); }
+.checks li::after { content: ""; position: absolute; left: 8px; top: 6px; width: 7px; height: 12px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.checks p, .times p { margin: 2px 0 0; color: var(--text2); }
+.times { margin: 0; padding: 0; list-style: none; }
+.times li { position: relative; padding: 0 0 18px 24px; border-left: 2px solid var(--axis); margin-left: 7px; }
+.times li:last-child { padding-bottom: 0; border-color: transparent; }
+.times li::before { content: ""; position: absolute; left: -8px; top: 5px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); }
+.times span { font-weight: 700; }
+.cmp { overflow-x: auto; } .cmp th, .cmp td { white-space: normal; min-width: 6.5em; }
+.cmp th:first-child, .cmp td:first-child { padding-left: 14px; }
+.srcs { font-size: .88rem; }
+
 /* 계산기: 위에서 넣고 아래에서 본다. 매매·전세·월세 칸은 계열색의 옅은 바탕으로 나눈다. 계산하기는 넣는 동안 화면 아래에 따라다닌다(.gorow) */
 .controls { min-width: 0; }
 @media (scripting: enabled) { .controls:empty { min-height: 840px; } }
