@@ -1,4 +1,4 @@
-"""python company/test_jobs.py — 채용 공고 수집기. 실제 API 는 부르지 않는다(명세의 응답 모양으로 만든 글을 읽힌다)."""
+"""python job/test_jobs.py — 채용 공고 수집기. 실제 API 는 부르지 않는다(명세의 응답 모양으로 만든 글을 읽힌다)."""
 from __future__ import annotations
 
 import io

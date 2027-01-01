@@ -1,10 +1,10 @@
 """
-load.py — 국민연금 가입 사업장 내역을 받아 DB 에 넣는다. 달마다 한 번(.github/workflows/company.yml).
+load.py — 국민연금 가입 사업장 내역을 받아 DB 에 넣는다. 달마다 한 번(.github/workflows/job.yml).
 
-  python company/load.py                  # 가장 새 달
-  python company/load.py --months 12      # 최근 12달. 오래된 달부터 넣는다(지난 달은 추이와 묶음 통계만)
-  python company/load.py --dry            # DB 에 쓰지 않고 받기·검사·요약만
-  python company/load.py --file a.csv     # 이미 받은 파일로(시험용). 여러 번 줄 수 있다
+  python job/load.py                  # 가장 새 달
+  python job/load.py --months 12      # 최근 12달. 오래된 달부터 넣는다(지난 달은 추이와 묶음 통계만)
+  python job/load.py --dry            # DB 에 쓰지 않고 받기·검사·요약만
+  python job/load.py --file a.csv     # 이미 받은 파일로(시험용). 여러 번 줄 수 있다
 
 넣는 순서(달 하나): nps_monthly → nps_group_stats → (가장 새 달이면) nps_workplaces → nps_finish_month → nps_months.
 nps_months 는 맨 끝에 쓴다 — 사이트는 이 표에 있는 달만 "넣은 달"로 본다.
@@ -115,8 +115,8 @@ def main() -> None:
     params = db.select("nps_params", "select=key,effective_from,value")
     if not params:
         sys.exit("nps_params 가 비어 있다(sql/030_nps_workplaces.sql 을 넣었는지 볼 것)")
-    newest = db.select("nps_months", "select=ym&order=ym.desc&limit=1")
-    newest_in_db = newest[0]["ym"] if newest else 0
+    done = {m["ym"] for m in db.select("nps_months", "select=ym")}   # 끝까지 넣은 달(nps_months 는 맨 마지막에 쓴다)
+    newest_in_db = max(done, default=0)
 
     with tempfile.TemporaryDirectory() as tmp:
         def fetched():
@@ -126,6 +126,9 @@ def main() -> None:
             print("받을 파일:", [f["label"] for f in listed], flush=True)
             folder = Path(a.data or tmp)
             for f in reversed(listed):
+                if f is not listed[0] and f["ym"] in done and not a.dry:   # 지난 달은 바뀌지 않는다. 가장 새 달만 늘 다시 넣는다.
+                    print(f"건너뜀(이미 넣은 달): {f['label']}", flush=True)
+                    continue
                 dest = folder / f"nps_{f['ym']}.csv"
                 if not dest.exists():
                     t0 = time.time()

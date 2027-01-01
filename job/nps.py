@@ -15,9 +15,11 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import http.client
 import http.cookiejar
 import json
 import re
+import time
 import unicodedata
 import urllib.parse
 import urllib.request
@@ -30,7 +32,7 @@ from typing import Iterable, Iterator
 DATA_PK = "15083277"
 PORTAL = "https://www.data.go.kr"
 PAGE_URL = f"{PORTAL}/data/{DATA_PK}/fileData.do"
-UA = "Mozilla/5.0 (compatible; company-stats/1.0)"
+UA = "Mozilla/5.0 (compatible; job-knowhow-it/1.0)"
 
 # 급여 추정을 감추는 기준. 가입자가 이보다 적으면 평균이 한 사람의 급여와 거의 같아진다.
 MIN_SUBS_FOR_PAY = 5
@@ -84,11 +86,36 @@ def opener() -> urllib.request.OpenerDirector:
     return op
 
 
+TRIES = 6   # data.go.kr 은 나라 밖에서 부르면 가끔 대답이 없다. 짧게 끊고 다시 부른다.
+
+
+def _again(fn, what: str):
+    """fn 을 TRIES 번까지 다시 해 본다. 끝까지 안 되면 마지막 까닭을 그대로 올린다."""
+    for i in range(TRIES):
+        try:
+            return fn()
+        except (OSError, http.client.HTTPException) as e:   # 시간 초과·끊김·URLError 가 모두 OSError 다
+            if i == TRIES - 1:
+                raise
+            print(f"{what}: {type(e).__name__} {str(e)[:80]} — {i + 2}번째로 다시", flush=True)
+            time.sleep(5 * (i + 1))
+
+
+def _get(op, url: str) -> str:
+    def go():
+        with op.open(url, timeout=40) as r:
+            return r.read().decode("utf-8", "replace")
+    return _again(go, "쪽 받기")
+
+
 def _post(op, path: str, data: dict) -> str:
     req = urllib.request.Request(PORTAL + path, urllib.parse.urlencode(data).encode(),
                                  {"X-Requested-With": "XMLHttpRequest", "Referer": PAGE_URL})
-    with op.open(req, timeout=120) as r:
-        return r.read().decode("utf-8", "replace")
+
+    def go():
+        with op.open(req, timeout=40) as r:
+            return r.read().decode("utf-8", "replace")
+    return _again(go, path.rsplit("/", 1)[-1])
 
 
 FILE_LABEL = re.compile(r"_(\d{4})(\d{2})(\d{2})\s*$|(\d{4})년\s*(\d{1,2})월\s*$")
@@ -109,8 +136,7 @@ def label_ym(label: str, is_registered_date: bool | None = None) -> int | None:
 def files(op=None) -> list[dict]:
     """지금 파일 하나와 지난 달 파일들. 새것부터. [{label, uddi, registered, ym}]"""
     op = op or opener()
-    with op.open(PAGE_URL, timeout=120) as r:
-        html = r.read().decode("utf-8", "replace")
+    html = _get(op, PAGE_URL)
     m = re.search(r"fn_fileDataDown\('%s',\s*'(uddi:[0-9a-f-]+)'" % DATA_PK, html)
     if not m:
         raise RuntimeError("data.go.kr 쪽에서 파일 번호(uddi)를 찾지 못했다. 쪽 구조가 바뀌었는지 볼 것")
@@ -128,7 +154,7 @@ def files(op=None) -> list[dict]:
 def download(uddi: str, dest: Path, op=None) -> Path:
     """파일 하나를 dest 로 받는다. dest 의 폴더에는 받은 자료만 둔다."""
     op = op or opener()
-    op.open(PAGE_URL, timeout=120).read()  # 쿠키
+    _get(op, PAGE_URL)  # 쿠키
     j = json.loads(_post(op, "/tcs/dss/selectFileDataDownload.do", {
         "publicDataPk": DATA_PK, "publicDataDetailPk": uddi, "atchFileId": "", "fileDetailSn": "1",
         "publicDataTyCode": "PR0051"}))
@@ -138,9 +164,11 @@ def download(uddi: str, dest: Path, op=None) -> Path:
     req = urllib.request.Request(f"{PORTAL}/cmm/cmm/fileDownload.do?{q}", headers={"Referer": PAGE_URL})
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
-    with op.open(req, timeout=600) as r, open(tmp, "wb") as f:
-        while chunk := r.read(1 << 20):
-            f.write(chunk)
+    def go():
+        with op.open(req, timeout=120) as r, open(tmp, "wb") as f:
+            while chunk := r.read(1 << 20):
+                f.write(chunk)
+    _again(go, "파일 받기")
     if tmp.stat().st_size < 10_000_000:  # 55만 줄이면 100MB 를 넘는다. 오류 쪽(HTML)을 자료로 알지 않게.
         size = tmp.stat().st_size
         tmp.unlink()
@@ -251,7 +279,7 @@ def pick_param(params: list[dict], key: str, ym: int) -> float:
         if p["key"] == key and p["effective_from"] <= day and (best is None or p["effective_from"] > best["effective_from"]):
             best = p
     if best is None:
-        raise KeyError(f"{key} 의 {day} 값이 없다(company_params 를 볼 것)")
+        raise KeyError(f"{key} 의 {day} 값이 없다(nps_params 를 볼 것)")
     return float(best["value"])
 
 

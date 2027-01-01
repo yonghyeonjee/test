@@ -1,9 +1,9 @@
 """
-jobs.py — 채용 공고를 날마다 받아 job_ads 에 쌓는다(.github/workflows/company.yml).
+jobs.py — 채용 공고를 날마다 받아 job_ads 에 쌓는다(.github/workflows/job.yml).
 
-  python company/jobs.py                      # 키가 있는 출처를 모두
-  python company/jobs.py --only saramin       # 한 출처만
-  python company/jobs.py --dry                # DB 에 쓰지 않고 받은 수만
+  python job/jobs.py                      # 키가 있는 출처를 모두
+  python job/jobs.py --only saramin       # 한 출처만
+  python job/jobs.py --dry                # DB 에 쓰지 않고 받은 수만
 
 출처와 필요한 키(GitHub Secrets·환경변수에만 둔다. 없으면 그 출처는 건너뛰고 끝까지 간다):
   work24        고용24 채용정보 목록       WORK24_KEY     기업회원 전용. 한 조건에 100건 × 1000쪽까지라 지역별로 나눠 받는다
@@ -38,7 +38,7 @@ from db import Db  # noqa: E402
 from nps import name_key  # noqa: E402
 
 KST = dt.timezone(dt.timedelta(hours=9))
-UA = "company-stats/1.0"
+UA = "job-knowhow-it/1.0"
 
 WORK24 = "https://www.work24.go.kr/cm/openApi/call/wk/"
 WORK24_PAGE = 100            # display 최댓값

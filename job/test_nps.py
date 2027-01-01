@@ -1,4 +1,4 @@
-"""python company/test_nps.py — 국민연금 파일 읽기, 사업장 키, 추정 월급, 묶음 통계."""
+"""python job/test_nps.py — 국민연금 파일 읽기, 사업장 키, 추정 월급, 묶음 통계."""
 from __future__ import annotations
 
 import sys
