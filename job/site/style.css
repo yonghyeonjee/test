@@ -90,6 +90,13 @@ p { margin: .5rem 0; }
 .hbars li.on .b i { opacity: 1; }
 .hbars li.on .n, .hbars li.on .v { font-weight: 800; }
 .hbars .v { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+/* 좁은 화면에서는 이름과 값을 한 줄에, 막대를 그 아래에 둔다(이름이 잘리지 않게). */
+@media (max-width: 520px) {
+  .hbars { gap: 10px; }
+  .hbars li { grid-template-columns: 1fr auto; gap: 3px 10px; }
+  .hbars .n { white-space: normal; }
+  .hbars .b { grid-column: 1 / -1; grid-row: 2; height: 10px; }
+}
 
 /* 사분위 띠 */
 .spread { position: relative; height: 14px; background: var(--track); border-radius: 7px; margin: 6px 0 4px; }
@@ -130,7 +137,12 @@ td:first-child, th:first-child { text-align: left; }
 .rank td:nth-child(3) { color: var(--ink-2); max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
 .rank td:first-child { color: var(--ink-2); width: 2em; }
 .list td:first-child { white-space: normal; min-width: 9em; font-weight: 600; }
-@media (max-width: 520px) { .rank td:nth-child(3), .rank th:nth-child(3) { display: none; } }
+@media (max-width: 520px) {
+  .rank td:nth-child(3), .rank th:nth-child(3) { display: none; }
+  .rank td:nth-child(2) { min-width: 0; }
+  table { font-size: .86rem; }
+  th, td { padding: .5rem .3rem; }
+}
 
 .maps { display: flex; flex-wrap: wrap; gap: 8px; }
 .maps a { border: 1px solid var(--axis); border-radius: 10px; padding: .45rem .8rem; font-weight: 600; color: var(--ink); }

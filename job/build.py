@@ -34,6 +34,7 @@ PAGE = 1000
 WORKERS = 6
 ASSETS = ("style.css", "app.js", "favicon.svg", "og.png")
 MIN_WORKPLACES = 400_000   # 넣은 달의 사업장이 이보다 적으면 만들지 않는다
+YEAR_MIN = 10_000          # 한 해 공고가 이보다 적은 해와 그 앞은 해마다 그림에서 뺀다
 COLS = "wkey,ym,name,kind,addr_jibun,addr_road,sido,sigungu,ind_name,applied,subs,amount,joined,lost,pay,pay_capped,ind_top_pct"
 LIST_COLS = "wkey,name,sido,sigungu,ind_name,subs,pay,pay_capped"
 
@@ -62,23 +63,29 @@ def load_jobs(db: Db, today: dt.date) -> dict | None:
             sources[r["source"]] += r["n"]
         first = (today.replace(day=1) - dt.timedelta(days=365 * 3)).replace(day=1)
         monthly = defaultdict(int)
-        for r in db.select("job_post_monthly", f"select=month,n&dim=eq.all&month=gte.{first}&order=month"):
+        # 이번 달과 오늘은 아직 다 차지 않았다. 달·날 그림에서는 뺀다(해 그림에는 "지금까지"라고 적는다).
+        for r in db.select("job_post_monthly", f"select=month,n&dim=eq.all&month=gte.{first}&month=lt.{today.replace(day=1)}&order=month"):
             monthly[r["month"][:7]] += r["n"]
         daily = defaultdict(int)
-        for r in db.select("job_post_daily_mv", f"select=day,n&dim=eq.all&day=gte.{today - dt.timedelta(days=42)}&order=day"):
+        for r in db.select("job_post_daily_mv", f"select=day,n&dim=eq.all&day=gte.{today - dt.timedelta(days=42)}&day=lt.{today}&order=day"):
             daily[r["day"]] += r["n"]
-        days = [(today - dt.timedelta(days=i)).isoformat() for i in range(41, -1, -1)]
+        days = [(today - dt.timedelta(days=i)).isoformat() for i in range(42, 0, -1)]
         since = (today.replace(day=1) - dt.timedelta(days=365)).replace(day=1)
         dims: dict[str, list] = {}
-        for dim in ("hire", "region", "sector", "recruit", "notice_type"):
+        for dim in ("hire", "region", "sector", "recruit"):
             agg = defaultdict(int)
             for r in read_all(db, "job_post_monthly", f"select=val,n&dim=eq.{dim}&month=gte.{since}", "month,source,val"):
                 agg[r["val"]] += r["n"]
             dims[dim] = sorted(agg.items(), key=lambda x: -x[1])
-        if not yearly or len(monthly) < 2:
+        # 해마다의 수는 공고가 꾸준히 쌓인 해부터만 보인다(그 앞은 드문드문 남은 것이라 견줄 수 없다).
+        years = sorted(yearly.items())
+        while len(years) > 1 and any(n < YEAR_MIN for _, n in years[:-1]):
+            years = years[next(i for i, (_, n) in enumerate(years[:-1]) if n < YEAR_MIN) + 1:]
+        if not years or len(monthly) < 2:
             return None
-        return {"yearly": sorted(yearly.items())[-12:], "monthly": sorted(monthly.items()), "daily": [(d, daily.get(d, 0)) for d in days],
-                "dims": dims, "sources": sorted(sources.items(), key=lambda x: -x[1]), "total": sum(yearly.values()), "since": min(yearly)}
+        return {"yearly": years[-12:], "monthly": sorted(monthly.items()), "daily": [(d, daily.get(d, 0)) for d in days],
+                "dims": dims, "sources": sorted(sources.items(), key=lambda x: -x[1]), "total": sum(n for _, n in years), "since": years[0][0],
+                "this_year": today.year}
     except Exception as e:
         print(f"채용 집계를 읽지 못했다({type(e).__name__}: {str(e)[:120]}). 채용 동향 없이 만든다")
         return None

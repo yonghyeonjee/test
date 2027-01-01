@@ -107,6 +107,7 @@ def main() -> None:
     ap.add_argument("--dry", action="store_true", help="DB 에 쓰지 않는다")
     ap.add_argument("--file", action="append", default=[], help="이미 받은 CSV(시험용)")
     ap.add_argument("--data", default="", help="받은 파일을 둘 폴더. 비우면 임시 폴더")
+    ap.add_argument("--force", action="store_true", help="이미 넣은 달도 다시 넣는다")
     a = ap.parse_args()
 
     db = Db.from_env(write=not a.dry)
@@ -115,7 +116,7 @@ def main() -> None:
     params = db.select("nps_params", "select=key,effective_from,value")
     if not params:
         sys.exit("nps_params 가 비어 있다(sql/030_nps_workplaces.sql 을 넣었는지 볼 것)")
-    done = {m["ym"] for m in db.select("nps_months", "select=ym")}   # 끝까지 넣은 달(nps_months 는 맨 마지막에 쓴다)
+    done = {m["ym"]: m["source"] for m in db.select("nps_months", "select=ym,source")}   # 끝까지 넣은 달(nps_months 는 맨 마지막에 쓴다)
     newest_in_db = max(done, default=0)
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -126,8 +127,9 @@ def main() -> None:
             print("받을 파일:", [f["label"] for f in listed], flush=True)
             folder = Path(a.data or tmp)
             for f in reversed(listed):
-                if f is not listed[0] and f["ym"] in done and not a.dry:   # 지난 달은 바뀌지 않는다. 가장 새 달만 늘 다시 넣는다.
-                    print(f"건너뜀(이미 넣은 달): {f['label']}", flush=True)
+                if not a.dry and not a.force and (done.get(f["ym"]) == f["label"] or (f is not listed[0] and f["ym"] in done)):
+                    # 지난 달은 바뀌지 않는다. 가장 새 달은 같은 이름의 파일을 이미 넣었으면 건너뛴다(새 파일은 이름의 날짜가 바뀐다).
+                    (notice if f is listed[0] else print)(f"건너뜀(이미 넣은 파일): {f['label']}")
                     continue
                 dest = folder / f"nps_{f['ym']}.csv"
                 if not dest.exists():

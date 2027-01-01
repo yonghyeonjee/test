@@ -161,7 +161,7 @@ def company_rows(items: list[dict], with_ind: bool = True) -> str:
     for i, c in enumerate(items, 1):
         pay = pay_text(c.get("pay"), c.get("pay_capped", False), c["subs"])
         rows.append([str(i), f'<a href="{href(c_path(c["wkey"]))}">{e(c["name"])}</a>',
-                     e(c.get("ind_name") or "-") if with_ind else e(c.get("area") or "-"), f'{num(c["subs"])}명', pay or "-"])
+                     e(c.get("ind_name") or "-") if with_ind else e(c.get("area") or "-"), f'{num(c["subs"])}명', pay[2:] or "-"])
     return table(["", "회사", "업종" if with_ind else "지역", "직원 수", "추정 월급"], rows, "rank")
 
 
@@ -169,7 +169,8 @@ def company_rows(items: list[dict], with_ind: bool = True) -> str:
 # 너비 640 으로 그려 화면에 맞춰 줄어든다. 선 2px, 끝점 지름 8px 에 바탕색 테 2px, 눈금선은 가는 실선,
 # 기둥은 24px 까지·값 쪽 끝만 둥글게. 점과 기둥에는 <title> 이 있어 올려 보면 값이 뜬다.
 
-W, H, L, R, T, B = 640, 230, 56, 56, 14, 28
+W, H, L, R, T, B = 640, 240, 64, 20, 30, 28
+MIN_SPAN = 0.2
 
 
 def ticks(lo: float, hi: float, n: int = 4) -> list[float]:
@@ -186,17 +187,28 @@ def ticks(lo: float, hi: float, n: int = 4) -> list[float]:
     return out
 
 
+def short(v: float) -> str:
+    """눈금에 적는 짧은 수: 12,600 → '1.26만', 4,200,000 → '420만'."""
+    if abs(v) >= 10000:
+        return f"{v / 10000:,.2f}".rstrip("0").rstrip(".") + "만"
+    return f"{v:,.0f}" if v == int(v) else f"{v:,.1f}"
+
+
 def line_chart(labels: list[str], vals: list[float | None], fmt, title: str, zero: bool = False) -> str:
     """한 줄 꺾은선. 없는 달은 건너뛴다(선을 잇지 않는다)."""
     have = [v for v in vals if v is not None]
     if len(have) < 2:
         return ""
-    tk = ticks(0 if zero else min(have), max(have))
+    lo, hi = (0 if zero else min(have)), max(have)
+    if hi - lo < hi * MIN_SPAN:   # 조금 움직인 것이 크게 출렁인 것처럼 보이지 않게, 세로 폭을 값의 MIN_SPAN 만큼은 잡는다
+        mid = (hi + lo) / 2
+        lo, hi = max(0, mid - hi * MIN_SPAN / 2), mid + hi * MIN_SPAN / 2
+    tk = ticks(lo, hi)
     lo, hi = tk[0], tk[-1]
     x = lambda i: L + (W - L - R) * i / max(1, len(vals) - 1)  # noqa: E731
     y = lambda v: T + (H - T - B) * (1 - (v - lo) / (hi - lo))  # noqa: E731
     grid = "".join(f'<line class="grid" x1="{L}" x2="{W - R}" y1="{y(t):.1f}" y2="{y(t):.1f}"/>'
-                   f'<text class="tick" x="{L - 8}" y="{y(t) + 4:.1f}" text-anchor="end">{e(fmt(t))}</text>' for t in tk)
+                   f'<text class="tick" x="{L - 8}" y="{y(t) + 4:.1f}" text-anchor="end">{short(t)}</text>' for t in tk)
     segs, cur = [], []
     for i, v in enumerate(vals):
         if v is None:
@@ -214,7 +226,7 @@ def line_chart(labels: list[str], vals: list[float | None], fmt, title: str, zer
     xl = "".join(f'<text class="tick" x="{x(i):.1f}" y="{H - 8}" text-anchor="{"start" if i == 0 else "end" if i == len(vals) - 1 else "middle"}">{e(labels[i])}</text>' for i in marks)
     end = ""
     if vals[-1] is not None:
-        end = f'<text class="val" x="{x(len(vals) - 1) + 8:.1f}" y="{y(vals[-1]) + 4:.1f}">{e(fmt(vals[-1]))}</text>'
+        end = f'<text class="val" x="{x(len(vals) - 1) + 4:.1f}" y="{y(vals[-1]) - 12:.1f}" text-anchor="end">{e(fmt(vals[-1]))}</text>'
     rows = [[e(a), e(fmt(v)) if v is not None else "-"] for a, v in zip(labels, vals)]
     return (f'<figure class="chart"><svg viewBox="0 0 {W} {H}" role="img" aria-label="{e(title)}">{grid}{paths}{dots}{xl}{end}</svg>'
             f'{as_table(["달", e(title)], rows)}</figure>')
@@ -230,7 +242,7 @@ def column_chart(labels: list[str], series: list[tuple[str, list[int]]], title: 
     bw = min(24, max(3, (slot - 6) / k - 2))
     y = lambda v: T + (H - T - B) * (1 - v / hi)  # noqa: E731
     grid = "".join(f'<line class="grid" x1="{L}" x2="{W - 16}" y1="{y(t):.1f}" y2="{y(t):.1f}"/>'
-                   f'<text class="tick" x="{L - 8}" y="{y(t) + 4:.1f}" text-anchor="end">{num(t)}</text>' for t in tk)
+                   f'<text class="tick" x="{L - 8}" y="{y(t) + 4:.1f}" text-anchor="end">{short(t)}</text>' for t in tk)
     bars = ""
     for si, (name, vs) in enumerate(series):
         for i, v in enumerate(vs):
@@ -553,14 +565,14 @@ def jobs_page(j: dict, day: dt.date) -> str:
             f'{int(this[0][:4])}년 {int(this[0][5:])}월에는 <b>{num(this[1])}건</b>이 올라왔어요.</p>{tiles(t)}</section>')
     body += card(h2("📅", "달마다 올라온 공고") + column_chart([f"{m[2:4]}.{m[5:7]}" for m, _ in j["monthly"]], [("공고", [n for _, n in j["monthly"]])], "달마다의 공고 수", "건"))
     body += card(h2("🗓️", "해마다 올라온 공고") + column_chart([str(y) for y, _ in j["yearly"]], [("공고", [n for _, n in j["yearly"]])], "해마다의 공고 수", "건")
-                 + note(f'{y_now[0]}년은 지금까지 올라온 수예요.'))
+                 + (note(f'{y_now[0]}년은 지금까지 올라온 수예요.') if y_now[0] == j.get("this_year") else ""))
     if j["daily"]:
         body += card(h2("☀️", "최근 날마다 올라온 공고") + column_chart([f"{int(d[5:7])}.{int(d[8:10])}" for d, _ in j["daily"]], [("공고", [n for _, n in j["daily"]])], "날마다의 공고 수", "건")
                      + note("주말과 공휴일에는 거의 올라오지 않아요."))
-    for dim in ("hire", "region", "sector", "recruit", "notice_type"):
+    for dim in ("hire", "region", "sector", "recruit"):
         rows = j["dims"].get(dim) or []
         if rows:
-            body += card(h2({"hire": "🏛️", "region": "📍", "sector": "🧭", "recruit": "🎓", "notice_type": "📝"}[dim], f"{DIM_NAME[dim]}별 공고(최근 1년)")
+            body += card(h2({"hire": "🏛️", "region": "📍", "sector": "🧭", "recruit": "🎓"}[dim], f"{DIM_NAME[dim]}별 공고(최근 1년)")
                          + hbars([(v, n, f"{num(n)}건", False) for v, n in rows[:15]]))
     src = "".join(f"<li><b>{e(SOURCE_NAME.get(s, s))}</b> {num(n)}건</li>" for s, n in j["sources"])
     body += card(h2("📚", "어디서 모았나요") + f'<ul class="plain">{src}</ul>'

@@ -1,0 +1,49 @@
+# 연봉셈(job.knowhow-it.com). 서버에서 도는 앱은 없다 — /srv/job/current 의 파일을 Caddy 가 그대로 낸다.
+# .github/workflows/job.yml(site)이 이 파일을 /etc/caddy/sites/job.caddy 로 올리고,
+# deploy/lightsail/Caddyfile 끝의 import 가 읽는다. 인증서는 DNS(A 레코드)가 이 서버를 가리키면 Caddy 가 스스로 받는다.
+# Cloudflare 는 DNS 만 쓴다(프록시를 켜면 한국 회선이 미국으로 돌아간다).
+# 접속 기록은 jiwon 의 access.log 와 따로 둔다(fail2ban 이 그 파일을 센다). 20MB 씩 5개, 7일.
+job.knowhow-it.com {
+	root * /srv/job/current
+	encode zstd gzip
+	log {
+		output file /var/log/caddy/job.log {
+			roll_size 20MiB
+			roll_keep 5
+			roll_keep_for 168h
+		}
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=31536000"
+	}
+
+	# 회사 쪽. 직원이 많은 회사는 미리 만든 파일이 있다. 나머지 55만 곳은 같은 주소에서 틀(view.html)을 내고
+	# 화면이 DB 에서 읽어 그린다 — 검색 결과에는 내놓지 않는다.
+	@noslash path_regexp ^/c/[0-9a-z]{1,13}$
+	redir @noslash {path}/ 308
+	@company path_regexp ^/c/[0-9a-z]{1,13}/$
+	handle @company {
+		header Cache-Control "public, max-age=300"
+		@thin not file {path}index.html
+		header @thin X-Robots-Tag "noindex"
+		rewrite @thin /c/view.html
+		file_server
+	}
+	handle {
+		header Cache-Control "public, max-age=300"
+		file_server
+	}
+
+	# 없는 주소는 404 쪽을 404 로 낸다(200 으로 내면 검색엔진이 쪽으로 안다).
+	handle_errors {
+		@missing expression `{err.status_code} == 404`
+		handle @missing {
+			rewrite * /404.html
+			header Cache-Control "no-cache"
+			file_server
+		}
+		respond "{err.status_code} {err.status_text}"
+	}
+}
