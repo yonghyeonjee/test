@@ -60,6 +60,7 @@ export type OrgNps = {
 
 type Wp = { wkey: number | string; bizno6: string };
 type Mo = { wkey: number | string; ym: number; subs: number; amount: number | string; joined: number; lost: number };
+type Month = { ym: number; rate: number | string; income_cap: number | string };
 
 async function load(names: string[]): Promise<OrgNps | null> {
   if (!dbConfigured) return null;
@@ -74,10 +75,18 @@ async function load(names: string[]): Promise<OrgNps | null> {
   if (!wps.length || new Set(wps.map((w) => w.bizno6)).size > 1) return null;
 
   const ids = wps.map((w) => String(w.wkey));
-  const mo = await db.from("nps_monthly").select("wkey:wkey::text,ym,subs,amount,joined,lost").in("wkey", ids)
-    .order("ym", { ascending: false }).limit(ids.length * 13);
-  if (mo.error || !mo.data?.length) return null;
-  const rows = mo.data as unknown as Mo[];
+  const [mo, done] = await Promise.all([
+    db.from("nps_monthly").select("wkey:wkey::text,ym,subs,amount,joined,lost").in("wkey", ids)
+      .order("ym", { ascending: false }).limit(ids.length * 14),
+    db.from("nps_months").select("ym,rate,income_cap"),
+  ]);
+  if (mo.error || done.error) return null;
+  // 끝까지 넣은 달만 쓴다. nps_months 는 한 달을 다 넣은 뒤 맨 끝에 적힌다 — 넣는 동안에는 nps_monthly 에 새 달이 먼저 보인다
+  // (2027-01-02: 11월을 넣다 멈춘 사이 보험료율을 못 찾아 카드가 모두 빠졌다).
+  const months = new Map<number, Month>();
+  for (const m of (done.data ?? []) as unknown as Month[]) months.set(m.ym, m);
+  const rows = ((mo.data ?? []) as unknown as Mo[]).filter((r) => months.has(r.ym));
+  if (!rows.length) return null;
   const ym = Math.max(...rows.map((r) => r.ym));
   const sum = (at: number) => rows.filter((r) => r.ym === at)
     .reduce((a, r) => ({ subs: a.subs + r.subs, amount: a.amount + Number(r.amount), joined: a.joined + r.joined, lost: a.lost + r.lost }),
@@ -85,9 +94,8 @@ async function load(names: string[]): Promise<OrgNps | null> {
   const now = sum(ym);
   if (now.subs <= 0) return null;
 
-  const month = await db.from("nps_months").select("rate,income_cap").eq("ym", ym).maybeSingle();
-  const rate = Number((month.data as { rate?: number | string } | null)?.rate ?? 0);
-  const cap = Number((month.data as { income_cap?: number } | null)?.income_cap ?? 0);
+  const rate = Number(months.get(ym)?.rate ?? 0);
+  const cap = Number(months.get(ym)?.income_cap ?? 0);
   if (!rate || !cap) return null;
 
   const pay = now.subs >= MIN_SUBS_FOR_PAY && now.amount > 0 ? Math.round(now.amount / now.subs / rate) : null;
