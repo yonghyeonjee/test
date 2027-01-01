@@ -16,6 +16,7 @@ nps_months 는 맨 끝에 쓴다 — 사이트는 이 표에 있는 달만 "넣�
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import sys
 import tempfile
 import time
@@ -55,6 +56,14 @@ def prepare(path: Path, params: list[dict]) -> dict:
             "subs": sum(r.subs for r in rows), "skipped": nps.read.skipped}
 
 
+def db_date(s: str) -> str | None:
+    """DB 에 넣을 날짜. 파일에는 '0000-01-01' 같은 없는 날짜가 섞여 있다 — 그런 것은 비운다(사업장 키에는 파일의 글자를 그대로 쓴다)."""
+    try:
+        return s if s and dt.date.fromisoformat(s).year >= 1900 else None
+    except ValueError:
+        return None
+
+
 def workplace_rows(p: dict) -> list[dict]:
     out = []
     limit = p["cap"] * nps.CAP_RATIO
@@ -65,7 +74,7 @@ def workplace_rows(p: dict) -> list[dict]:
             "zip": r.zip or None, "addr_jibun": r.addr_jibun or None, "addr_road": r.addr_road or None,
             "bdong": r.bdong or None, "hdong": r.hdong or None, "sido": r.sido, "sigungu": r.sigungu,
             "ind_code": r.ind_code or None, "ind_name": r.ind_name or None,
-            "applied": r.applied or None, "rejoined": r.rejoined or None,
+            "applied": db_date(r.applied), "rejoined": db_date(r.rejoined),
             "subs": r.subs, "amount": r.amount, "joined": r.joined, "lost": r.lost,
             "pay": pay, "pay_capped": pay is not None and pay >= limit, "ind_top_pct": p["top"].get(r.wkey)})
     return out

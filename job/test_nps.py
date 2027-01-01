@@ -171,5 +171,12 @@ class Load(unittest.TestCase):
         self.assertEqual(set(load.monthly_rows(p)[0]), {"wkey", "ym", "subs", "amount", "joined", "lost"})
 
 
+class Dates(unittest.TestCase):
+    def test_db_date_drops_impossible_dates(self):
+        import load
+        self.assertEqual(load.db_date("2010-03-01"), "2010-03-01")
+        for bad in ("", "0000-01-01", "0001-01-01", "2010-13-01", "20100301x", "1899-12-31"):
+            self.assertIsNone(load.db_date(bad), bad)
+
 if __name__ == "__main__":
     unittest.main()

@@ -3,13 +3,16 @@ name: job
 # 연봉셈(회사별 직원 수·입퇴사·추정 연봉, 채용 동향. job/). job.knowhow-it.com
 #   PR             시험만
 #   main 에 push   시험 → 사이트를 다시 만들어 서버에 올린다(자료는 DB 에 있는 그대로)
-#   날마다          시험 → 채용 공고 수집(키가 없는 출처는 건너뛴다) → 사이트 다시 만들어 올리기
-#   달마다 23~27일  시험 → 국민연금 가입 사업장 내역(새 파일이 없으면 건너뛴다) → 사이트 다시 만들어 올리기
+#   날마다 22:40    시험 → 채용 공고 수집(키가 없는 출처는 건너뛴다) → 사이트 다시 만들어 올리기
+#   달마다 23~27일  01:00 시험 → 국민연금 가입 사업장 내역(새 파일이 없으면 건너뛴다) → 사이트 다시 만들어 올리기
+# 같은 DB 를 문연약국(04:40 수집)·내집셈(05:10 수집)·나라지원이 쓴다. 큰 쓰기는 그 시간대(04:30~07:00)를 피한다:
+#   국민연금 한 달치는 55만 줄 × 2 라 30분~1시간 걸린다 → 01:00 에 시작한다.
 #   손으로          what 으로 고른다: site(사이트만), nps(국민연금), ads(채용 공고), all. dry 면 DB 에 쓰지 않고 올리지도 않는다.
 # 국민연금 파일(한 달 115MB)은 러너의 임시 폴더에 받아 넣고 지운다. 저장소에 넣지 않고, 서버(1GB)에서는 돌리지 않는다.
 # 사이트는 서버에서 도는 앱이 없다: job/build.py 가 만든 파일을 Lightsail 서버의 /srv/job 에 풀고 Caddy 가 낸다.
 # 필요한 secret: SUPABASE_URL, SUPABASE_SERVICE_KEY(수집), NEXT_PUBLIC_SUPABASE_ANON_KEY(사이트는 읽기만 한다),
-#   LIGHTSAIL_HOST, LIGHTSAIL_SSH_KEY(올리기), WORK24_KEY·SARAMIN_KEY(있을 때만 그 출처를 모은다)
+#   LIGHTSAIL_HOST, LIGHTSAIL_SSH_KEY(올리기),
+#   WORK24_KEYS(고용24 신청현황 표를 통째로 — 서비스마다 키가 다르다)·SARAMIN_ACCESS_KEY(있을 때만 그 출처를 모은다)
 on:
   pull_request:
     paths: ["job/**", ".github/workflows/job.yml"]
@@ -17,10 +20,10 @@ on:
     branches: [main]
     paths: ["job/**", ".github/workflows/job.yml"]
   schedule:
-    # 날마다 06:20(한국). 내집셈(05:10)·문연약국(04:40)과 겹치지 않게.
-    - cron: "20 21 * * *"
-    # 달마다 23~27일 03:30(한국). 공단은 22일쯤 새 파일을 올린다. 며칠 늦어도 잡히게 닷새를 본다.
-    - cron: "30 18 22-26 * *"
+    # 날마다 22:40(한국).
+    - cron: "40 13 * * *"
+    # 달마다 23~27일 01:00(한국). 공단은 22일쯤 새 파일을 올린다. 며칠 늦어도 잡히게 닷새를 본다.
+    - cron: "0 16 22-26 * *"
   workflow_dispatch:
     inputs:
       what:
@@ -80,7 +83,7 @@ jobs:
   # 국민연금 가입 사업장 내역. 달마다. 새 파일이 없으면 load.py 가 스스로 건너뛴다.
   nps:
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '30 18 22-26 * *')
+      (github.event_name == 'schedule' && github.event.schedule == '0 16 22-26 * *')
       || (github.event_name == 'workflow_dispatch' && (inputs.what == 'nps' || inputs.what == 'all'))
     needs: test
     runs-on: ubuntu-latest
@@ -113,7 +116,7 @@ jobs:
   # 채용 공고. 날마다. 키가 없는 출처는 jobs.py 가 알리고 건너뛴다.
   ads:
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '20 21 * * *')
+      (github.event_name == 'schedule' && github.event.schedule == '40 13 * * *')
       || (github.event_name == 'workflow_dispatch' && (inputs.what == 'ads' || inputs.what == 'all'))
     needs: test
     runs-on: ubuntu-latest
@@ -131,7 +134,9 @@ jobs:
           SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           SUPABASE_ANON_KEY:    ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          WORK24_KEYS:          ${{ secrets.WORK24_KEYS }}
           WORK24_KEY:           ${{ secrets.WORK24_KEY }}
+          SARAMIN_ACCESS_KEY:   ${{ secrets.SARAMIN_ACCESS_KEY }}
           SARAMIN_KEY:          ${{ secrets.SARAMIN_KEY }}
           DRY: ${{ inputs.dry }}
         run: |

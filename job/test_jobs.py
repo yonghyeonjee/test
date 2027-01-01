@@ -188,5 +188,49 @@ class NoKeys(unittest.TestCase):
         self.assertEqual(buf.getvalue().count("건너뛴다"), 3)
 
 
+K1, K2, K3, K4 = "a1b2c3d4-0000-4aaa-8bbb-111111111111", "ZZ99yy88xx77ww66vv55uu44", "c0ffee00-1234-4abc-9def-222222222222", "d00dfeed-9999-4abc-9def-333333333333"
+
+
+class Keys(unittest.TestCase):
+    def test_table_rows_with_tabs(self):
+        blob = (f"10\t채용정보\t2027-01-01\t{K1}\t승인\n9\t공통코드\t2027-01-01\t{K2}\t승인\n"
+                f"8\t직업정보\t2027-01-01\t{K3}\t승인\n")
+        self.assertEqual(jobs.work24_keys(blob), {"wanted": K1, "codes": K2})
+
+    def test_cells_on_their_own_lines_and_key_before_name(self):
+        blob = f"1\n채용정보 목록·상세\n2027-01-01\n{K1}\n승인 · 자동승인 처리 완료(2027-01-01)\n2\n공통코드\n{K2}\n승인\n"
+        self.assertEqual(jobs.work24_keys(blob), {"wanted": K1, "codes": K2})
+        self.assertEqual(jobs.work24_keys(f"{K1}  채용정보\n{K2}  공채속보\n"), {"wanted": K1, "open": K2})
+
+    def test_open_company_is_not_wanted_and_unapproved_is_left_out(self):
+        blob = f"공채기업 채용정보\t{K3}\t승인\n공채속보\t{K4}\t승인대기\n채용정보\t{K1}\t승인\n"
+        self.assertEqual(jobs.work24_keys(blob), {"open_company": K3, "wanted": K1})
+
+    def test_one_line_json(self):
+        self.assertEqual(jobs.work24_keys('{"채용정보":"%s","공통코드":"%s"}' % (K1, K2)), {"wanted": K1, "codes": K2})
+
+    def test_single_key(self):
+        self.assertEqual(set(jobs.work24_keys(K1).values()), {K1})
+        self.assertEqual(set(jobs.work24_keys("", "plainkey")), {"wanted", "codes", "open", "open_company"})
+        self.assertEqual(jobs.work24_keys(""), {})
+        self.assertEqual(jobs.work24_keys("번호 서비스 신청일 2027-01-01 승인"), {})
+
+    def test_env_keys(self):
+        k = jobs.env_keys({"WORK24_KEYS": f"채용정보\t{K1}\n공통코드\t{K2}\n", "SARAMIN_ACCESS_KEY": " s1 "})
+        self.assertEqual(k["work24"], {"key": K1, "codes_key": K2})
+        self.assertIsInstance(k["work24_open"], str)             # 공채속보 키가 없다 → 까닭을 적은 글(건너뛴다)
+        self.assertNotIn(K1, k["work24_open"])
+        self.assertEqual(k["saramin"], {"key": "s1"})
+        k = jobs.env_keys({"SARAMIN_KEY": "old"})
+        self.assertEqual(k["saramin"], {"key": "old"})
+        self.assertIsInstance(k["work24"], str)
+
+    def test_unapproved_open_service_is_skipped(self):
+        def fetch(file, p):
+            return "<GO24><error>인증키가 유효하지 않습니다</error></GO24>".encode()
+        with self.assertRaises(jobs.Skip):
+            jobs.collect_work24_open("k", "2027-01-02", fetch=fetch)
+
+
 if __name__ == "__main__":
     unittest.main()

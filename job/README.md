@@ -25,6 +25,7 @@
 | `build.py` | DB 를 읽어 `pages.py` 로 찍은 것을 파일로 쓴다 |
 | `site/` | `style.css`, `app.js`(찾기·공유·미리 만들지 않은 회사 그리기), 아이콘 |
 | `deploy/job.caddy` | Caddy 설정 조각 |
+| `serve.py` | 만든 사이트를 내 컴퓨터에서 열어 본다(Caddy 설정이 하는 일을 흉내 낸다) |
 | `test_*.py` | 시험. 밖을 부르지 않는다 |
 
 파이썬 표준 라이브러리만 쓴다(설치할 것이 없다).
@@ -57,19 +58,21 @@ python job/test_nps.py && python job/test_jobs.py && python job/test_pages.py
 SUPABASE_URL=… SUPABASE_ANON_KEY=… python job/build.py --out out
 SUPABASE_URL=… SUPABASE_ANON_KEY=… python job/build.py --out out --companies 200   # 빨리 보기
 
-# 국민연금 넣기는 Actions 에서 한다(job 워크플로를 손으로: what=nps, months=13).
+# 국민연금 넣기는 Actions 에서 한다(job 워크플로를 손으로: what=nps. 처음 채울 때는 months=13).
 # 받은 파일은 남이 만든 자료다: 빈 폴더에 받고 파이썬은 -I 로 돌린다.
 python -I job/load.py --dry --data /빈/폴더
 ```
 
 ## 배포
 
-`.github/workflows/job.yml`: PR 은 시험만, `main` 에 들어가면 사이트를 만들어 `/srv/job` 에 올린다. 날마다 채용 공고 수집 뒤, 달마다 국민연금 수집 뒤에도 다시 만든다.
+`.github/workflows/job.yml`: PR 은 시험만, `main` 에 들어가면 사이트를 만들어 `/srv/job` 에 올린다. 날마다 22:40 채용 공고 수집 뒤, 달마다 23~27일 01:00 국민연금 수집 뒤에도 다시 만든다.
+
+같은 DB 를 나라지원·내집셈·문연약국이 쓴다. 국민연금 한 달치는 55만 줄을 두 표에 넣는 큰 쓰기라 다른 사이트의 새벽 수집(04:30~07:00)과 겹치지 않게 돌린다. DB 가 바쁘면 수집기가 쉬었다 다시 넣고, 넣다 멈춘 달은 다시 돌리면 이어서 넣는다.
 
 처음 열 때 한 번:
 1. Cloudflare DNS 에 `job` A 레코드(서버 IP, **DNS only**). Caddy 가 인증서를 스스로 받는다.
 2. Search Console 에 `job.knowhow-it.com` 을 도메인 속성으로 따로 등록하고 `sitemap.xml` 을 낸다.
-3. 고용24·사람인 키를 받으면 GitHub Secrets 에 `WORK24_KEY`, `SARAMIN_KEY` 로 넣는다. 없으면 그 출처만 건너뛴다.
+3. 고용24 키는 서비스마다 따로 나온다. 고용24 "신청현황" 표를 통째로 복사해 GitHub Secrets `WORK24_KEYS` 에 넣는다(수집기가 서비스 이름 곁의 키를 골라 쓴다). 사람인 키는 `SARAMIN_ACCESS_KEY`. 없거나 승인받지 않은 서비스는 그 출처만 건너뛴다.
 
 ## 지켜야 할 것
 

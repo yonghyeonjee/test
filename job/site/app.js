@@ -32,7 +32,7 @@ for (const form of document.querySelectorAll("form.find")) {
     if (key === asked) { list.hidden = !list.innerHTML; return; }
     asked = key;
     try {
-      const rows = await api(`nps_workplaces?select=wkey::text,name,subs,ind_name,pay,pay_capped&name_key=like.*${encodeURIComponent(key)}*&order=subs.desc&limit=12`);
+      const rows = await api(`rpc/nps_find?q=${encodeURIComponent(key)}`);
       if (key !== asked) return;
       show(rows.length
         ? rows.map((c) => `<li><a href="${toPath(c.wkey)}"><span>${esc(c.name)}</span><small>${num(c.subs)}명${payText(c, 5) ? ` · ${payText(c, 5)}` : ""}</small></a></li>`).join("")

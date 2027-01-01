@@ -6,9 +6,12 @@ jobs.py — 채용 공고를 날마다 받아 job_ads 에 쌓는다(.github/work
   python job/jobs.py --dry                # DB 에 쓰지 않고 받은 수만
 
 출처와 필요한 키(GitHub Secrets·환경변수에만 둔다. 없으면 그 출처는 건너뛰고 끝까지 간다):
-  work24        고용24 채용정보 목록       WORK24_KEY     기업회원 전용. 한 조건에 100건 × 1000쪽까지라 지역별로 나눠 받는다
-  work24_open   고용24 공채속보 목록       WORK24_KEY     공채 기업 정보(job_companies)도 함께 받는다
-  saramin       사람인 채용공고 API        SARAMIN_KEY    하루 500회, 한 번에 110건. 새로 올라온 공고만 따라간다
+  work24        고용24 채용정보 목록       WORK24_KEYS 의 채용정보·공통코드 키    한 조건에 100건 × 1000쪽까지라 지역별로 나눠 받는다
+  work24_open   고용24 공채속보 목록       WORK24_KEYS 의 공채속보·공채기업 키    승인받지 않았으면 건너뛴다. 공채 기업 정보(job_companies)도 함께 받는다
+  saramin       사람인 채용공고 API        SARAMIN_ACCESS_KEY(또는 SARAMIN_KEY)   하루 500회, 한 번에 110건. 새로 올라온 공고만 따라간다
+
+고용24 는 서비스마다 키가 따로 나온다. WORK24_KEYS 에는 고용24 "신청현황" 표를 통째로 붙여 넣는다 — 서비스 이름 곁의 키를 골라 쓴다
+(work24_keys). 키 하나만 있으면 WORK24_KEY 에 넣어도 된다(모든 서비스에 그 키를 쓴다). 키 값은 어디에도 찍지 않는다.
 
 API 는 지금 떠 있는 공고만 준다. 그래서 날마다 받아 처음 본 날·마지막으로 본 날을 적고, 목록을 끝까지 받은 날에만
 보이지 않은 공고에 사라진 날을 적는다(job_ads_finish). 공고 본문은 받지도 두지도 않는다 — 제목·분류·날짜·원문 주소뿐이다.
@@ -118,6 +121,38 @@ def txt(node: ET.Element, tag: str) -> str:
 
 # ── 고용24 ────────────────────────────────────────────────────────────────
 
+# 우리가 부르는 서비스 → 신청현황 표의 서비스 이름에 든 말. 위에서부터 먼저 맞는 것으로 본다('공채기업 채용정보' 같은 이름이 채용정보로 읽히지 않게).
+WORK24_SERVICES = (("open", ("공채속보",)), ("open_company", ("공채기업", "공채 기업")), ("codes", ("공통코드", "공통 코드")), ("wanted", ("채용정보", "채용 정보")))
+WORK24_SERVICE_NAME = {"wanted": "채용정보", "codes": "공통코드", "open": "공채속보", "open_company": "공채기업정보"}
+NOT_APPROVED = ("미승인", "대기", "반려", "취소", "신청중", "심사")
+KEY_TOKEN = re.compile(r"(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*[A-Za-z])(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9][A-Za-z0-9_-]{19,}(?![A-Za-z0-9_-])")
+
+
+def work24_keys(blob: str, single: str = "") -> dict[str, str]:
+    """서비스 → 키. blob 은 고용24 신청현황 표를 통째로 붙인 글(칸이 탭이든 줄바꿈이든, 번호·신청일이 섞여 있든 된다).
+    키처럼 생긴 글자(영문과 숫자가 섞인 20자 이상)마다, 같은 줄에서 그 앞이나 뒤에 적힌 서비스 이름을 찾고,
+    같은 줄에 없으면 앞 키와의 사이, 그다음 뒤 키와의 사이에서 찾는다. 승인되지 않은 줄의 키는 쓰지 않는다.
+    서비스 이름이 하나도 없고 키가 하나뿐이면(또는 single 만 있으면) 그 키를 모든 서비스에 쓴다."""
+    def service(text: str) -> str | None:
+        return next((name for name, words in WORK24_SERVICES if any(w in text for w in words)), None)
+
+    found = list(KEY_TOKEN.finditer(blob or ""))
+    out: dict[str, str] = {}
+    for i, m in enumerate(found):
+        before0 = found[i - 1].end() if i else 0
+        after1 = found[i + 1].start() if i + 1 < len(found) else len(blob)
+        line0, line1 = blob.rfind("\n", 0, m.start()) + 1, blob.find("\n", m.end())
+        line1 = len(blob) if line1 < 0 else line1
+        near = (blob[max(before0, line0):m.start()], blob[m.end():min(after1, line1)], blob[before0:m.start()], blob[m.end():after1])
+        hit = next(((service(s), s) for s in near if service(s)), None)
+        if hit and hit[0] not in out and not any(w in hit[1] + near[0] + near[1] for w in NOT_APPROVED):
+            out[hit[0]] = m.group(0)
+    if not out:
+        one = single.strip() or (found[0].group(0) if len(found) == 1 else "") or ((blob or "").strip() if len((blob or "").split()) == 1 else "")
+        if one:
+            return {name: one for name in WORK24_SERVICE_NAME}
+    return out
+
 def work24_xml(body: bytes) -> ET.Element:
     """응답을 읽는다. 오류는 <GO24><error>…</error></GO24> 로 온다(HTTP 200)."""
     try:
@@ -203,10 +238,12 @@ def work24_pages(fetch: Callable[[dict], bytes], item: str, extra: dict, budget:
         page += 1
 
 
-def collect_work24(key: str, today: str, fetch=None) -> dict:
-    """채용정보 전체. 한 조건에 10만 건까지라 시도별로 나눠 받고, 그래도 넘는 시도는 시군구로 다시 나눈다."""
+def collect_work24(key: str, today: str, fetch=None, codes_key: str = "") -> dict:
+    """채용정보 전체. 한 조건에 10만 건까지라 시도별로 나눠 받고, 그래도 넘는 시도는 시군구로 다시 나눈다.
+    지역 코드는 공통코드 서비스에서 받는다(그 서비스의 키 codes_key. 없으면 같은 키로 불러 본다)."""
     def call(file: str) -> Callable[[dict], bytes]:
-        return (lambda p: fetch(file, p)) if fetch else (lambda p: get(WORK24 + file, {"authKey": key, **p}))
+        k = (codes_key or key) if "21L01" in file else key
+        return (lambda p: fetch(file, p)) if fetch else (lambda p: get(WORK24 + file, {"authKey": k, **p}))
     budget = Budget(WORK24_MAX_CALLS)
     budget.spend()
     codes = work24_xml(call("callOpenApiSvcInfo21L01.do")({"returnType": "XML", "target": "CMCD", "dtlGb": "1"}))
@@ -244,21 +281,29 @@ def collect_work24(key: str, today: str, fetch=None) -> dict:
     return {"source": "work24", "rows": list(rows.values()), "complete": complete, "calls": budget.used}
 
 
-def collect_work24_open(key: str, today: str, fetch=None) -> dict:
-    def call(file: str) -> Callable[[dict], bytes]:
-        return (lambda p: fetch(file, p)) if fetch else (lambda p: get(WORK24 + file, {"authKey": key, **p}))
+def collect_work24_open(key: str, today: str, fetch=None, company_key: str = "") -> dict:
+    """공채속보. 이 서비스를 승인받지 않은 키면 고용24 가 오류로 답한다 — 실패로 치지 않고 건너뛴다(Skip).
+    공채기업정보는 그 서비스의 키(company_key)가 있을 때만 받는다."""
+    def call(file: str, k: str) -> Callable[[dict], bytes]:
+        return (lambda p: fetch(file, p)) if fetch else (lambda p: get(WORK24 + file, {"authKey": k, **p}))
     budget = Budget(300)
     rows = {}
-    for e, _ in work24_pages(call("callOpenApiSvcInfo210L21.do"), "dhsOpenEmpInfo", {}, budget):
-        r = work24_open(e, today)
-        if r["source_id"]:
-            rows[r["source_id"]] = r
+    try:
+        for e, _ in work24_pages(call("callOpenApiSvcInfo210L21.do", key), "dhsOpenEmpInfo", {}, budget):
+            r = work24_open(e, today)
+            if r["source_id"]:
+                rows[r["source_id"]] = r
+    except ApiError as e:
+        if not rows:
+            raise Skip(f"공채속보를 받지 못했다({e}). 승인받은 서비스인지 볼 것") from None
+        print(f"고용24 공채속보: 도중에 멈췄다({e}). 받은 데까지만 넣는다")
     companies = {}
     try:
-        for e, _ in work24_pages(call("callOpenApiSvcInfo210L31.do"), "dhsOpenEmpHireInfo", {}, budget):
-            c = work24_company(e, today)
-            if c["source_id"]:
-                companies[c["source_id"]] = c
+        if company_key or fetch:
+            for e, _ in work24_pages(call("callOpenApiSvcInfo210L31.do", company_key), "dhsOpenEmpHireInfo", {}, budget):
+                c = work24_company(e, today)
+                if c["source_id"]:
+                    companies[c["source_id"]] = c
     except ApiError as e:
         print(f"고용24 공채기업정보: {e}")
     return {"source": "work24_open", "rows": list(rows.values()), "complete": True, "calls": budget.used, "companies": list(companies.values())}
@@ -326,7 +371,18 @@ def collect_saramin(key: str, today: str, fetch=None) -> dict:
 
 # ── 넣기 ──────────────────────────────────────────────────────────────────
 
-SOURCES = {"work24": ("WORK24_KEY", collect_work24), "work24_open": ("WORK24_KEY", collect_work24_open), "saramin": ("SARAMIN_KEY", collect_saramin)}
+SOURCES = {"work24": collect_work24, "work24_open": collect_work24_open, "saramin": collect_saramin}
+
+
+def env_keys(env=None) -> dict[str, dict | str]:
+    """출처마다 수집 함수에 줄 키들. 키가 없는 출처는 까닭(글)을 준다. 값은 찍지 않는다."""
+    env = os.environ if env is None else env
+    w = work24_keys(env.get("WORK24_KEYS", ""), env.get("WORK24_KEY", ""))
+    s = (env.get("SARAMIN_ACCESS_KEY", "") or env.get("SARAMIN_KEY", "")).strip()
+    return {
+        "work24": {"key": w["wanted"], "codes_key": w.get("codes", "")} if w.get("wanted") else "WORK24_KEYS 에 채용정보 키가 없다",
+        "work24_open": {"key": w["open"], "company_key": w.get("open_company", "")} if w.get("open") else "WORK24_KEYS 에 공채속보 키가 없다(승인받지 않은 서비스)",
+        "saramin": {"key": s} if s else "SARAMIN_ACCESS_KEY 가 없다"}
 KEEP = ("first_seen", "wkey", "wkey_by")   # 다시 본 공고에서 그대로 두는 칸
 
 
@@ -380,15 +436,18 @@ def main() -> None:
         sys.exit("SUPABASE_URL, SUPABASE_SERVICE_KEY 가 없다")
     picked = [s for s in (a.only.split(",") if a.only else SOURCES) if s in SOURCES]
     failed = []
+    keys = env_keys()
     for src in picked:
-        env, fn = SOURCES[src]
-        key = os.environ.get(env, "").strip()
-        if not key:
-            print(f"::notice::{src}: {env} 가 없어 건너뛴다")
+        fn, kw = SOURCES[src], keys[src]
+        if isinstance(kw, str):
+            print(f"::notice::{src}: {kw} — 건너뛴다")
             continue
         t0 = time.time()
         try:
-            res = fn(key, today)
+            res = fn(kw["key"], today, **{k: v for k, v in kw.items() if k != "key"})
+        except Skip as e:
+            print(f"::notice::{src}: {e} — 건너뛴다")
+            continue
         except ApiError as e:
             failed.append(src)
             print(f"::error::{src}: {e}")
