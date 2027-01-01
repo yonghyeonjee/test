@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import nps  # noqa: E402
-from db import Db  # noqa: E402
+from db import Db, DbError  # noqa: E402
 
 MIN_ROWS = 400_000   # 등록 사업장은 55만 곳 안팎이다. 이보다 적으면 파일이 잘린 것이다
 
@@ -75,14 +75,34 @@ def monthly_rows(p: dict) -> list[dict]:
     return [{"wkey": r.wkey, "ym": r.ym, "subs": r.subs, "amount": r.amount, "joined": r.joined, "lost": r.lost} for r in p["rows"]]
 
 
-def save(db: Db, p: dict, label: str, workplaces: bool) -> None:
-    """workplaces: 사업장 표(nps_workplaces)도 이 달로 바꿀지. 이번에 넣는 달 가운데 가장 새 달이고 DB 의 달보다 옛것이 아닐 때만."""
+def left_to_put(db: Db, table: str, ym: int, rows: list[dict], resume: bool) -> list[dict]:
+    """이 달 값으로 이미 들어가 있는 줄을 뺀 나머지. 넣다가 멈춘 달을 다시 돌릴 때 처음부터 다시 쓰지 않게 한다
+    (같은 파일이면 같은 줄이다). 이미 있는 줄을 읽지 못하면 모두 넣는다."""
+    if not resume:
+        return rows
+    try:
+        have = db.keys(table, "wkey", f"ym=eq.{ym}")
+    except DbError as e:
+        print(f"{table}: 이미 있는 줄을 읽지 못해 모두 넣는다({str(e)[:100]})", flush=True)
+        return rows
+    if have:
+        print(f"{table}: {ym} 줄이 이미 {len(have)}개 있다. 나머지만 넣는다", flush=True)
+    return [r for r in rows if r["wkey"] not in have]
+
+
+def save(db: Db, p: dict, label: str, workplaces: bool, resume: bool = True) -> None:
+    """workplaces: 사업장 표(nps_workplaces)도 이 달로 바꿀지. 이번에 넣는 달 가운데 가장 새 달이고 DB 의 달보다 옛것이 아닐 때만.
+    같은 DB 를 다른 사이트들도 쓴다. 줄이 넓고 색인이 많은 사업장 표는 작은 묶음으로 둘씩만 넣는다."""
     ym, t0 = p["ym"], time.time()
-    db.upsert("nps_monthly", monthly_rows(p), "wkey,ym", chunk=5000)
-    db.upsert("nps_group_stats", [{"ym": ym, **s} for s in p["stats"]], "ym,kind,code,sido")
+    # 묶음 통계는 달마다 줄을 다 넣은 뒤에 쓴다. 이 달의 통계가 있으면 달마다 줄은 이미 다 들어간 것이다.
+    if resume and db.select("nps_group_stats", f"select=ym&ym=eq.{ym}&kind=eq.all&limit=1"):
+        print(f"nps_monthly: {ym} 은 이미 다 들어가 있다", flush=True)
+    else:
+        db.upsert("nps_monthly", monthly_rows(p), "wkey,ym", chunk=2000, workers=2)
+    db.upsert("nps_group_stats", [{"ym": ym, **s} for s in p["stats"]], "ym,kind,code,sido", chunk=1000, workers=2)
     gone = None
     if workplaces:
-        db.upsert("nps_workplaces", workplace_rows(p), "wkey")
+        db.upsert("nps_workplaces", left_to_put(db, "nps_workplaces", ym, workplace_rows(p), resume), "wkey", chunk=500, workers=2)
         gone = db.rpc("nps_finish_month", {"p_ym": ym})
     db.upsert("nps_months", [{"ym": ym, "rate": p["rate"], "income_cap": p["cap"], "workplaces": len(p["rows"]),
                               "subs": p["subs"], "source": label}], "ym")
@@ -143,7 +163,7 @@ def main() -> None:
             p = prepare(path, params)
             print(summary(p), flush=True)
             if not a.dry:
-                save(db, p, label, newest_of_run and p["ym"] >= newest_in_db)
+                save(db, p, label, newest_of_run and p["ym"] >= newest_in_db, resume=not a.force)
                 newest_in_db = max(newest_in_db, p["ym"])
             del p
             if not a.file and not a.data:
