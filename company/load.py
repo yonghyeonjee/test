@@ -75,12 +75,13 @@ def monthly_rows(p: dict) -> list[dict]:
     return [{"wkey": r.wkey, "ym": r.ym, "subs": r.subs, "amount": r.amount, "joined": r.joined, "lost": r.lost} for r in p["rows"]]
 
 
-def save(db: Db, p: dict, label: str, newest_in_db: int) -> None:
+def save(db: Db, p: dict, label: str, workplaces: bool) -> None:
+    """workplaces: 사업장 표(nps_workplaces)도 이 달로 바꿀지. 이번에 넣는 달 가운데 가장 새 달이고 DB 의 달보다 옛것이 아닐 때만."""
     ym, t0 = p["ym"], time.time()
     db.upsert("nps_monthly", monthly_rows(p), "wkey,ym", chunk=5000)
     db.upsert("nps_group_stats", [{"ym": ym, **s} for s in p["stats"]], "ym,kind,code,sido")
     gone = None
-    if ym >= newest_in_db:
+    if workplaces:
         db.upsert("nps_workplaces", workplace_rows(p), "wkey")
         gone = db.rpc("nps_finish_month", {"p_ym": ym})
     db.upsert("nps_months", [{"ym": ym, "rate": p["rate"], "income_cap": p["cap"], "workplaces": len(p["rows"]),
@@ -118,24 +119,26 @@ def main() -> None:
     newest_in_db = newest[0]["ym"] if newest else 0
 
     with tempfile.TemporaryDirectory() as tmp:
-        if a.file:
-            todo = [(Path(f), Path(f).name) for f in a.file]
-        else:
+        def fetched():
+            """받을 파일을 하나씩(오래된 달부터). 한 달을 받고 넣은 뒤 다음 달을 받는다."""
             op = nps.opener()
             listed = nps.files(op)[:a.months]
-            print("받을 파일:", [f["label"] for f in listed])
+            print("받을 파일:", [f["label"] for f in listed], flush=True)
             folder = Path(a.data or tmp)
-            todo = []
-            for f in reversed(listed):   # 오래된 달부터
+            for f in reversed(listed):
                 dest = folder / f"nps_{f['ym']}.csv"
                 if not dest.exists():
+                    t0 = time.time()
                     nps.download(f["uddi"], dest, op)
-                todo.append((dest, f["label"]))
-        for path, label in todo:
+                    print(f"받음: {f['label']} {dest.stat().st_size // 1_000_000}MB ({time.time() - t0:.0f}초)", flush=True)
+                yield dest, f["label"], f is listed[0]
+
+        local = [(Path(f), Path(f).name, i == len(a.file) - 1) for i, f in enumerate(a.file)]   # 적은 차례의 마지막이 가장 새 달
+        for path, label, newest_of_run in (local if a.file else fetched()):
             p = prepare(path, params)
-            print(summary(p))
+            print(summary(p), flush=True)
             if not a.dry:
-                save(db, p, label, newest_in_db)
+                save(db, p, label, newest_of_run and p["ym"] >= newest_in_db)
                 newest_in_db = max(newest_in_db, p["ym"])
             del p
             if not a.file and not a.data:
