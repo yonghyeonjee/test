@@ -87,16 +87,17 @@ def read_all(url: str, key: str, table: str, order: str, cols: str) -> list[dict
         q = {"select": cols, "order": order, "limit": "1000"}
         if out:
             q[order] = f"gt.{out[-1][order]}"
-        for attempt in range(4):
+        waits = (2, 5, 15, 30, 60)   # DB 는 다른 사이트와 같이 쓴다. 저쪽이 큰 자료를 넣는 동안은 몇 분씩 느리다
+        for attempt in range(len(waits) + 1):
             try:
                 # 머리글 둘 다: 옛 꼴(JWT) 키와 새 꼴(sb_publishable_…) 키가 모두 이렇게 읽힌다(supabase-js 가 보내는 것과 같다).
                 r = requests.get(f"{url}/rest/v1/{table}", params=q, headers={"apikey": key, "Authorization": f"Bearer {key}"}, timeout=60)
                 r.raise_for_status()
                 break
             except requests.RequestException:
-                if attempt == 3:
+                if attempt == len(waits):
                     raise
-                time.sleep(2 * (attempt + 1))
+                time.sleep(waits[attempt])
         got = r.json()
         out += got
         if len(got) < 1000:

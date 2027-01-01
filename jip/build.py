@@ -43,16 +43,17 @@ MIN_ROWS = {"jip_complexes": 5000, "jip_sales": 80000, "jip_rents": 300000}  # �
 # ── 읽기 ──────────────────────────────────────────────────────────────────
 
 def get(session, url: str, params: list[tuple[str, str]], accept: str) -> str:
-    for attempt in range(5):
+    waits = (2, 5, 15, 30, 60)   # DB 는 다른 사이트와 같이 쓴다. 저쪽이 큰 자료를 넣는 동안은 몇 분씩 느리다
+    for attempt in range(len(waits) + 1):
         try:
             r = session.get(url, params=params, headers={"Accept": accept}, timeout=60)
             r.raise_for_status()
             r.encoding = "utf-8"
             return r.text
         except Exception:
-            if attempt == 4:
+            if attempt == len(waits):
                 raise
-            time.sleep(2 * (attempt + 1))
+            time.sleep(waits[attempt])
     raise AssertionError
 
 
